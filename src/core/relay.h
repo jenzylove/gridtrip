@@ -21,7 +21,10 @@
  *   50    enabled, pickup 2000 A, delay 0 (instantaneous)
  *   51    enabled, pickup 400 A, IEC standard inverse (SI), TMS 0.10
  *         (5 x pickup = 2000 A operates in 0.428 s)
- *   inrush enabled, block when |I2|/|I1| >= 0.15
+ *   inrush enabled, block when |I2|/|I1| >= 0.15; blocks 51 only
+ *         (inrush_blocks_50 = 0: 50 is a high set stage, set above the
+ *         largest inrush fundamental, and is never blocked, as on real
+ *         feeder relays)
  *   50BF  enabled, current check 120 A, time 150 ms after the trip
  *   79    enabled, 2 shots, dead times 500 ms then 5 s, reclaim 10 s
  *
@@ -36,17 +39,22 @@
  *     compares every sample with the sample one cycle earlier; a difference
  *     above GT_DIST_RATIO of the present peak plus GT_DIST_MIN_A marks a
  *     transition, which lasts until the window holds only samples taken
- *     after the change (one cycle plus GT_DIST_MARGIN samples).
- *       During a transition, a ratio at or above the setting restrains 50
- *       and 51 on that phase (no event).
- *       On a clean window the block is declared (GT_EV_INRUSH_BLOCK, once on
- *       entry) when |I2|/|I1| >= h2_ratio, and released when the ratio is
- *       below 90 % of the setting.
- *     The block is only evaluated when |I1| >= GT_INRUSH_MIN_FRAC of the
- *     lowest enabled pickup. Cost: with the block on, 50 operates about one
- *     cycle (20.75 ms) after inception instead of about 2 ms, which is the
- *     inherent price of a one cycle harmonic measurement. Turn en_inrush off
- *     on feeders without transformer inrush to get the fast 50.
+ *     after the change (one cycle plus GT_DIST_MARGIN samples). A change
+ *     more than GT_DIST_RESTART times the largest one seen so far in the
+ *     transition restarts it (noise or a small step just before a breaker
+ *     closes or interrupts must not end the transition early).
+ *       During a transition, a ratio at or above the setting restrains the
+ *       blocked elements on that phase (no event).
+ *       On a clean window the block is set when |I2|/|I1| >= h2_ratio and
+ *       released when the ratio is below 90 % of the setting.
+ *     The block acts on 51, and on 50 only when inrush_blocks_50 is set.
+ *     It is only evaluated while the own breaker reports closed and
+ *     |I1| >= GT_INRUSH_MIN_FRAC of the lowest pickup it acts on, and GT_EV_INRUSH_BLOCK is reported once per block,
+ *     only once |I1| reaches that pickup (a block below pickup holds back
+ *     nothing worth reporting). Cost: a blocked element waits for one clean
+ *     window, so 51 starts timing about one cycle (20.75 ms) after inception;
+ *     with inrush_blocks_50 set, 50 also operates at about 20.75 ms instead
+ *     of about 2 ms.
  *   - 51 integration uses the real time between samples, clamped to one
  *     cycle, so a lost sample does not stall or overshoot the curve.
  *   - "Fault cleared" means all three |I1| are below bf_current_a. It is
@@ -74,6 +82,7 @@
 #define GT_DIST_RATIO        0.20f
 #define GT_DIST_MIN_A        2.0f
 #define GT_DIST_MARGIN       4
+#define GT_DIST_RESTART      4.0f
 #define GT_79_CLOSE_FAIL_NS  2000000000LL
 
 typedef enum { GT_CURVE_SI, GT_CURVE_VI, GT_CURVE_EI, GT_CURVE_LTI } gt_curve_t; /* IEC 60255-151 */
@@ -85,6 +94,7 @@ typedef struct {
     int   en51;  float pickup51_a;  gt_curve_t curve; float tms; /* reset: instantaneous */
     /* second harmonic inrush blocking (blocks 50 and 51 per phase) */
     int   en_inrush; float h2_ratio;                           /* block when |I2|/|I1| >= ratio, e.g. 0.15 */
+    int   inrush_blocks_50;                                    /* 0 (default): 50 is a high set stage, never inrush blocked */
     /* 50BF breaker failure */
     int   en50bf; float bf_current_a; int64_t bf_time_ns;      /* current still above after a trip for bf_time -> upstream trip */
     /* 79 auto reclose */

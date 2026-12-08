@@ -12,6 +12,7 @@ struct gt_relay {
     gt_dft_t dft[3];
     float i1[3], i2[3];
     int   trans_left[3];     /* samples until the DFT window is clean after a disturbance */
+    float trans_dmax[3];     /* largest sample change seen in the present transition */
 
     int     have_t;
     int64_t last_t;
@@ -20,6 +21,7 @@ struct gt_relay {
     unsigned picked50, picked51;
     unsigned blocked;            /* inrush block declared on a clean window */
     unsigned restrain;           /* provisional restraint while the window is in transition */
+    unsigned block_reported;     /* GT_EV_INRUSH_BLOCK already reported for the present block */
     int64_t  t50_start[3];
     double   acc51[3];
 
@@ -80,7 +82,7 @@ void gt_settings_default(gt_settings_t *s)
     memset(s, 0, sizeof *s);
     s->en50 = 1;      s->pickup50_a = 2000.0f; s->delay50_ns = 0;
     s->en51 = 1;      s->pickup51_a = 400.0f;  s->curve = GT_CURVE_SI; s->tms = 0.10f;
-    s->en_inrush = 1; s->h2_ratio = 0.15f;
+    s->en_inrush = 1; s->h2_ratio = 0.15f; s->inrush_blocks_50 = 0;
     s->en50bf = 1;    s->bf_current_a = 120.0f; s->bf_time_ns = 150000000LL;
     s->en79 = 1;      s->shots = 2;
     s->dead_ns[0] = 500000000LL;
@@ -185,7 +187,7 @@ int gt_relay_apply_settings(gt_relay_t *r, const gt_settings_t *s)
      * operate time and stays meaningful across a curve change. */
     if (!s->en50) r->picked50 = 0;
     if (!s->en51) { r->picked51 = 0; r->acc51[0] = r->acc51[1] = r->acc51[2] = 0.0; }
-    if (!s->en_inrush) r->blocked = r->restrain = 0;
+    if (!s->en_inrush) r->blocked = r->restrain = r->block_reported = 0;
     if (!s->en50bf) r->bf_running = 0;
     if (!s->en79) {
         if (r->ar != GT_79_LOCKOUT) r->ar = GT_79_READY;
@@ -292,10 +294,20 @@ int gt_relay_step(gt_relay_t *r, int64_t t_ns, const float i_abc[3], int breaker
         float x_old = d->buf[d->idx];        /* sample one cycle ago, overwritten by this push */
         int had_cycle = gt_dft_ready(d);
         gt_dft_push(&r->dft[p], i_abc[p]);
-        if (had_cycle && r->trans_left[p] == 0) {
+        if (had_cycle) {
             float peak = 1.41421356f * r->i1[p];
-            if (fabsf(i_abc[p] - x_old) > GT_DIST_RATIO * peak + GT_DIST_MIN_A)
-                r->trans_left[p] = GT_SPC + GT_DIST_MARGIN;
+            float delta = fabsf(i_abc[p] - x_old);
+            if (delta > GT_DIST_RATIO * peak + GT_DIST_MIN_A) {
+                /* a new transition, or one clearly larger than the change
+                 * that started the present one (a breaker closing or
+                 * interrupting after a small disturbance): restart */
+                if (r->trans_left[p] == 0 || delta > GT_DIST_RESTART * r->trans_dmax[p]) {
+                    r->trans_left[p] = GT_SPC + GT_DIST_MARGIN;
+                    r->trans_dmax[p] = delta;
+                }
+            }
+            if (r->trans_left[p] > 0 && delta > r->trans_dmax[p])
+                r->trans_dmax[p] = delta;
         }
         if (r->trans_left[p] > 0)
             r->trans_left[p]--;
@@ -352,9 +364,14 @@ int gt_relay_step(gt_relay_t *r, int64_t t_ns, const float i_abc[3], int breaker
     /* the inrush block only matters near an overcurrent pickup; below this
      * level a small load current with a decaying DC transient would read as
      * "second harmonic" and raise blocks that protect nothing */
-    float inrush_min = s->en51 ? s->pickup51_a : s->pickup50_a;
-    if (s->en50 && s->pickup50_a < inrush_min) inrush_min = s->pickup50_a;
-    inrush_min *= GT_INRUSH_MIN_FRAC;
+    /* min_pickup: lowest pickup among the elements the block acts on */
+    int blk51 = s->en51, blk50 = s->en50 && s->inrush_blocks_50;
+    float min_pickup = blk51 ? s->pickup51_a : s->pickup50_a;
+    if (blk50 && s->pickup50_a < min_pickup) min_pickup = s->pickup50_a;
+    float inrush_min = min_pickup * GT_INRUSH_MIN_FRAC;
+    /* with the own breaker open nothing can be tripped, so nothing needs
+     * blocking: the decaying window after an interruption is not inrush */
+    int inrush_on = s->en_inrush && (blk51 || blk50) && bc;
 
     if (ready) {
         for (int p = 0; p < 3; p++) {
@@ -368,7 +385,7 @@ int gt_relay_step(gt_relay_t *r, int64_t t_ns, const float i_abc[3], int breaker
              * setting during such a transition restrains the phase until the
              * window is clean again; only a clean window declares (event) or
              * releases the block. */
-            if (s->en_inrush && i1 >= inrush_min) {
+            if (inrush_on && i1 >= inrush_min) {
                 int high = r->i2[p] >= s->h2_ratio * i1;
                 if (r->trans_left[p] > 0) {
                     if (high)
@@ -377,21 +394,29 @@ int gt_relay_step(gt_relay_t *r, int64_t t_ns, const float i_abc[3], int breaker
                     r->restrain &= ~bit;
                     if (!(r->blocked & bit) && high) {
                         r->blocked |= bit;
-                        emit(&k, t_ns, GT_EV_INRUSH_BLOCK, GT_EL_NONE, p, i1);
                     } else if ((r->blocked & bit) && r->i2[p] < s->h2_ratio * GT_INRUSH_RESET * i1) {
                         r->blocked &= ~bit;
+                        r->block_reported &= ~bit;
                     }
+                }
+                /* report a block once, and only when it is holding back a
+                 * current at or above the lowest enabled pickup */
+                if ((r->blocked & bit) && !(r->block_reported & bit) && i1 >= min_pickup) {
+                    r->block_reported |= bit;
+                    emit(&k, t_ns, GT_EV_INRUSH_BLOCK, GT_EL_NONE, p, i1);
                 }
             } else {
                 r->blocked &= ~bit;
                 r->restrain &= ~bit;
+                r->block_reported &= ~bit;
             }
             int blk = ((r->blocked | r->restrain) & bit) != 0;
+            int blk_50 = blk50 ? blk : 0;  /* high set 50 is exempt by default */
 
             /* 50 */
             if (s->en50) {
                 int was = (r->picked50 & bit) != 0;
-                int now = blk ? 0 : (was ? i1 >= s->pickup50_a * GT_DROPOUT_RATIO : i1 >= s->pickup50_a);
+                int now = blk_50 ? 0 : (was ? i1 >= s->pickup50_a * GT_DROPOUT_RATIO : i1 >= s->pickup50_a);
                 if (now && !was) {
                     r->picked50 |= bit;
                     r->t50_start[p] = t_ns;

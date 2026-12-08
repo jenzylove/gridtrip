@@ -273,18 +273,28 @@ static void test_defaults_documented(void)
           && s.reclaim_ns == 10 * SEC, "79 defaults");
 }
 
-/* 50: a large fault trips within about one cycle, at any inception angle. */
+/*
+ * 50: a large fault trips fast at any inception angle. By default 50 is a
+ * high set stage exempt from the inrush block, so it trips in a few ms
+ * with the block on; with inrush_blocks_50 set it waits for one clean
+ * DFT window (about one cycle).
+ */
 static void test_50_fast(void)
 {
-    for (int variant = 0; variant < 3; variant++) {
+    static const char *const names[5] = {
+        "defaults (inrush on, 50 exempt)", "inrush block off", "defaults, full DC offset",
+        "inrush_blocks_50 set", "inrush_blocks_50 set, full DC offset" };
+    for (int variant = 0; variant < 5; variant++) {
         double worst = 0.0, best = 1e9;
+        double limit = variant >= 3 ? T50_MAX_MS : 5.0;
         for (int deg = 0; deg < 360; deg += 15) {
             gt_settings_t s;
             gt_settings_default(&s);
             if (variant == 1) s.en_inrush = 0;
+            if (variant >= 3) s.inrush_blocks_50 = 1;
             bench_t *b = bench_new(&s);
             b->angle = deg * PI / 180.0;
-            if (variant == 2) b->dc_tau = 0.030;    /* X/R about 9.4, fully offset */
+            if (variant == 2 || variant == 4) b->dc_tau = 0.030;    /* X/R about 9.4, fully offset */
             run_for(b, 300 * MS + (int64_t)(deg) * 13 * TS);
             fault_start(b, 10000.0, 1);
             const gt_event_t *e = run_until(b, GT_EV_TRIP, 200 * MS);
@@ -295,11 +305,10 @@ static void test_50_fast(void)
                 if (dt < best) best = dt;
                 CHECK(e->element == GT_EL_50, "50: tripped by element %s", gt_element_name(e->element));
                 CHECK(count_ev(b, GT_EV_INRUSH_BLOCK) == 0, "50: fault inception raised an inrush block event");
-                CHECK(dt <= (variant == 1 ? 5.0 : T50_MAX_MS), "50: trip took %.2f ms (variant %d, %d deg)", dt, variant, deg);
+                CHECK(dt <= limit, "50: trip took %.2f ms, limit %.2f (variant %d, %d deg)", dt, limit, variant, deg);
             }
             bench_free(b);
         }
-        static const char *const names[3] = { "inrush block on", "inrush block off", "inrush on, full DC offset" };
         printf("  50 at 5x pickup, %s: trip %.2f to %.2f ms after inception\n", names[variant], best, worst);
     }
 }
@@ -449,6 +458,7 @@ static void test_51_reset(void)
  * Covers the 51 range and the 50 range, current rising from a 200 A load and
  * from zero (energising), and several inception angles: while the DFT window
  * is in transition the measured ratio swings, and the block must hold.
+ * The 50 range cases set inrush_blocks_50 (by default 50 is exempt).
  */
 static void test_inrush_block(void)
 {
@@ -462,6 +472,7 @@ static void test_inrush_block(void)
                     gt_settings_t s;
                     gt_settings_default(&s);
                     s.en79 = 0;
+                    s.inrush_blocks_50 = (a == 1);
                     bench_t *b = bench_new(&s);
                     b->load_a = loads[l];
                     b->angle = deg * PI / 180.0;
@@ -498,6 +509,22 @@ static void test_inrush_block(void)
     }
     printf("  inrush: %d cases, 25 %% second harmonic blocked, pure fundamental tripped\n", cases);
 
+    /* default: 50 is a high set stage and is not blocked, so a 3000 A
+     * "inrush" above the 50 pickup trips 50 at once (by design) */
+    {
+        gt_settings_t s;
+        gt_settings_default(&s);
+        s.en79 = 0;
+        bench_t *b = bench_new(&s);
+        run_for(b, 200 * MS);
+        b->h2_frac = 0.25;
+        fault_start(b, 3000.0, 1);
+        const gt_event_t *e = run_until(b, GT_EV_TRIP, 1 * SEC);
+        CHECK(e && e->element == GT_EL_50 && ms_between(b->fault_t, e->t_ns) <= (double)CYCLE_NS / 1e6,
+              "50 exempt from inrush block did not trip within one cycle");
+        bench_free(b);
+    }
+
     /* Transformer inrush shaped current: unipolar half waves, decaying.
      * Fundamental about peak / (2 sqrt 2) = 1768 A at the start, well above 51 pickup. */
     for (int en = 0; en < 2; en++) {
@@ -525,6 +552,37 @@ static void test_inrush_block(void)
         }
         bench_free(b);
     }
+}
+
+/*
+ * Inrush events: the block is reported only once the phase current reaches
+ * the lowest pickup it acts on; below that it is held silently. Nothing is
+ * evaluated while the own breaker is open.
+ */
+static void test_inrush_event_gating(void)
+{
+    gt_settings_t s;
+    gt_settings_default(&s);
+    s.en79 = 0;
+    bench_t *b = bench_new(&s);
+    b->load_a = 0.0;
+    run_for(b, 200 * MS);
+    b->h2_frac = 0.30;
+    fault_start(b, 0.75 * s.pickup51_a, 1);           /* 300 A: above half pickup, below pickup */
+    run_for(b, 1 * SEC);
+    CHECK(b->st.blocked == 7u, "300 A with 30 %% h2: blocked mask %u, want 7", b->st.blocked);
+    CHECK(count_ev(b, GT_EV_INRUSH_BLOCK) == 0, "block below pickup was reported");
+    b->fault_a = 1.5 * s.pickup51_a;                  /* rises above pickup: now reported, once per phase */
+    run_for(b, 1 * SEC);
+    CHECK(count_ev(b, GT_EV_INRUSH_BLOCK) == 3, "%d block events above pickup, want 3", count_ev(b, GT_EV_INRUSH_BLOCK));
+    CHECK(count_ev(b, GT_EV_TRIP) == 0, "tripped during inrush");
+    run_for(b, 1 * SEC);
+    CHECK(count_ev(b, GT_EV_INRUSH_BLOCK) == 3, "block reported again while held");
+    /* own breaker opened by hand: nothing to block */
+    b->open_at = b->t;
+    run_for(b, 200 * MS);
+    CHECK(!b->brk && b->st.blocked == 0u, "block kept with the breaker open: mask %u", b->st.blocked);
+    bench_free(b);
 }
 
 /* Trip stays latched until the breaker reports open, even if current goes away. */
@@ -801,6 +859,7 @@ int main(void)
     test_load_steps_quiet();
     test_51_reset();
     test_inrush_block();
+    test_inrush_event_gating();
     test_trip_latch();
     test_breaker_failure();
     test_79_temporary();
