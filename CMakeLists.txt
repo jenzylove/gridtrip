@@ -31,6 +31,12 @@ if(GT_BUILD_TESTS)
   endif()
 endif()
 
+# Front panel server (QNX, or the host for development)
+option(GT_BUILD_PANEL_HOST "Build gt-panel on the host for development" OFF)
+if(CMAKE_SYSTEM_NAME STREQUAL "QNX" OR GT_BUILD_PANEL_HOST)
+  add_subdirectory(src/qnx/panel)
+endif()
+
 # QNX runtime (docs/SPEC_RUNTIME.md): gt-plant, gt-relay, gt-breaker.
 # Only when cross building for QNX; host builds above are unchanged.
 #   GT_IEC61850_DIR  the build-qnx-<arch> directory made by port/build.sh

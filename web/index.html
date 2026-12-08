@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GridTrip Relay</title>
+<meta name="description" content="Front panel of the GridTrip feeder protection relay running on QNX.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="plate" id="plate">
+
+  <!-- ============================================================ header -->
+  <header class="head">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><rect x="1.5" y="1.5" width="29" height="29" rx="3"/><path d="M6 16h7l3-7 3 14 3-7h4"/></svg>
+      <div class="brand-text">
+        <span class="brand-name">GridTrip</span>
+        <span class="brand-sub">Feeder protection relay <b>GTRELAY01</b> on QNX</span>
+      </div>
+    </div>
+    <div class="procs" id="procs" aria-label="Processes">
+      <span class="proc" data-part="plant"><i class="lamp"></i>Plant</span>
+      <span class="proc" data-part="relay"><i class="lamp"></i>Relay</span>
+      <span class="proc" data-part="breaker"><i class="lamp"></i>Breaker</span>
+      <span class="proc" data-part="events"><i class="lamp"></i>Events</span>
+    </div>
+    <div class="head-right">
+      <div class="clock"><span class="eng">Model clock</span><span class="mono" id="clock">0.000 s</span></div>
+      <button class="hbtn" id="themeBtn" type="button" aria-label="Switch theme" title="Switch theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 7v10M12 7a5 5 0 0 1 0 10"/></svg>
+      </button>
+      <button class="hbtn wide" id="settingsBtn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Settings</button>
+    </div>
+  </header>
+
+  <div class="banner" id="banner" hidden></div>
+
+  <main class="grid">
+
+    <!-- ========================================================= faceplate -->
+    <section class="face zone" aria-label="Relay faceplate">
+      <div class="zlabel"><span>Relay</span><span class="mono dim" id="relayHealth"></span></div>
+
+      <div class="meter" id="meter">
+        <div class="mrow pa"><span class="mph">IA</span><span class="mval mono" id="mA">0</span><span class="munit">A</span></div>
+        <div class="mrow pb"><span class="mph">IB</span><span class="mval mono" id="mB">0</span><span class="munit">A</span></div>
+        <div class="mrow pc"><span class="mph">IC</span><span class="mval mono" id="mC">0</span><span class="munit">A</span></div>
+      </div>
+
+      <div class="targets" id="targets">
+        <div class="tgrid">
+          <span></span><span class="th">A</span><span class="th">B</span><span class="th">C</span>
+
+          <span class="tl">Pickup</span>
+          <i class="led amber" data-led="pu0"></i><i class="led amber" data-led="pu1"></i><i class="led amber" data-led="pu2"></i>
+
+          <span class="tl">50 Instant</span>
+          <i class="led red" data-led="50_0"></i><i class="led red" data-led="50_1"></i><i class="led red" data-led="50_2"></i>
+
+          <span class="tl">51 Time</span>
+          <i class="led red" data-led="51_0"></i><i class="led red" data-led="51_1"></i><i class="led red" data-led="51_2"></i>
+
+          <span class="tl">Inrush block</span>
+          <i class="led amber" data-led="ib0"></i><i class="led amber" data-led="ib1"></i><i class="led amber" data-led="ib2"></i>
+        </div>
+
+        <div class="tsingle">
+          <span class="ts"><i class="led red big" data-led="trip"></i><span class="tl">Trip</span></span>
+          <span class="ts"><i class="led red big" data-led="bf"></i><span class="tl">50BF</span></span>
+          <span class="ts"><i class="led green big" data-led="svc"></i><span class="tl">In service</span></span>
+        </div>
+
+        <div class="ar">
+          <div class="arhead"><span class="tl">79 Auto reclose</span><span class="mono dim" id="shot"></span></div>
+          <div class="arrow">
+            <span class="ts"><i class="led green" data-led="ar_READY"></i><span class="tl">Ready</span></span>
+            <span class="ts"><i class="led amber" data-led="ar_DEAD"></i><span class="tl">Dead</span></span>
+            <span class="ts"><i class="led amber" data-led="ar_RECLAIM"></i><span class="tl">Reclaim</span></span>
+            <span class="ts"><i class="led red" data-led="ar_LOCKOUT"></i><span class="tl">Lockout</span></span>
+          </div>
+        </div>
+      </div>
+
+      <button class="reset" id="resetBtn" type="button">
+        <span class="reset-cap"></span>
+        <span class="reset-text">Reset lockout</span>
+      </button>
+
+      <dl class="summary" id="summary"></dl>
+
+      <dl class="stats">
+        <div><dt>Trips</dt><dd class="mono" id="stTrips">0</dd></div>
+        <div><dt>Last operate</dt><dd class="mono" id="stOp">none</dd></div>
+        <div><dt>Sample to trip out</dt><dd class="mono" id="stLat">not measured</dd></div>
+        <div><dt>Sampled values</dt><dd class="mono" id="stSv">0 frames</dd></div>
+      </dl>
+    </section>
+
+    <!-- ============================================================ mimic -->
+    <section class="mimic zone" aria-label="Feeder one line diagram">
+      <div class="status" id="status">
+        <i class="led big" id="statusLed"></i>
+        <div class="status-text">
+          <p class="status-main" id="statusMain">Waiting for the relay.</p>
+          <p class="status-sub" id="statusSub"></p>
+        </div>
+      </div>
+
+      <div class="svgwrap">
+      <svg id="mimicSvg" viewBox="20 40 970 270" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Feeder one line diagram">
+        <defs>
+          <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        </defs>
+
+        <!-- conductors -->
+        <g class="cond">
+          <path id="segSrc" class="seg" d="M88 180 H150"/>
+          <path id="segUp" class="seg" d="M186 180 H246"/>
+          <path id="segBus" class="seg bus" d="M250 76 V284"/>
+          <path id="segFd" class="seg" d="M254 180 H402"/>
+          <path id="segLine" class="seg" d="M438 180 H880"/>
+          <path id="segLoad" class="seg" d="M880 180 H904"/>
+          <path id="segFault" class="seg faultpath" d="M254 180 H402"/>
+        </g>
+
+        <!-- source -->
+        <g class="sym" id="src">
+          <circle cx="60" cy="180" r="28"/>
+          <path d="M44 180c4-12 12-12 16 0s12 12 16 0" class="thin"/>
+          <text x="60" y="232" class="lbl" text-anchor="middle">Source</text>
+          <text x="60" y="248" class="sub" text-anchor="middle">11 kV 250 MVA</text>
+        </g>
+
+        <!-- upstream breaker -->
+        <g class="brk" id="brkUp" transform="translate(168 180)">
+          <rect x="-18" y="-18" width="36" height="36" class="brk-box"/>
+          <line x1="-12" y1="0" x2="12" y2="0" class="brk-blade"/>
+          <text y="-30" class="lbl" text-anchor="middle">Q0</text>
+          <text y="44" class="sub brk-word" text-anchor="middle">closed</text>
+          <text y="60" class="sub" text-anchor="middle">Upstream</text>
+        </g>
+
+        <text x="250" y="64" class="lbl" text-anchor="middle">11 kV bus</text>
+
+        <!-- CT and relay -->
+        <g class="sym" id="ct">
+          <circle cx="318" cy="180" r="11" class="ct"/>
+          <circle cx="330" cy="180" r="11" class="ct"/>
+          <text x="324" y="214" class="sub" text-anchor="middle">CT 600/1</text>
+        </g>
+        <path id="wireCt" class="wire" d="M324 169 V118"/>
+        <g class="relaybox" id="relayBox">
+          <rect x="284" y="82" width="80" height="36" rx="2"/>
+          <text x="324" y="100" class="lbl" text-anchor="middle">Relay</text>
+          <text x="324" y="112" class="sub" text-anchor="middle">50 51 79 BF</text>
+        </g>
+        <path id="wireTrip" class="wire trip" d="M364 100 H420 V162"/>
+        <path id="wireBf" class="wire trip" d="M284 100 H168 V162"/>
+        <text x="396" y="94" class="sub" text-anchor="middle" id="tripTag">trip</text>
+        <text x="220" y="94" class="sub" text-anchor="middle" id="bfTag">50BF</text>
+
+        <!-- feeder breaker -->
+        <g class="brk" id="brkOwn" transform="translate(420 180)">
+          <rect x="-18" y="-18" width="36" height="36" class="brk-box"/>
+          <line x1="-12" y1="0" x2="12" y2="0" class="brk-blade"/>
+          <text y="44" class="sub brk-word" text-anchor="middle">closed</text>
+          <text y="60" class="sub" text-anchor="middle">Feeder</text>
+          <text x="-36" y="-24" class="lbl" text-anchor="end">Q1</text>
+        </g>
+
+        <!-- line scale -->
+        <g class="scale" id="scale"></g>
+        <text x="470" y="236" class="sub">Overhead line, 10 km</text>
+
+        <!-- phase currents on the line -->
+        <g class="flow" id="flow">
+          <text x="470" y="284" class="cur pa"><tspan class="cph">A</tspan><tspan class="cval" id="fA" dx="6">0</tspan><tspan class="cu" dx="3">A</tspan></text>
+          <text x="590" y="284" class="cur pb"><tspan class="cph">B</tspan><tspan class="cval" id="fB" dx="6">0</tspan><tspan class="cu" dx="3">A</tspan></text>
+          <text x="710" y="284" class="cur pc"><tspan class="cph">C</tspan><tspan class="cval" id="fC" dx="6">0</tspan><tspan class="cu" dx="3">A</tspan></text>
+        </g>
+
+        <!-- fault marker -->
+        <g id="faultMark" class="fault" transform="translate(659 180)" opacity="0">
+          <circle r="16" class="fault-halo"/>
+          <path d="M3 -26 L-7 -4 L2 -4 L-5 22 L10 -8 L1 -8 L8 -26 Z" class="fault-bolt"/>
+          <text y="-36" class="lbl fault-word" text-anchor="middle" id="faultWord">Fault</text>
+        </g>
+
+        <!-- load -->
+        <g class="sym" id="load">
+          <circle cx="918" cy="180" r="14"/>
+          <circle cx="934" cy="180" r="14"/>
+          <path d="M948 180 H966 M966 168 V192 M972 172 V188 M978 176 V184" class="thin"/>
+          <text x="926" y="220" class="lbl" text-anchor="middle">Load</text>
+          <text x="926" y="236" class="sub" text-anchor="middle" id="loadWord">5.0 MVA</text>
+        </g>
+        <text x="500" y="300" class="sub hint" text-anchor="middle" id="mimicHint"></text>
+      </svg>
+      </div>
+    </section>
+
+    <!-- ============================================================ bench -->
+    <section class="bench zone" aria-label="Fault bench">
+      <div class="zlabel"><span>Fault bench</span><span class="dim">drives the plant model</span></div>
+
+      <div class="field">
+        <span class="flabel">Fault type <b id="fTypeHelp">All three phases shorted together</b></span>
+        <div class="seg-ctl" id="fType" role="radiogroup">
+          <button type="button" data-v="3PH" class="on">3PH</button>
+          <button type="button" data-v="AG">AG</button>
+          <button type="button" data-v="BG">BG</button>
+          <button type="button" data-v="CG">CG</button>
+          <button type="button" data-v="AB">AB</button>
+          <button type="button" data-v="BC">BC</button>
+          <button type="button" data-v="CA">CA</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="flabel">Location <b class="mono" id="fLocVal">5.0 km</b></span>
+        <input type="range" id="fLoc" min="0" max="100" value="50" step="1" aria-label="Fault location along the line">
+        <div class="ticks"><span>bus</span><span>line end</span></div>
+      </div>
+
+      <div class="field two">
+        <div>
+          <span class="flabel">Persistence</span>
+          <div class="seg-ctl" id="fKind">
+            <button type="button" data-v="temp" class="on">Temporary</button>
+            <button type="button" data-v="perm">Permanent</button>
+          </div>
+        </div>
+        <div>
+          <span class="flabel">Fault resistance</span>
+          <div class="seg-ctl" id="fRf">
+            <button type="button" data-v="0.01" class="on">Bolted</button>
+            <button type="button" data-v="5">5 Ω</button>
+            <button type="button" data-v="20">20 Ω</button>
+          </div>
+        </div>
+      </div>
+
+      <button type="button" class="big-btn fault-btn" id="applyFault">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 L5 13 H11 L9 22 L19 9 H13 Z"/></svg>
+        <span>Apply fault</span>
+      </button>
+
+      <div class="actions">
+        <button type="button" class="act" id="clearFault"><b>Clear fault</b><span>off the line</span></button>
+        <button type="button" class="act" id="inrush"><b>Inrush</b><span>energise transformer</span></button>
+        <button type="button" class="act" id="loadStep"><b>Load step</b><span id="loadStepSub">5 to 9 MVA</span></button>
+        <button type="button" class="act toggle" id="jam"><b>Jam breaker</b><span id="jamSub">Q1 will not open</span></button>
+        <button type="button" class="act" id="closeBrk"><b>Close breaker</b><span id="closeBrkSub">both closed</span></button>
+        <button type="button" class="act" id="resetPlant"><b>Reset plant</b><span>normal load</span></button>
+      </div>
+      <p class="bench-msg" id="benchMsg" role="status"></p>
+    </section>
+
+    <!-- ========================================================= waveform -->
+    <section class="scope zone" aria-label="Disturbance record">
+      <div class="zlabel">
+        <span>Disturbance record</span>
+        <label class="recsel"><span class="sr">Record</span><select id="recSelect"><option value="">No records yet</option></select></label>
+      </div>
+      <div class="canvas-wrap"><canvas id="wave"></canvas><p class="empty" id="waveEmpty">No disturbance recorded yet. Apply a fault from the bench and the record lands here.</p></div>
+    </section>
+
+    <!-- ============================================================ curve -->
+    <section class="curve zone" aria-label="Operate time curve">
+      <div class="zlabel"><span>Operate time</span><span class="dim" id="curveName">IEC standard inverse</span></div>
+      <div class="canvas-wrap"><canvas id="curve"></canvas></div>
+      <p class="curve-note" id="curveNote">Each trip lands on the curve with its measured time.</p>
+    </section>
+
+    <!-- =========================================================== events -->
+    <section class="events zone" aria-label="Event list">
+      <div class="zlabel"><span>Events</span><span class="dim">newest first, time from fault start</span></div>
+      <ol class="evlist" id="evList"></ol>
+      <p class="empty" id="evEmpty">No events yet.</p>
+    </section>
+  </main>
+</div>
+
+<!-- ============================================================= settings -->
+<aside class="drawer" id="drawer" aria-label="Relay settings" aria-hidden="true">
+  <div class="drawer-head">
+    <div><span class="eng">Relay settings</span><p class="dim">Changes go to the relay and are checked there before they apply.</p></div>
+    <button class="hbtn" id="drawerClose" type="button" aria-label="Close settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <form id="setForm" class="setform" autocomplete="off" onsubmit="return false"></form>
+</aside>
+<div class="scrim" id="scrim" hidden></div>
+
+<script src="app.js"></script>
+</body>
+</html>
