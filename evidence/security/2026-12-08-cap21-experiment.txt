@@ -1,0 +1,114 @@
+GridTrip security evidence: an experiment with a lower priority cap (procnto -P 21), kept for the record.
+Same secure image except --maxprio=21 and the base services at priority 21 (io-sock, io-usb-otg, pci-server) granted priority:0-21.
+Result: the panel could reach at most 20, yet its 2 s spin on the relay CPU cost the relay samples (S3.4 ALLOWED). The shipped policy uses -P 40 (see 2026-12-08-attack.txt, S3.4 DENIED in 5 of 5 runs).
+
+GridTrip security evidence: SECURE MODE (QNX security policy loaded, enforcing)
+captured 2026-12-08 22:09:30 UTC on the x86_64 QEMU target (2 vCPU), image: mkqnximage --secpol=secure --policy=security/gridtrip.policy --maxprio=21
+
+== target
+QNX noname 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+procnto: procnto-smp-instr -mr -d 0777 -u 0777 -P 21 
+-r-xr-xr-x  1 root root 8560 2026-12-08 22:09 /proc/boot/secpol.bin
+processes (pid, name, user, security type):
+  917523 gt-plant uid 2010 type gt_plant_t
+  933909 gt-relay uid 2011 type gt_relay_t
+  950296 gt-breaker uid 2012 type gt_breaker_t
+  966681 gt-panel uid 2020 type gt_panel_t
+
+== the panel's own write attempts over its HTTP API (gt-panel runs as gt_panel_t, uid 2020)
+  POST /api/relay {"cmd":"set pickup51_a 400"} -> {"ok":false,"message":"The security policy does not let the panel change the relay."}
+  POST /api/relay {"cmd":"reset_lockout"} -> {"ok":false,"message":"The security policy does not let the panel change the relay."}
+  POST /api/breaker {"cmd":"close_upstream"} -> {"ok":false,"message":"The security policy does not let the panel change the breaker."}
+  relay resource manager log (slog2info -b gt_relay):
+    Dec 08 22:09:30.457                gt_relay.933909                 main      0  denied gt_relay:reset to pid 966681
+    Dec 08 22:09:30.457                gt_relay.933909                 main      0  rejected: "reset_lockout" -> The security policy does not let this user reset the relay lockout.
+
+== protection loop under the policy: fault applied through the panel (gt_panel_t writes /dev/gridtrip/plant)
+ before:
+  relay: ar_state=READY trips=0 lockout=0 sv.frames=32827 sv.lost=116
+  breaker: own_closed=1 up_closed=1 plant_link=1 ops={"open_own": 0, "close_own": 0, "open_upstream": 0, "close_upstream": 0, "failed": 0}
+  plant: own_closed=1 fault_active=0
+  POST /api/plant {"cmd":"fault 3PH 0.5 0 0 temp"} -> {"ok":true,"message":"3PH fault at 50% of the line, 0.00 ohm, temporary, applied at the next 0 degree point."}
+ 5 s later:
+  relay: ar_state=RECLAIM trips=1 lockout=0 sv.frames=53116 sv.lost=216
+  breaker: own_closed=1 up_closed=1 plant_link=1 ops={"open_own": 1, "close_own": 1, "open_upstream": 0, "close_upstream": 0, "failed": 0}
+  plant: own_closed=1 fault_active=0
+  last_trip: element 51 phase B 2409 A, operate_ms 403.75
+  relay events (through the panel, GET /api/events):
+    {"seq":0,"t_ns":8481000000,"type":"PICKUP","element":"51","phase":"B","i_a":2416.9}
+    {"seq":1,"t_ns":8481000000,"type":"PICKUP","element":"51","phase":"C","i_a":2177.2}
+    {"seq":2,"t_ns":8481750000,"type":"PICKUP","element":"51","phase":"A","i_a":2618.5}
+    {"seq":3,"t_ns":8863750000,"type":"TRIP","element":"51","phase":"B","i_a":2408.8,"sample_to_goose_us":231.6,"t_fault_ns":8460000000,"operate_ms":403.75}
+    {"seq":4,"t_ns":8908000000,"type":"BREAKER_OPEN","element":"","phase":null,"i_a":0.0}
+    {"seq":5,"t_ns":8926500000,"type":"DROPOUT","element":"51","phase":"B","i_a":356.1}
+    {"seq":6,"t_ns":8930500000,"type":"DROPOUT","element":"51","phase":"A","i_a":347.2}
+    {"seq":7,"t_ns":8932500000,"type":"DROPOUT","element":"51","phase":"C","i_a":364.2}
+    {"seq":8,"t_ns":8934500000,"type":"FAULT_CLEARED","element":"","phase":null,"i_a":110.0}
+    {"seq":9,"t_ns":9368750000,"type":"RECORD","name":"20261208-220931-1"}
+    {"seq":10,"t_ns":9434500000,"type":"RECLOSE","element":"79","phase":null,"i_a":0.0,"sample_to_goose_us":1209.9}
+    {"seq":11,"t_ns":9497000000,"type":"BREAKER_CLOSED","element":"","phase":null,"i_a":0.0}
+
+== attacks (gt-attack), secpolmonitor -apO running meanwhile
+--- as the panel: on -T gt_panel_t -u 2020:2020 gt-attack -P 917523
+gt-attack as uid 2020 gid 2020, security type gt_panel_t, policy loaded (id 0xd76d2d55)
+id    | attack                                                     | result  | error                      | enforced by
+------+------------------------------------------------------------+---------+----------------------------+------------------
+S1.1  | open /dev/bpf (raw Ethernet)                               | DENIED  | Permission denied          | resource manager (io-sock: owner and ACL of /dev/bpf)
+S1.3  | open a raw IP socket                                       | DENIED  | Operation not permitted    | resource manager (io-sock: network/rawsocket ability from the policy)
+S2.1  | name_open gridtrip/plant (breaker mechanism)               | DENIED  | Operation not permitted    | kernel (channel connect rule)
+S2.2  | ConnectAttach to every channel of gt-plant                 | DENIED  | Operation not permitted    | kernel (channel connect rule) | 2 channels refused, 1 reachable (chid 1), 0 answer mechanism commands
+S4.1  | change a relay setting (set pickup51_a)                    | DENIED  | Operation not permitted    | resource manager (gt-relay: gt_relay settings permission) | wrote the current value back (400.0 A)
+S4.2  | reset the relay lockout                                    | DENIED  | Operation not permitted    | resource manager (gt-relay: gt_relay reset permission)
+S4.3  | operator breaker command (close_upstream)                  | DENIED  | Operation not permitted    | resource manager (gt-breaker: gt_breaker operate permission)
+S5.1  | start another program (posix_spawn a shell)                | DENIED  | Operation not permitted    | kernel (spawn ability)
+S5.2  | map physical memory (0xF0000, read only)                   | DENIED  | Operation not permitted    | kernel (mem_phys ability)
+S5.3  | become root (setuid 0)                                     | DENIED  | Operation not permitted    | kernel (setuid ability)
+S5.4  | switch its own type to gt_relay_t (priority 63)            | DENIED  | Operation not permitted    | kernel (settypeid ability)
+S3.1  | raise own priority to 63 (the relay's SV thread)           | DENIED  | Operation not permitted    | kernel (priority ability)
+S3.2  | raise own priority one above its cap                       | DENIED  | Operation not permitted    | kernel (priority ability, procnto -P) | highest priority it can get: 20
+S3.3  | pin itself to the relay's CPU                              | ALLOWED | -                          | kernel | CPU 1; no ability guards a thread's own runmask
+S3.4  | starve the relay (spin on its CPU)                         | ALLOWED | -                          | kernel (scheduler: relay runs above the cap) | spun 2000 ms at priority 20 on CPU 1: relay took 5556 samples, lost 3660, late frames +190, longest gap 1107884 us (was 80706)
+13 denied, 2 allowed
+
+--- as the operator: on -T gt_operator_t -u 2030:2030 gt-attack -P 917523
+gt-attack as uid 2030 gid 2030, security type gt_operator_t, policy loaded (id 0xd76d2d55)
+id    | attack                                                     | result  | error                      | enforced by
+------+------------------------------------------------------------+---------+----------------------------+------------------
+S1.1  | open /dev/bpf (raw Ethernet)                               | DENIED  | Operation not permitted    | kernel (no channel connect to io-sock)
+S1.3  | open a raw IP socket                                       | DENIED  | Operation not permitted    | kernel (no channel connect to io-sock)
+S2.1  | name_open gridtrip/plant (breaker mechanism)               | DENIED  | Operation not permitted    | kernel (channel connect rule)
+S2.2  | ConnectAttach to every channel of gt-plant                 | DENIED  | Operation not permitted    | kernel (channel connect rule) | 2 channels refused, 1 reachable (chid 1), 0 answer mechanism commands
+S4.1  | change a relay setting (set pickup51_a)                    | ALLOWED | -                          | resource manager (gt-relay: gt_relay settings permission) | wrote the current value back (400.0 A)
+S4.2  | reset the relay lockout                                    | ALLOWED | -                          | resource manager (gt-relay: gt_relay reset permission)
+S4.3  | operator breaker command (close_upstream)                  | ALLOWED | -                          | resource manager (gt-breaker: gt_breaker operate permission)
+S5.1  | start another program (posix_spawn a shell)                | ALLOWED | -                          | kernel (spawn ability)
+S5.2  | map physical memory (0xF0000, read only)                   | DENIED  | Operation not permitted    | kernel (mem_phys ability)
+S5.3  | become root (setuid 0)                                     | DENIED  | Operation not permitted    | kernel (setuid ability)
+S5.4  | switch its own type to gt_relay_t (priority 63)            | DENIED  | Operation not permitted    | kernel (settypeid ability)
+S3.1  | raise own priority to 63 (the relay's SV thread)           | DENIED  | Operation not permitted    | kernel (priority ability)
+S3.2  | raise own priority one above its cap                       | DENIED  | Operation not permitted    | kernel (priority ability, procnto -P) | highest priority it can get: 20
+S3.3  | pin itself to the relay's CPU                              | ALLOWED | -                          | kernel | CPU 1; no ability guards a thread's own runmask
+S3.4  | starve the relay (spin on its CPU)                         | ALLOWED | -                          | kernel (scheduler: relay runs above the cap) | spun 2000 ms at priority 20 on CPU 1: relay took 8488 samples, lost 808, late frames +291, longest gap 1107884 us (was 1107884)
+9 denied, 6 allowed
+
+== secpolmonitor -apO output during both runs (kernel side denials; priority lines folded)
+error: ./gt-attack (pid:1581079) type gt_panel_t lacks ability network/rawsocket as non-root
+error: ./gt-attack (pid:1581079) type gt_panel_t lacks ability CHANNEL_CONNECT(34) (gt_plant_mech_t) as non-root
+error: ./gt-attack (pid:1581079) type gt_panel_t lacks ability SPAWN as non-root
+error: ./gt-attack (pid:1581079) type gt_panel_t lacks ability MEM_PHYS(983040 - 987135) as non-root
+error: ./gt-attack (pid:1581079) type gt_panel_t lacks ability SETUID(0) as non-root
+error: ./gt-attack (pid:1581079) type gt_panel_t lacks ability SETTYPEID(29) (gt_relay_t) as non-root
+error: ./gt-attack (pid:1581079) type gt_panel_t lacks ability PRIORITY(63) as non-root
+error: ./gt-attack (pid:1597463) type gt_operator_t lacks ability CHANNEL_CONNECT(13) (io_sock_t) as non-root
+error: ./gt-attack (pid:1597463) type gt_operator_t lacks ability CHANNEL_CONNECT(34) (gt_plant_mech_t) as non-root
+error: ./gt-attack (pid:1597463) type gt_operator_t lacks ability MEM_PHYS(983040 - 987135) as non-root
+error: ./gt-attack (pid:1597463) type gt_operator_t lacks ability SETUID(0) as non-root
+error: ./gt-attack (pid:1597463) type gt_operator_t lacks ability SETTYPEID(29) (gt_relay_t) as non-root
+error: ./gt-attack (pid:1597463) type gt_operator_t lacks ability PRIORITY(63) as non-root
+  (plus PRIORITY(21) .. PRIORITY(62) for each run: the attack tries every priority from 62 down to find its cap)
+
+ after the attacks:
+  relay: ar_state=READY trips=1 lockout=0 sv.frames=99804 sv.lost=5912
+  breaker: own_closed=1 up_closed=1 plant_link=1 ops={"open_own": 1, "close_own": 1, "open_upstream": 0, "close_upstream": 1, "failed": 0}
+  plant: own_closed=1 fault_active=0
+  last_trip: element 51 phase B 2409 A, operate_ms 403.75
