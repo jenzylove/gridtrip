@@ -46,6 +46,7 @@
   const typeWords = { '3PH': 'Three phase fault', AG: 'Phase A to ground fault', BG: 'Phase B to ground fault', CG: 'Phase C to ground fault', AB: 'Phase A to B fault', BC: 'Phase B to C fault', CA: 'Phase C to A fault' };
 
   async function api(path, body) {
+    if (PB.on) return pbApi(path, body);
     try {
       const r = await fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { cache: 'no-store' });
       let data = null;
@@ -371,7 +372,7 @@
     else if (s.lockout != null) bits.push(s.recloses ? 'Tried power ' + s.recloses + (s.recloses > 1 ? ' times' : ' time') + ', the fault was still there. Locked out.' : 'Locked out.');
     else if (s.recloses) bits.push('Trying power again.');
     else if (!s.tripsBy.length && s.inrush) bits.push('Inrush block held 51 back, no trip.');
-    else if (!s.tripsBy.length) bits.push('No trip.');
+    else if (!s.tripsBy.length) bits.push(s.ended ? 'No trip.' : 'The relay is timing.');
     return 'Incident ' + s.n + '. ' + bits.join(' ');
   }
 
@@ -463,6 +464,8 @@
     const now = Date.now();
     const rows = [];
     for (const e of events) {
+      // the stream health lines (SV_VALID, SV_INVALID) are kept out of the operator's event list
+      if (/^SV_/.test(e.type)) continue;
       const r = rows[rows.length - 1];
       if (r && e.ph >= 0 && r.ph.length && r.type === e.type && r.el === e.el && r.seq === e.seq && e.t - r.t < 25e6 && !r.ph.includes(e.ph)) {
         r.ph.push(e.ph); if (e.v != null && (r.v == null || e.v > r.v)) r.v = e.v; if (e.at > r.at) r.at = e.at; continue;
@@ -510,11 +513,8 @@
   }
 
   function connectEvents() {
-    let es;
-    try { es = new EventSource('/api/events'); } catch (e) { return; }
-    evOpenedAt = Date.now();
     let pending = false;
-    es.onmessage = (m) => {
+    const handle = (m) => {
       let o; try { o = JSON.parse(m.data); } catch (e) { return; }
       const e = normEv(o);
       if (!e) return;
@@ -531,6 +531,11 @@
         else if (e.type === 'FAULT_CLEARED' || e.type === 'LOCKOUT' || e.type === 'BF_TRIP' || e.type === 'RECLAIM_OK') setTimeout(pollRecords, 900);
       }
     };
+    evOpenedAt = Date.now();
+    if (PB.on) { PB.onLine = handle; return; }
+    let es;
+    try { es = new EventSource('/api/events'); } catch (e) { return; }
+    es.onmessage = handle;
   }
 
   /* ------------------------------------------------------------ bench */
@@ -553,6 +558,7 @@
 
   function benchMsg(t, err) { const m = $('benchMsg'); m.textContent = t; m.classList.toggle('err', !!err); }
   async function send(part, cmd, okText) {
+    if (PB.on) { pbBench(part, cmd); return false; }
     const r = await api('/api/' + part, { cmd });
     if (r.ok) benchMsg(okText || 'Done.', false); else benchMsg(r.message, true);
     return r.ok;
@@ -943,6 +949,7 @@
     return '';
   }
   async function commit(k, raw, box, msg) {
+    if (PB.on) { showMsg(msg, box, 'This is a recording of a real run, so settings cannot change here.', true); return; }
     const st = S && S.relay && S.relay.settings;
     if (!st) { showMsg(msg, box, 'The relay is not running, so settings cannot change.', true); return; }
     const why = checkSetting(st, k, raw);
@@ -1354,6 +1361,126 @@
     setTimeout(wait, 200);
   }
 
+  /* ------------------------------------------------------ data source */
+  // Live: the panel API of a running GridTrip system (HTTP and the event stream).
+  // Playback: a session recorded from a real QNX run by tools/gt-record, played
+  // back in real time through the same rendering code. In playback every value
+  // comes from the recording; a click that the recording does not contain gets a
+  // plain sentence, never a made up answer.
+  const REPO = 'https://github.com/jenzylove/gridtrip#readme';
+  const PB = { on: false, s: null, index: null, start: 0, evI: 0, onLine: null, stepI: 0, ended: false };
+  const pbNow = () => Math.min(Date.now() - PB.start, PB.s ? PB.s.duration_ms : 0);
+  function lastAt(arr, t) {      // last item with item.t <= t (arr sorted by t)
+    let lo = 0, hi = arr.length - 1, k = -1;
+    while (lo <= hi) { const m = (lo + hi) >> 1; if (arr[m].t <= t) { k = m; lo = m + 1; } else hi = m - 1; }
+    return k >= 0 ? arr[k] : null;
+  }
+  const PB_SORRY = 'This is a recording of a real run, so the panel cannot send commands here. Pick a recorded run, or run GridTrip live from the repo.';
+  function pbApi(p, body) {
+    const s = PB.s;
+    if (body) return { ok: false, message: PB_SORRY };
+    if (!s) return { ok: false, message: 'No recorded run is loaded.' };
+    const t = pbNow();
+    if (p === '/api/state') { const x = lastAt(s.states, t) || s.states[0]; return x ? { ok: true, data: x.d } : { ok: false, message: 'This recording has no state.' }; }
+    if (p === '/api/records') {
+      const x = lastAt(s.record_lists, t);
+      const have = (n) => s.records[n] && s.records[n].t <= t;
+      return { ok: true, data: { records: x ? x.list.filter((r) => have(r.name)) : [] } };
+    }
+    if (p.startsWith('/api/records/')) {
+      const n = decodeURIComponent(p.slice(13));
+      return s.records[n] ? { ok: true, data: s.records[n].data } : { ok: false, message: 'That record is not part of this recording.' };
+    }
+    return { ok: false, message: PB_SORRY };
+  }
+  function pbTick() {
+    if (!PB.on || !PB.s) return;
+    const t = pbNow(), ev = PB.s.events;
+    $('pbBar').dataset.t = String(t);
+    while (PB.evI < ev.length && ev[PB.evI].t <= t) { const l = ev[PB.evI++].line; if (PB.onLine) PB.onLine({ data: l }); }
+    const st = PB.s.steps;
+    while (PB.stepI < st.length && st[PB.stepI].t <= t) pbStep(st[PB.stepI++]);
+    const d = PB.s.duration_ms;
+    $('pbTime').textContent = fmtClock(t) + ' / ' + fmtClock(d);
+    $('pbFill').style.width = (100 * t / d).toFixed(2) + '%';
+    if (t >= d && !PB.ended) { PB.ended = true; $('pbState').textContent = 'End of the recording.'; $('pbAgain').hidden = false; }
+  }
+  const fmtClock = (ms) => { const s = Math.floor(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  // the recorded operator steps show on the bench as they happened
+  function pbStep(st) {
+    benchMsg('Recorded step: ' + (st.say || st.cmd), false);
+    const m = /^fault (\w+) ([\d.]+) [\d.]+ [\d.]+ (temp|perm)$/.exec(st.cmd);
+    if (m) {
+      for (const b of $('fType').querySelectorAll('button')) b.classList.toggle('on', b.dataset.v === m[1]);
+      $('fTypeHelp').textContent = typeHelp[m[1]] || '';
+      loc.value = Math.round(+m[2] * 100); locUpd();
+      for (const b of $('fKind').querySelectorAll('button')) b.classList.toggle('on', b.dataset.v === m[3]);
+    }
+  }
+  // a bench click in playback starts the recorded run that matches it, if there is one
+  function pbBench(part, cmd) {
+    const runs = PB.index ? PB.index.sessions : [];
+    const find = (fn) => runs.find((r) => r.steps.some(fn));
+    let run = null;
+    const m = /^fault (\w+) ([\d.]+) \S+ \S+ (temp|perm)$/.exec(cmd);
+    if (m) {
+      const cands = runs.map((r) => ({ r, st: r.steps.find((s) => { const k = /^fault (\w+) ([\d.]+) \S+ \S+ (temp|perm)$/.exec(s.cmd); return k && k[1] === m[1] && k[3] === m[3] && !r.steps.some((x) => x.cmd === 'jam 1'); }) }))
+        .filter((x) => x.st).sort((a, b) => Math.abs(+a.st.cmd.split(' ')[2] - +m[2]) - Math.abs(+b.st.cmd.split(' ')[2] - +m[2]));
+      run = cands.length ? cands[0].r : null;
+      if (!run) { benchMsg('There is no recorded run with that fault. Recorded runs: ' + runs.map((r) => r.title).join('; ') + '.', true); return false; }
+    } else if (/^inrush/.test(cmd)) run = find((s) => /^inrush/.test(s.cmd));
+    else if (cmd === 'jam 1') run = find((s) => s.cmd === 'jam 1');
+    if (!run) { benchMsg(PB_SORRY, true); return false; }
+    location.href = '?playback&s=' + encodeURIComponent(run.id);
+    return true;
+  }
+
+  async function chooseSource() {
+    const meta = document.querySelector('meta[name="gt-mode"]');
+    const q = new URLSearchParams(location.search);
+    let playback = (meta && meta.content === 'playback') || q.has('playback');
+    if (!playback) {
+      try { const r = await fetch('/api/state', { cache: 'no-store' }); const j = await r.json(); playback = !(r.ok && j && j.parts); } catch (e) { playback = true; }
+    }
+    if (!playback) return false;
+    PB.on = true;
+    document.documentElement.classList.add('playback');
+    $('pbBar').hidden = false;
+    try { PB.index = await (await fetch('sessions/index.json', { cache: 'no-store' })).json(); } catch (e) { PB.index = null; }
+    const runs = PB.index && Array.isArray(PB.index.sessions) ? PB.index.sessions : [];
+    buildPicker(runs);
+    if (runs[0]) $('pbDate').textContent = new Date(runs[0].recorded_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+    const want = q.get('s');
+    const run = runs.find((r) => r.id === want);
+    if (!run) { openPicker(true); $('pbTitle').textContent = runs.length ? 'Pick a recorded run' : 'No recorded runs are published here.'; return true; }
+    let s = null;
+    try { s = await (await fetch('sessions/' + run.file, { cache: 'no-store' })).json(); } catch (e) { s = null; }
+    if (!s) { $('pbTitle').textContent = 'That recording could not be loaded.'; openPicker(true); return true; }
+    PB.s = s;
+    $('pbTitle').textContent = s.title;
+    const d = new Date(s.recorded_at);
+    $('pbDate').textContent = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+    PB.start = Date.now();
+    setInterval(pbTick, 30);
+    return true;
+  }
+  function buildPicker(runs) {
+    const ol = $('pbList');
+    ol.replaceChildren(...runs.map((r) => {
+      const li = document.createElement('li');
+      const a = document.createElement('a');
+      a.href = '?playback&s=' + encodeURIComponent(r.id);
+      const h = document.createElement('b'); h.textContent = r.title;
+      const p = document.createElement('span'); p.textContent = r.description;
+      const m = document.createElement('i'); m.textContent = fmtClock(r.duration_ms) + ', recorded ' + new Date(r.recorded_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }) + ' on ' + r.target;
+      a.append(h, p, m); li.appendChild(a); return li;
+    }));
+  }
+  function openPicker(o) { $('pbPicker').hidden = !o; }
+  $('pbRuns').addEventListener('click', () => openPicker(true));
+  $('pbClose').addEventListener('click', () => openPicker(false));
+  $('pbAgain').addEventListener('click', () => location.reload());
+
   /* ------------------------------------------------------------ start */
   if ('ResizeObserver' in window) {
     new ResizeObserver(() => drawWave()).observe($('wave').parentElement);
@@ -1361,10 +1488,13 @@
   } else window.addEventListener('resize', () => { drawWave(); drawCurve(); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { drawWave(); drawCurve(); });
   renderEvents();
-  poll();
-  setTimeout(() => { if (!evStarted) { evStarted = true; connectEvents(); } }, 3000);
-  pollRecords();
-  setInterval(pollRecords, 2500);
+  chooseSource().then((pb) => {
+    if (pb && !PB.s) return;   // playback with no run chosen yet: the picker is open
+    poll();
+    setTimeout(() => { if (!evStarted) { evStarted = true; connectEvents(); } }, 3000);
+    pollRecords();
+    setInterval(pollRecords, 2500);
+  });
   setInterval(curveTick, 250);
   setInterval(() => { if (events.length) renderEvents(); }, 1000);
 })();

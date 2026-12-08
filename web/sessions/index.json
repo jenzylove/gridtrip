@@ -1,0 +1,148 @@
+{
+  "sessions": [
+    {
+      "id": "temp-3ph-2km",
+      "title": "Temporary three phase fault at 2 km",
+      "description": "A bolted three phase fault near the bus. 50 trips at once, the arc goes out with the line dead, the relay tries power again after 0.5 s and it holds.",
+      "recorded_at": "2026-12-08T22:23:08.453Z",
+      "target": "QNX 8.0 x86_64 QEMU",
+      "commit": "97ebbf8",
+      "duration_ms": 19068,
+      "file": "temp-3ph-2km.json",
+      "bytes": 744155,
+      "steps": [
+        {
+          "t": 3005,
+          "part": "plant",
+          "cmd": "fault 3PH 0.20 0.01 0 temp",
+          "say": "Applied a temporary three phase fault at 2.0 km."
+        }
+      ]
+    },
+    {
+      "id": "perm-bc-6km",
+      "title": "Permanent phase B to C fault at 6 km, lockout",
+      "description": "A fault that does not go away. 51 times out on the curve, the relay tries power twice, finds the fault still there and locks out. The operator clears the fault, resets the lockout and closes the breaker.",
+      "recorded_at": "2026-12-08T22:23:31.735Z",
+      "target": "QNX 8.0 x86_64 QEMU",
+      "commit": "97ebbf8",
+      "duration_ms": 24137,
+      "file": "perm-bc-6km.json",
+      "bytes": 1159027,
+      "steps": [
+        {
+          "t": 3007,
+          "part": "plant",
+          "cmd": "fault BC 0.60 0.01 0 perm",
+          "say": "Applied a permanent phase B to C fault at 6.0 km."
+        },
+        {
+          "t": 16011,
+          "part": "plant",
+          "cmd": "clear",
+          "say": "Operator cleared the fault from the line."
+        },
+        {
+          "t": 17517,
+          "part": "relay",
+          "cmd": "reset_lockout",
+          "say": "Operator reset the lockout."
+        },
+        {
+          "t": 19006,
+          "part": "breaker",
+          "cmd": "close_own",
+          "say": "Operator closed the feeder breaker Q1."
+        }
+      ]
+    },
+    {
+      "id": "jammed-breaker",
+      "title": "Jammed breaker, 50BF trips upstream",
+      "description": "The feeder breaker is jammed before a phase A to ground fault. The relay trips, the breaker does not open, and 50BF opens the upstream breaker. The operator frees the breaker, resets and closes Q0.",
+      "recorded_at": "2026-12-08T22:25:06.748Z",
+      "target": "QNX 8.0 x86_64 QEMU",
+      "commit": "97ebbf8",
+      "duration_ms": 19085,
+      "file": "jammed-breaker.json",
+      "bytes": 746138,
+      "steps": [
+        {
+          "t": 2019,
+          "part": "plant",
+          "cmd": "jam 1",
+          "say": "Jammed the feeder breaker Q1."
+        },
+        {
+          "t": 4010,
+          "part": "plant",
+          "cmd": "fault AG 0.10 0.01 0 temp",
+          "say": "Applied a temporary phase A to ground fault at 1.0 km."
+        },
+        {
+          "t": 10009,
+          "part": "plant",
+          "cmd": "jam 0",
+          "say": "Operator freed the feeder breaker."
+        },
+        {
+          "t": 11006,
+          "part": "relay",
+          "cmd": "reset_lockout",
+          "say": "Operator reset the lockout."
+        },
+        {
+          "t": 12521,
+          "part": "breaker",
+          "cmd": "close_upstream",
+          "say": "Operator closed the upstream breaker Q0."
+        },
+        {
+          "t": 14507,
+          "part": "breaker",
+          "cmd": "close_own",
+          "say": "Operator closed the feeder breaker Q1."
+        }
+      ]
+    },
+    {
+      "id": "inrush",
+      "title": "Transformer energised, inrush blocked",
+      "description": "A transformer comes on and draws a large, lopsided magnetising current. The second harmonic tells the relay it is not a fault, so 51 is held back and nothing trips.",
+      "recorded_at": "2026-12-08T22:22:42.305Z",
+      "target": "QNX 8.0 x86_64 QEMU",
+      "commit": "97ebbf8",
+      "duration_ms": 11146,
+      "file": "inrush.json",
+      "bytes": 452784,
+      "steps": [
+        {
+          "t": 3016,
+          "part": "plant",
+          "cmd": "inrush 3000 0.3 0.35",
+          "say": "Energised a transformer on the feeder."
+        }
+      ]
+    },
+    {
+      "id": "timed-51-5km",
+      "title": "Three phase fault at 5 km, timed trip on the curve",
+      "description": "A fault further out, below the 50 high set. 51 times it on the IEC standard inverse curve and trips in about 0.4 s; the measured time lands on the curve. The reclose holds.",
+      "recorded_at": "2026-12-08T22:24:21.869Z",
+      "target": "QNX 8.0 x86_64 QEMU",
+      "commit": "97ebbf8",
+      "duration_ms": 19127,
+      "file": "timed-51-5km.json",
+      "bytes": 767064,
+      "steps": [
+        {
+          "t": 3006,
+          "part": "plant",
+          "cmd": "fault 3PH 0.50 0.01 0 temp",
+          "say": "Applied a temporary three phase fault at 5.0 km."
+        }
+      ]
+    }
+  ],
+  "generated_at": "2026-12-08T22:25:26.125Z"
+}

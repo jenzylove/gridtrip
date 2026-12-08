@@ -34,6 +34,17 @@
     </div>
   </header>
 
+  <div class="pbbar" id="pbBar" hidden>
+    <p class="pb-label"><b>Recorded on QNX 8.0 on <span id="pbDate">a past run</span>.</b> Played back here. <a href="https://github.com/jenzylove/gridtrip#readme" target="_blank" rel="noopener">Run it live from the repo.</a></p>
+    <div class="pb-run">
+      <span class="pb-title" id="pbTitle"></span>
+      <span class="pb-prog"><span class="pb-fill" id="pbFill"></span></span>
+      <span class="pb-time mono" id="pbTime">0:00</span>
+      <span class="pb-state" id="pbState"></span>
+      <button type="button" class="pb-btn" id="pbAgain" hidden>Play again</button>
+      <button type="button" class="pb-btn" id="pbRuns">Recorded runs</button>
+    </div>
+  </div>
   <div class="banner" id="banner" hidden></div>
 
   <!-- ================================================= above the fold -->
@@ -272,6 +283,15 @@
   </div>
 </aside>
 <div class="scrim" id="scrim" hidden></div>
+<div class="picker" id="pbPicker" hidden role="dialog" aria-label="Recorded runs">
+  <div class="picker-box">
+    <div class="picker-head">
+      <div><span class="eng">Recorded runs</span><p>Each run was recorded from GridTrip running on QNX 8.0 and plays back here exactly as the panel received it: the relay's state, every event and every disturbance record.</p></div>
+      <button class="hbtn" id="pbClose" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <ol class="picker-list" id="pbList"></ol>
+  </div>
+</div>
 
 <script src="app.js"></script>
 </body>

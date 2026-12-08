@@ -486,3 +486,28 @@ input[type=range]::-moz-range-thumb { width: 12px; height: 20px; border-radius: 
   .rp-time, .rp-speed { display: none; }
   .rp-trace { display: none; }
 }
+
+/* ------------------------------------------------------------ playback */
+.pbbar { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; padding: 9px 24px; background: var(--ink); color: var(--plate); }
+.pb-label { margin: 0; font-size: 15px; }
+.pb-label b { font-weight: 600; }
+.pb-label a { color: inherit; text-underline-offset: 3px; }
+.pb-run { display: flex; align-items: center; gap: 12px; font-size: 14px; }
+.pb-title { font-weight: 600; white-space: nowrap; }
+.pb-prog { position: relative; width: 140px; height: 3px; background: color-mix(in srgb, var(--plate) 30%, transparent); border-radius: 2px; overflow: hidden; }
+.pb-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--plate); }
+.pb-time { font-size: 13px; }
+.pb-btn { height: 26px; padding: 0 10px; border: 1px solid color-mix(in srgb, var(--plate) 45%, transparent); border-radius: 3px; background: transparent; color: var(--plate); cursor: pointer; font: 600 12.5px "Barlow Condensed", sans-serif; letter-spacing: .08em; text-transform: uppercase; }
+.pb-btn:hover { border-color: var(--plate); }
+.picker { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 16px; background: rgba(0,0,0,.45); }
+.picker-box { width: min(680px, 100%); max-height: 90vh; overflow: auto; background: var(--plate-hi); border: 1px solid var(--rule-hi); border-radius: 6px; box-shadow: 0 20px 60px rgba(0,0,0,.4); }
+.picker-head { display: flex; justify-content: space-between; gap: 16px; padding: 20px 22px 12px; border-bottom: 1px solid var(--rule); }
+.picker-head .eng { font-size: 17px; }
+.picker-head p { margin: 6px 0 0; font-size: 14.5px; color: var(--ink-2); }
+.picker-list { list-style: none; margin: 0; padding: 8px 10px 14px; }
+.picker-list a { display: grid; gap: 3px; padding: 12px; border-radius: 4px; color: var(--ink); text-decoration: none; }
+.picker-list a:hover, .picker-list a:focus-visible { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.picker-list b { font: 600 17px "Barlow Semi Condensed", sans-serif; }
+.picker-list span { font-size: 14.5px; color: var(--ink-2); }
+.picker-list i { font: normal 12.5px "IBM Plex Mono", monospace; color: var(--ink-3); }
+@media (max-width: 700px) { .pbbar { padding: 9px 16px; } .pb-prog { display: none; } .pb-title { white-space: normal; } }
