@@ -67,11 +67,18 @@ if(CMAKE_SYSTEM_NAME STREQUAL "QNX")
     ${GT_IEC61850_SRC}/src/iec61850/inc
     ${GT_IEC61850_SRC}/src/mms/inc
     ${GT_IEC61850_SRC}/src/logging)
-  target_link_libraries(gtqnx PUBLIC gtcore gt_iec61850 gt_iechal slog2 socket m)
+  target_link_libraries(gtqnx PUBLIC gtcore gt_iec61850 gt_iechal slog2 socket secpol m)
 
   foreach(p plant relay breaker)
     file(GLOB _src CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/src/qnx/${p}/*.c)
     add_executable(gt-${p} ${_src})
     target_link_libraries(gt-${p} gtqnx)
   endforeach()
+endif()
+
+# gt-attack: runs the attacks S1 to S5 of docs/SECURITY.md from whatever
+# security type it is started as and prints what the system allowed.
+if(CMAKE_SYSTEM_NAME STREQUAL "QNX")
+  add_executable(gt-attack ${CMAKE_SOURCE_DIR}/src/qnx/attack/gt_attack.c)
+  target_link_libraries(gt-attack secpol socket)
 endif()

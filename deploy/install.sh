@@ -13,6 +13,7 @@ KEEP="${GT_KEEP_PANEL:-0}"
 PROCS="gt-panel gt-breaker gt-relay gt-plant"; RMBIN="gt-*"
 if [ "$KEEP" = 1 ]; then PROCS="gt-breaker gt-relay gt-plant"; RMBIN="gt-plant gt-relay gt-breaker"
 elif [ -f "$B/src/qnx/panel/gt-panel" ]; then BINS+=("$B/src/qnx/panel/gt-panel"); fi
+[ -f "$B/gt-attack" ] && BINS+=("$B/gt-attack")   # security test tool (docs/SECURITY.md), never started by start.sh
 for b in "${BINS[@]}"; do [ -f "$b" ] || { echo "missing $b: run deploy/build-qnx.sh $ARCH first" >&2; exit 1; }; done
 qnx "mkdir -p $GT_DIR/bin $GT_DIR/www $GT_DIR/records $GT_DIR/log; for p in $PROCS; do slay -f -s TERM \$p >/dev/null 2>&1; done; sleep 1; cd $GT_DIR/bin && rm -f $RMBIN"
 qcp "${BINS[@]}" "$GT_USER@$IP:$GT_DIR/bin/"

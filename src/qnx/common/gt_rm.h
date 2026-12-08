@@ -31,10 +31,15 @@ typedef struct gt_rm gt_rm_t;
 typedef int  (*gt_render_fn)(void *ctx, char *buf, int cap);                       /* returns length */
 typedef int  (*gt_cmd_fn)(void *ctx, const char *line, char *why, int why_len);    /* 0 or an errno */
 typedef void (*gt_pulse_fn)(void *ctx, int code, int value);
+struct _msg_info;
+/* Optional per node write gate, run for each line before the command callback
+ * with the client's message info (gt_secpol.h): 0 or an errno. */
+typedef int  (*gt_gate_fn)(const struct _msg_info *info, const char *line, char *why, int why_len);
 
 gt_rm_t *gt_rm_create(void);
 int  gt_rm_add_node(gt_rm_t *rm, const char *path, gt_render_fn render, gt_cmd_fn cmd, void *ctx);
 int  gt_rm_add_stream(gt_rm_t *rm, const char *path, int backlog);
+void gt_rm_set_gate(gt_rm_t *rm, int node, gt_gate_fn gate);
 void gt_rm_stream_push(gt_rm_t *rm, const char *line);          /* dispatch thread only */
 unsigned long long gt_rm_stream_seq(gt_rm_t *rm);               /* lines pushed so far */
 int  gt_rm_pulse_attach(gt_rm_t *rm, gt_pulse_fn fn, void *ctx);/* returns the pulse code */

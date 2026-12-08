@@ -34,6 +34,7 @@ struct gt_rm_attr {
     kind_t kind;
     int id;
     gt_render_fn render; gt_cmd_fn cmd; void *ctx;
+    gt_gate_fn gate;                 /* write permission check, or NULL */
     /* last command, for the "cmd" member of reads */
     unsigned long n_cmd; int last_ok; char last_text[128], last_msg[160];
 };
@@ -214,7 +215,8 @@ static int io_write(resmgr_context_t *ctp, io_write_t *msg, struct gt_rm_ocb *o)
         trim(line);
         if (!line[0]) continue;
         char why[160] = "";
-        int r = a->cmd(a->ctx, line, why, sizeof why);
+        int r = a->gate ? a->gate(&ctp->info, line, why, sizeof why) : 0;
+        if (r == 0) r = a->cmd(a->ctx, line, why, sizeof why);
         a->n_cmd++;
         a->last_ok = r == 0;
         snprintf(a->last_text, sizeof a->last_text, "%s", line);
@@ -299,6 +301,11 @@ static int attach(gt_rm_t *rm, const char *path, kind_t kind, gt_render_fn rende
 int gt_rm_add_node(gt_rm_t *rm, const char *path, gt_render_fn render, gt_cmd_fn cmd, void *ctx)
 {
     return attach(rm, path, K_NODE, render, cmd, ctx);
+}
+
+void gt_rm_set_gate(gt_rm_t *rm, int node, gt_gate_fn gate)
+{
+    if (node >= 0 && node < rm->nattr) rm->attrs[node].gate = gate;
 }
 
 int gt_rm_add_stream(gt_rm_t *rm, const char *path, int backlog)

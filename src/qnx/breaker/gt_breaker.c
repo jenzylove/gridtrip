@@ -33,6 +33,7 @@
 #include "gt_json.h"
 #include "gt_msg.h"
 #include "gt_rm.h"
+#include "gt_secpol.h"
 #include "gt_rt.h"
 
 #define PC_PLANT (_PULSE_CODE_MINAVAIL + 0)
@@ -383,6 +384,7 @@ int main(int argc, char **argv)
     if (!rm) return 1;
     node_brk = gt_rm_add_node(rm, "/dev/gridtrip/breaker", render, command, NULL);
     if (node_brk < 0) return 1;
+    gt_rm_set_gate(rm, node_brk, gt_secpol_gate_breaker);   /* S4: writes need a policy permission */
 
     pthread_t tp, tg;
     if (gt_thread_start(&tp, "plant-mon", 61, -1, plant_thread, NULL)) return 1;

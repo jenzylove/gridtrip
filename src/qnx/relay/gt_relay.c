@@ -38,6 +38,7 @@
 #include "gt_iec.h"
 #include "gt_json.h"
 #include "gt_rm.h"
+#include "gt_secpol.h"
 #include "gt_rt.h"
 
 #define EV_RING        1024
@@ -824,6 +825,7 @@ int main(int argc, char **argv)
     node_relay = gt_rm_add_node(rm, "/dev/gridtrip/relay", render, command, NULL);
     node_events = gt_rm_add_stream(rm, "/dev/gridtrip/events", 100);
     if (node_relay < 0 || node_events < 0) return 1;
+    gt_rm_set_gate(rm, node_relay, gt_secpol_gate_relay);   /* S4: writes need a policy permission */
     pc_events = gt_rm_pulse_attach(rm, on_events, NULL);
     pc_record = gt_rm_pulse_attach(rm, on_record, NULL);
 

@@ -1,0 +1,15 @@
+#!/bin/bash
+# GridTrip option for mkqnximage: --maxprio=<n> boots procnto with -P <n>, the
+# highest priority + 1 a thread may use without the priority ability.
+# Installed into <image dir>/local/opt_scripts by deploy/build-secure-image.sh.
+function brief() { echo "--maxprio=[no|<priority>]"; }
+case "$1" in
+  brief) brief;;
+  help) brief; echo "    procnto -P: threads without the priority ability stay below this priority.";;
+  validate) exit 0;;
+  configure)
+    rm -f output/option_files/options.opt_maxprio
+    if [ "$OPT_MAXPRIO" != no ]; then echo "PROC_OPTIONS=\"-P $OPT_MAXPRIO\"" > output/option_files/options.opt_maxprio; fi
+    exit 0;;
+  default) echo no;;
+esac

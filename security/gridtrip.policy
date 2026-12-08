@@ -1,0 +1,615 @@
+# GridTrip security policy for QNX 8.0 (secpolcompile source).
+#
+# Goal (docs/SECURITY.md): a taken over front panel (gt-panel) cannot
+#   S1 forge GOOSE or Sampled Values on the station bus,
+#   S2 operate a breaker directly,
+#   S3 starve the relay of CPU,
+#   S4 change protection settings, reset a lockout or command a breaker
+#      without the operator role,
+#   S5 start programs, map physical memory or change its identity.
+#
+# Two parts:
+#   1. GridTrip (this part, written by hand): one type per process, each with
+#      only what that process was seen to need, and nothing for the panel
+#      beyond reading and writing the GridTrip nodes and its own socket.
+#   2. Base system (below the marker): the services of the mkqnximage QEMU
+#      image, as recorded by secpolgenerate in --secpol=open mode, unchanged.
+#
+# Build: deploy/build-secure-image.sh (mkqnximage --secpol=secure --policy=security/gridtrip.policy
+#        --maxprio=40 (procnto -P 40: a thread without the priority ability gets
+#        at most 39, below every GridTrip real time thread (60 to 63)))
+# The image boots in secure mode: anything not allowed here is refused.
+
+# ============================================================================
+# 0. Declarations used by both parts: the base system types (one per service
+#    of the image) and the dynamic abilities those services define
+# ============================================================================
+type console_t;
+type devb_t;
+type devb_t__run;
+type devc_pty_t;
+type devc_pty_t__run;
+type devc_t;
+type devc_t__run;
+type dhcpcd_t;
+type dumper_t;
+type dumper_t__run;
+type fsevmgr_t;
+type fsevmgr_t__run;
+type io_sock_t;
+type io_sock_t__run;
+type io_usb_t;
+type mqueue_t;
+type mqueue_t__run;
+type pci_server_t;
+type pipe_t;
+type pipe_t__run;
+type qconn_t;
+type random_t;
+type random_t__run;
+type slogger_t;
+type slogger_t__run;
+type sshd_t;
+type sshd_t__privsep;
+ability iofunc/chown allow { root };
+ability iofunc/dup allow { root };
+ability vfs/mount-blk allow { root };
+ability vfs/pregrow allow { root };
+ability vfs/relearn allow { root };
+ability vfs/stats-clear allow { root };
+ability vfs/fs-control allow { root };
+ability network/privport allow { root };
+ability network/rawsocket allow { root };
+ability network/reuseport allow { root };
+ability network/ipsec allow { root };
+ability network/admin allow { root };
+ability network/jailroot allow { root nonroot };
+
+# ============================================================================
+# 1. GridTrip
+# ============================================================================
+
+# One type per process (deploy/start-secure.sh starts each with on -T and a
+# user ID of its own; none of them is root).
+type gt_plant_t;        # gt-plant     uid 2010  plant model and merging unit
+type gt_relay_t;        # gt-relay     uid 2011  protection relay
+type gt_breaker_t;      # gt-breaker   uid 2012  breaker IED
+type gt_panel_t;        # gt-panel     uid 2020  front panel web server (the exposed part)
+type gt_operator_t;     # operator console, uid 2030, entered with on -T from the maintenance login
+
+# The plant owns two channels: its resource manager (/dev/gridtrip/plant, the
+# simulation's test inputs and readings) and the breaker mechanism server
+# (name_attach gridtrip/plant). They get different channel types so the
+# policy can open one to the panel and keep the other for gt-breaker alone.
+type gt_plant_ctl_t;    # channel behind /dev/gridtrip/plant
+type gt_plant_mech_t;   # channel behind /dev/name/local/gridtrip/plant
+
+# Policy defined permissions, checked by the relay and breaker resource
+# managers for every write (src/qnx/common/gt_secpol.c), with the resource
+# manager's own type as the object:
+#   gt_relay settings   "set <name> <value>" on /dev/gridtrip/relay
+#   gt_relay reset      "reset_lockout"      on /dev/gridtrip/relay
+#   gt_breaker operate  close_upstream, open_own, close_own on /dev/gridtrip/breaker
+class gt_relay { settings reset };
+class gt_breaker { operate };
+
+# Only the operator role holds them. The panel holds none (S4).
+allow gt_operator_t gt_relay_t : gt_relay { settings reset };
+allow gt_operator_t gt_breaker_t : gt_breaker operate;
+
+# --- path names each process may register (resmgr_attach, name_attach)
+allow_attach gt_plant_t /dev/gridtrip/plant gt_plant_ctl_t;
+allow_attach gt_plant_t /dev/name/local/gridtrip/plant gt_plant_mech_t;
+allow_attach gt_relay_t { /dev/gridtrip/relay /dev/gridtrip/events };
+allow_attach gt_breaker_t /dev/gridtrip/breaker;
+
+# --- gt-plant
+#   priority 0-63   sample thread 60; the mechanism server and resource manager
+#                   threads inherit the priority of their clients (breaker 62,
+#                   relay up to 63), which counts as using the ability
+#   high_resolution_timer   the 250 us sample timer (timer tolerance below the tick)
+#   pathspace, public_channel   its two path names
+#   connects to: slogger2, io-sock (BPF for SV), its own resource manager channel
+allow gt_plant_t self:ability {
+    nonroot
+    pathspace
+    public_channel
+    priority:0-63
+    high_resolution_timer
+    prot_exec
+    map_fixed
+    network/jailroot
+    channel_connect:slogger_t,io_sock_t,gt_plant_ctl_t,gt_plant_mech_t
+};
+
+# --- gt-relay
+#   priority 0-63   SV thread 63 (highest in the system), GOOSE 61/62
+#   connects to: slogger2, io-sock (BPF), filesystem (COMTRADE records), and
+#   the plant's readings (fault start time for operate_ms); never the mechanism
+allow gt_relay_t self:ability {
+    nonroot
+    pathspace
+    public_channel
+    priority:0-63
+    prot_exec
+    map_fixed
+    network/jailroot
+    channel_connect:slogger_t,io_sock_t,devb_t,gt_plant_ctl_t
+};
+
+# --- gt-breaker
+#   priority 0-62   GOOSE receive 62, plant monitor 61, publisher 60
+#   connects to: slogger2, io-sock (BPF), and the breaker mechanism: the only
+#   type allowed to reach gt_plant_mech_t (S2)
+allow gt_breaker_t self:ability {
+    nonroot
+    pathspace
+    public_channel
+    priority:0-62
+    prot_exec
+    map_fixed
+    network/jailroot
+    channel_connect:slogger_t,io_sock_t,gt_plant_mech_t
+};
+
+# --- gt-panel: the part exposed to the network.
+#   No priority ability (at most 39 under procnto -P 40, below every
+#   GridTrip real time thread: S3), no spawn or fork (S5), no mem_phys (S5), no setuid or
+#   settypeid (S5), no pathspace. Connects only to slogger2, io-sock (its
+#   TCP socket; /dev/bpf is refused by io-sock because uid 2020 has no ACL
+#   entry on it: S1), the filesystem (web files, records), and the GridTrip
+#   nodes. Not gt_plant_mech_t (S2). Writes to the relay and breaker are
+#   checked against the gt_relay and gt_breaker permissions it lacks (S4).
+allow gt_panel_t self:ability {
+    nonroot
+    prot_exec
+    map_fixed
+    network/jailroot
+    channel_connect:slogger_t,io_sock_t,devb_t,pipe_t,gt_plant_ctl_t,gt_relay_t,gt_breaker_t
+};
+
+# --- operator console: a shell for the protection engineer. It may run
+# commands (spawn, fork) and holds the GridTrip write permissions above, but
+# gets no real time priority and cannot reach the breaker mechanism either.
+allow gt_operator_t self:ability {
+    nonroot
+    spawn
+    fork
+    pgrp
+    prot_exec
+    map_fixed
+    channel_connect:slogger_t,devb_t,pipe_t,devc_pty_t,gt_plant_ctl_t,gt_relay_t,gt_breaker_t
+};
+
+# --- maintenance login (root over ssh, pam_secpol puts it in user_root_t).
+# It installs and starts GridTrip: spawn with a type change into the five
+# types above (settypeid) and their user IDs, set the /dev/bpf ACL, read logs,
+# and watch denials with secpolmonitor (trace).
+# gain_priv lists what it gains by switching type, as secpolcompile requires.
+type user_root_t;
+allow_attach user_root_t /dev/name/local/_tracelog;   # secpolmonitor
+allow user_root_t self:ability {
+    nonroot
+    setuid:0
+    setgid:0
+    fork
+    channel_connect:devb_t,io_sock_t
+    network/jailroot
+};
+allow user_root_t self:ability {
+    spawn
+    spawn_setuid:2010-2012,2020,2030
+    spawn_setgid:2010-2012,2020,2030
+    settypeid:gt_plant_t,gt_relay_t,gt_breaker_t,gt_panel_t,gt_operator_t
+    setgid:0
+    prot_exec
+    signal:9,15
+    pgrp
+    map_fixed
+    xprocess_query:15,20-22,24-25,29-30,33-34,37-38,43-44,47-48,2010-2012,2020,2030
+    channel_connect:slogger_t,devc_t,fsevmgr_t,devb_t,random_t,pipe_t,devc_pty_t,io_sock_t,qconn_t,mqueue_t,gt_plant_ctl_t,gt_relay_t,gt_breaker_t
+    iofunc/chown
+    trace
+    pathspace
+    public_channel
+};
+allow user_root_t self:ability {
+    gain_priv:pathspace,spawn,prot_exec,pgrp,priority,map_fixed,public_channel,channel_connect,high_resolution_timer,
+        gt_relay:settings:gt_relay_t, gt_relay:reset:gt_relay_t, gt_breaker:operate:gt_breaker_t
+};
+
+# ============================================================================
+# 2. Base system (secpolgenerate, mkqnximage QEMU image, --secpol=open)
+# ============================================================================
+# No default abilities: a type has only what its rules grant.
+type default_rules;
+allow default_rules self:ability {};
+
+
+
+# --- console_t
+allow console_t self:ability {
+    prot_exec
+    pgrp
+    map_fixed
+};
+
+# --- devb_t
+allow_attach devb_t {
+    mount:/
+    /dev/hd0
+    /dev/hd0t177
+    /dev/hd0t178
+    /dev/hd0t179
+    /boot
+    /system
+    /data
+};
+allow devb_t self:ability {
+    nonroot
+    pathspace
+    rsrcdbmgr
+    prot_exec
+    priority:0-63
+    map_fixed
+};
+allow devb_t self:ability {
+    setuid:20
+    setgid:20
+    mem_lock
+    interrupt:14-15
+    io:1
+    public_channel
+    channel_connect:slogger_t,pci_server_t,fsevmgr_t
+    settypeid:devb_t__run
+};
+derive_type devb_t run devb_t__run;
+
+# --- devb_t__run
+allow_attach devb_t__run {
+    /boot
+    /system
+    /data
+};
+allow devb_t__run self:ability {
+    nonroot
+    pathspace
+    rsrcdbmgr
+    prot_exec
+    priority:0-63
+    map_fixed
+};
+allow devb_t__run self:ability {
+    setuid:20
+    setgid:20
+};
+
+# --- devc_pty_t
+allow_attach devc_pty_t {
+    /dev/ttyp0
+    /dev/ptyp0
+    /dev/ttyp1
+    /dev/ptyp1
+    /dev/ttyp2
+    /dev/ptyp2
+    /dev/ttyp3
+    /dev/ptyp3
+    /dev/ttyp4
+    /dev/ptyp4
+    /dev/ttyp5
+    /dev/ptyp5
+    /dev/ttyp6
+    /dev/ptyp6
+    /dev/ttyp7
+    /dev/ptyp7
+};
+allow devc_pty_t self:ability {
+    nonroot
+    setuid:37
+    setgid:37
+    pathspace
+    rsrcdbmgr
+    prot_exec
+    map_fixed
+    public_channel
+    channel_connect:slogger_t
+    settypeid:devc_pty_t__run
+};
+derive_type devc_pty_t run devc_pty_t__run;
+
+# --- devc_t
+allow_attach devc_t {
+    /dev/ser1
+    /dev/ser2
+};
+allow devc_t self:ability {
+    nonroot
+    pathspace
+    rsrcdbmgr
+    prot_exec
+    interrupt:3-4
+    io:0
+    map_fixed
+    public_channel
+    settypeid:devc_t__run
+};
+derive_type devc_t run devc_t__run;
+
+# --- dhcpcd_t
+allow dhcpcd_t self:ability {
+    nonroot
+    spawn
+    fork
+    prot_exec
+    pgrp
+    map_fixed
+    channel_connect:slogger_t,devb_t,random_t,pipe_t,io_sock_t
+    network/privport
+    network/rawsocket
+    network/admin
+    network/jailroot
+};
+allow dhcpcd_t self:ability {
+    setuid:38
+    channel_connect:io_sock_t
+};
+
+# --- dumper_t
+allow_attach dumper_t {
+    dumper+:/proc/dumper
+};
+allow dumper_t self:ability {
+    nonroot
+    pathspace
+    mem_lock
+    prot_exec
+    dumper
+    map_fixed
+    public_channel
+    channel_connect:slogger_t,devb_t
+    settypeid:dumper_t__run
+};
+derive_type dumper_t run dumper_t__run;
+
+# --- fsevmgr_t
+allow_attach fsevmgr_t {
+    /dev/fsmgr
+    /dev/fsnotify
+};
+allow fsevmgr_t self:ability {
+    nonroot
+    pathspace
+    prot_exec
+    map_fixed
+    public_channel
+    channel_connect:slogger_t,devb_t
+    settypeid:fsevmgr_t__run
+};
+derive_type fsevmgr_t run fsevmgr_t__run;
+
+# --- fsevmgr_t__run
+allow fsevmgr_t__run self:ability {
+    nonroot
+    channel_connect:devb_t
+};
+
+# --- io_sock_t
+allow_attach io_sock_t {
+    socket+:/dev/socket/1
+    socket+:/dev/socket/2
+    socket+:/dev/socket/28
+    socket+:/dev/socket/17
+    socket+:/dev/socket/38
+    socket+:/dev/socket/27
+    /dev/tun
+    /dev/tap
+    /dev/vmnet
+    mount:/
+    /dev/io-sock
+    /dev/bpf
+    /dev/netmap
+    /dev/pfil
+    /dev/pf
+};
+allow io_sock_t self:ability {
+    nonroot
+    getid
+    pathspace
+    rlimit:14
+    mem_phys:4273541120-4273545215
+    mem_lock
+    prot_exec
+    interrupt:256-258
+    io:0
+    map_fixed
+    public_channel
+    able_create
+    xprocess_query:33
+    channel_connect:slogger_t,pci_server_t,devb_t,random_t,devc_pty_t,io_usb_t
+    settypeid:io_sock_t__run
+};
+derive_type io_sock_t run io_sock_t__run;
+
+# --- io_sock_t__run
+allow io_sock_t__run self:ability {
+    nonroot
+    getid
+    channel_connect:devb_t,devc_pty_t,io_usb_t
+};
+
+# --- io_usb_t
+allow_attach io_usb_t {
+    mount+:/dev/usb/io-usb-otg
+    mount+:/dev/usb/ctrl
+    mount+:/dev/usb/devu-uhci.so
+    mount+:/dev/usb/devu-hcd-ehci.so
+    mount+:/dev/usb/devu-hcd-xhci.so
+};
+allow io_usb_t self:ability {
+    nonroot
+    pathspace
+    prot_exec
+    io:0
+    map_fixed
+    public_channel
+    xprocess_query:44
+    channel_connect:slogger_t,devb_t
+    xprocess_mem_read:33
+};
+
+# --- mqueue_t
+allow_attach mqueue_t {
+    mqueue:/
+    /dev/mqueue
+};
+allow mqueue_t self:ability {
+    nonroot
+    pathspace
+    confset:19-20,32
+    prot_exec
+    map_fixed
+    public_channel
+    settypeid:mqueue_t__run
+};
+derive_type mqueue_t run mqueue_t__run;
+
+# --- pci_server_t
+allow_attach pci_server_t {
+    all+:/dev/pci/server_id_1
+};
+allow pci_server_t self:ability {
+    nonroot
+    pathspace
+    rsrcdbmgr
+    mem_phys:0-4095,2147483648-2147487743,3758096384-3758100479,4026531840-4026535935,4273541120-4273545215
+    mem_peer:33
+    mem_lock
+    prot_exec
+    io:0
+    map_fixed
+    public_channel
+    xprocess_query:34
+    channel_connect:slogger_t
+};
+
+# --- pipe_t
+allow_attach pipe_t {
+    pipe:/
+    /dev/pipe
+};
+allow pipe_t self:ability {
+    nonroot
+    pathspace
+    prot_exec
+    signal:13
+    map_fixed
+    public_channel
+    settypeid:pipe_t__run
+};
+derive_type pipe_t run pipe_t__run;
+
+# --- pipe_t__run
+allow pipe_t__run self:ability {
+    nonroot
+    signal:13
+};
+
+# --- qconn_t
+allow_attach qconn_t {
+    /dev/profiler
+};
+allow qconn_t self:ability {
+    nonroot
+    pathspace
+    prot_exec
+    map_fixed
+    public_channel
+    channel_connect:devb_t,io_sock_t
+    xprocess_debug:29
+    xprocess_mem_read:0,29
+    network/jailroot
+};
+
+# --- random_t
+allow_attach random_t {
+    /dev/random
+    /dev/urandom
+};
+allow random_t self:ability {
+    nonroot
+    srandom
+    channel_connect:devb_t
+    settypeid:random_t__run
+};
+allow random_t self:ability {
+    setuid:22
+    setgid:22
+    pathspace
+    mem_lock
+    prot_exec
+    map_fixed
+    public_channel
+    channel_connect:slogger_t
+};
+derive_type random_t run random_t__run;
+
+# --- random_t__run
+allow random_t__run self:ability {
+    nonroot
+    srandom
+};
+
+# --- slogger_t
+allow_attach slogger_t {
+    /dev/slog
+    /dev/slog2/notify
+    /dev/slog2/stdout
+    /dev/slog2/stderr
+    /dev/console
+};
+allow slogger_t self:ability {
+    nonroot
+    pathspace
+    prot_exec
+    priority:0-63
+    map_fixed
+    public_channel
+    xprocess_query:0,37-38,47
+    channel_connect:random_t
+    settypeid:slogger_t__run
+};
+derive_type slogger_t run slogger_t__run;
+
+# --- slogger_t__run
+allow slogger_t__run self:ability {
+    nonroot
+    priority:0-63
+    xprocess_query:0,37-38,47
+    channel_connect:random_t
+};
+
+# --- sshd_t
+allow sshd_t self:ability {
+    nonroot
+    spawn
+    fork
+    prot_exec
+    pgrp
+    map_fixed
+    chroot:0
+    channel_connect:slogger_t,devb_t,random_t,pipe_t,io_sock_t
+    settypeid:sshd_t__privsep,user_root_t
+    network/privport
+    network/jailroot
+};
+allow sshd_t self:ability {
+    gain_priv:setuid,setgid
+};
+derive_type sshd_t privsep sshd_t__privsep;
+
+# --- sshd_t__privsep
+allow sshd_t__privsep self:ability {
+    nonroot
+    setuid:15
+    setgid:15
+};
