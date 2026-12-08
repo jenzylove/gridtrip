@@ -304,11 +304,70 @@ def s_load(t):
     return res
 
 
+def iec_si(tms, m):
+    return float("inf") if m <= 1.0 else tms * 0.14 / (m ** 0.02 - 1.0)
+
+
+def s_repeat51(t, n=10):
+    """The same 51 band fault n times: temporary 3PH at 5 km (about 2.4 kA).
+    Each operate time (model time, from the plant's fault inception) is
+    compared with the IEC curve at the current the relay measured at the trip."""
+    runs = []
+    for k in range(n):
+        st = healthy(t)
+        if not st:
+            runs.append({"run": k + 1, "ok": False, "why": "feeder not healthy before the fault"})
+            continue
+        r0 = st[0]
+        holds0 = r0["sv"].get("holds", 0)
+        seq0 = t.last_seq()
+        t.write("plant", "fault 3PH 0.5 0 0 temp")
+        got = wait_for(lambda: has(t.events_since(seq0), "BREAKER_CLOSED") or has(t.events_since(seq0), "LOCKOUT"), 6, 0.2)
+        r, b, p = t.state()
+        evs = t.events_since(seq0)
+        trips = [e for e in evs if e["type"] == "TRIP"]
+        row = {"run": k + 1, "events": types(evs), "holds_during": r["sv"].get("holds", 0) - holds0}
+        if trips:
+            e = trips[0]
+            tms = r["settings"]["tms"]; pk = r["settings"]["pickup51_a"]
+            curve_ms = iec_si(tms, e["i_a"] / pk) * 1e3
+            held = e.get("held_ms") or 0.0
+            om = e.get("operate_ms")
+            row.update({"element": e["element"], "i_a": e["i_a"], "operate_ms": om, "held_ms": held,
+                        "operate_minus_held_ms": round(om - held, 2) if om is not None else None,
+                        "curve_ms": round(curve_ms, 1), "sample_to_goose_us_emulated": e.get("sample_to_goose_us")})
+            # the relay times nothing while its measurement is held (no valid window):
+            # what it timed must match the curve within 2 % plus one cycle and the
+            # pickup delay of the one cycle window
+            row["ok"] = bool(got) and e["element"] == "51" and om is not None and abs(om - held - curve_ms) <= 0.02 * curve_ms + 30.0
+        else:
+            row["ok"] = False
+            row["why"] = "no trip"
+        runs.append(row)
+        print(f"    51 repeat {k + 1:2}: {row.get('element', '-')} operate {row.get('operate_ms')} ms, held {row.get('held_ms')} ms, timed {row.get('operate_minus_held_ms')} ms, curve {row.get('curve_ms')} ms, holds {row['holds_during']}", flush=True)
+    ops = [x["operate_ms"] for x in runs if x.get("operate_ms") is not None]
+    timed = [x["operate_minus_held_ms"] for x in runs if x.get("operate_minus_held_ms") is not None]
+    curves = [x["curve_ms"] for x in runs if x.get("curve_ms") is not None]
+    res = {"name": "repeat_51_band_3ph_5km", "description":
+           f"Temporary three phase fault at 5 km (about 2.4 kA, 51 band) repeated {n} times; operate time against the IEC SI curve at the measured current",
+           "pass": all(x["ok"] for x in runs) and len(runs) == n, "runs": runs,
+           "operate_ms": {"min": min(ops) if ops else None, "max": max(ops) if ops else None,
+                          "mean": round(sum(ops) / len(ops), 2) if ops else None,
+                          "spread": round(max(ops) - min(ops), 2) if ops else None},
+           "timed_ms": {"min": min(timed) if timed else None, "max": max(timed) if timed else None,
+                        "spread": round(max(timed) - min(timed), 2) if timed else None},
+           "curve_ms": {"min": min(curves) if curves else None, "max": max(curves) if curves else None},
+           "checks": [{"check": f"run {x['run']}: tripped by 51, time timed (operate minus held) within 2 % + 30 ms of the curve", "ok": x["ok"]} for x in runs],
+           "trips": [], "condition_reached": True}
+    return res
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("ip")
     ap.add_argument("--label", default="qemu")
     ap.add_argument("--out", default=None)
+    ap.add_argument("--repeat51", type=int, default=0, help="also repeat a 51 band fault this many times")
     ap.add_argument("--emulated", default="yes", help="yes: label wall clock timings as emulated (QEMU)")
     a = ap.parse_args()
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -323,7 +382,10 @@ def main():
     t.write("plant", "stats_reset")
 
     results = []
-    for fn in (s_temporary, s_permanent, s_jammed, s_inrush, s_load):
+    fns = [s_temporary, s_permanent, s_jammed, s_inrush, s_load]
+    if a.repeat51:
+        fns.append(lambda t: s_repeat51(t, a.repeat51))
+    for fn in fns:
         res = fn(t)
         results.append(res)
         mark = "PASS" if res["pass"] else "FAIL"
@@ -350,6 +412,12 @@ def main():
     print(f"SV: {r['sv']['frames']} frames, {r['sv']['lost']} lost, {r['sv']['late']} late; plant sent {p['sv_frames']}, skipped {p['skipped']}")
     print(f"Plant sample lateness{lab}: p50 {p['p50_late_us']} us, p99 {p['p99_late_us']} us, max {p['max_late_us']} us, over 250 us {p['late_samples']} of {p['samples']} samples ({p['sv_frames']} frames)")
     print(f"Relay sample in to GOOSE out{lab}: n {r['latency_us']['n']}, p50 {r['latency_us']['p50']} us, p99 {r['latency_us']['p99']} us, max {r['latency_us']['max']} us")
+    for res in results:
+        if res["name"].startswith("repeat_51"):
+            o = res["operate_ms"]
+            tm = res["timed_ms"]
+            print(f"51 repeats: operate min {o['min']} max {o['max']} mean {o['mean']} spread {o['spread']} ms (model time); timed (minus held) min {tm['min']} max {tm['max']} spread {tm['spread']} ms; curve {res['curve_ms']['min']} to {res['curve_ms']['max']} ms")
+    print(f"SV holds {r['sv'].get('holds')}, held {r['sv'].get('held_ms')} ms, invalid quality {r['sv'].get('q_invalid')}")
     print(f"At rest: relay i_rms {r['i_rms']} A, plant i_rms {p['i_rms']} A; SV gaps {r['sv'].get('gaps')}, bridged samples {r['sv'].get('dft_holes')}, unbridged gaps {r['sv'].get('gaps_unfilled')}")
     print(f"Relay per sample processing{lab}: p99 {r['proc_us']['p99']} us, max {r['proc_us']['max']} us over {r['proc_us']['n']} samples")
 

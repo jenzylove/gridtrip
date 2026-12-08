@@ -846,6 +846,116 @@ static void test_event_capacity(void)
     free(r);
 }
 
+/* Sample gap: n samples never reach the relay (a lost SV frame burst); the
+ * stream resumes and the relay is told the window is broken. */
+static void sv_gap(bench_t *b, int n, int invalidate)
+{
+    b->t += (int64_t)n * TS;
+    if (invalidate) gt_relay_invalidate(b->r, b->t);
+}
+
+/* A gap in the middle of 51 timing freezes the integrator; it does not restart it. */
+static void test_hold_51_gap(void)
+{
+    gt_settings_t s;
+    gt_settings_default(&s);
+    s.en50 = 0; s.en79 = 0;
+    double want = gt_iec_time_s(GT_CURVE_SI, s.tms, 5.0);
+    bench_t *b = bench_new(&s);
+    run_for(b, 200 * MS);
+    fault_start(b, 5.0 * s.pickup51_a, 1);
+    run_for(b, (int64_t)(0.5 * want * 1e9));
+    sv_gap(b, 40, 1);                                   /* 10 ms lost */
+    const gt_event_t *e = run_until(b, GT_EV_TRIP, 2 * SEC);
+    CHECK(e != NULL, "hold: 51 did not trip after the gap");
+    if (e) {
+        double got = (double)(e->t_ns - b->fault_t) * 1e-9;
+        double frozen = 0.010 + (double)CYCLE_NS * 1e-9;   /* gap + one window refill */
+        printf("  hold: 51 with a 10 ms gap mid timing tripped after %.3f s (curve %.3f s + frozen %.3f s)\n", got, want, frozen);
+        CHECK(got >= want + frozen - 0.002 && got <= want + frozen + 0.02 * want + (double)CYCLE_NS * 1e-9,
+              "hold: 51 operate %.4f s, expected curve plus frozen time %.4f s", got, want + frozen);
+    }
+    CHECK(count_ev(b, GT_EV_DROPOUT) == 0, "hold: no dropout across the gap");
+    CHECK(count_ev(b, GT_EV_PICKUP) == 3, "hold: one pickup per phase only (%d)", count_ev(b, GT_EV_PICKUP));
+    CHECK(count_ev(b, GT_EV_SV_INVALID) == 1 && count_ev(b, GT_EV_SV_VALID) == 1, "hold: one SV_INVALID / SV_VALID pair");
+    unsigned long holds; int64_t held;
+    gt_relay_hold_stats(b->r, &holds, &held);
+    CHECK(holds == 1 && held >= 10 * MS && held <= 10 * MS + CYCLE_NS + TS, "hold: 1 hold of %.1f ms", held / 1e6);
+    bench_free(b);
+
+    /* the same gap without telling the relay: the broken window is judged as it is */
+    b = bench_new(&s);
+    run_for(b, 200 * MS);
+    fault_start(b, 5.0 * s.pickup51_a, 1);
+    run_for(b, (int64_t)(0.5 * want * 1e9));
+    sv_gap(b, 40, 0);
+    run_until(b, GT_EV_TRIP, 2 * SEC);
+    printf("  hold: the same gap unflagged gave %d 51 dropouts\n", count_ev(b, GT_EV_DROPOUT));
+    bench_free(b);
+}
+
+/* A gap at rest: no element events, RMS held at the last valid value. */
+static void test_hold_at_rest(void)
+{
+    gt_settings_t s;
+    gt_settings_default(&s);
+    bench_t *b = bench_new(&s);
+    run_for(b, 300 * MS);
+    float before = b->st.ia_rms;
+    int n0 = b->nlog;
+    sv_gap(b, 13, 1);
+    bench_step(b);
+    CHECK(!b->st.valid && b->st.ia_rms == before, "hold at rest: status invalid, RMS held (%.1f, was %.1f)", b->st.ia_rms, before);
+    run_for(b, 200 * MS);
+    CHECK(b->st.valid && fabs(b->st.ia_rms - 200.0) < 2.0, "hold at rest: valid again, %.1f A", b->st.ia_rms);
+    int other = 0;
+    for (int k = n0; k < b->nlog; k++)
+        if (b->log[k].type != GT_EV_SV_INVALID && b->log[k].type != GT_EV_SV_VALID) other++;
+    CHECK(other == 0, "hold at rest: %d element events", other);
+    /* a second hold within a second is counted but not reported */
+    sv_gap(b, 5, 1);
+    run_for(b, 100 * MS);
+    unsigned long holds;
+    gt_relay_hold_stats(b->r, &holds, NULL);
+    CHECK(holds == 2 && count_ev(b, GT_EV_SV_INVALID) == 1, "hold: rate limit, %lu holds, %d reported",
+          holds, count_ev(b, GT_EV_SV_INVALID));
+    bench_free(b);
+}
+
+/* 51 definite reset: a short dip keeps the timing, a long one restarts it. */
+static void test_51_reset_time(void)
+{
+    gt_settings_t s;
+    gt_settings_default(&s);
+    s.en50 = 0; s.en79 = 0;
+    CHECK(s.reset51_ns == 40 * MS, "default 51 reset time 40 ms");
+    double want = gt_iec_time_s(GT_CURVE_SI, s.tms, 5.0);
+    for (int inst = 0; inst < 2; inst++) {
+        s.reset51_ns = inst ? 0 : 40 * MS;
+        bench_t *b = bench_new(&s);
+        run_for(b, 200 * MS);
+        fault_start(b, 5.0 * s.pickup51_a, 1);
+        int64_t t0 = b->fault_t;
+        run_for(b, (int64_t)(0.6 * want * 1e9));
+        b->fault_on = 0;
+        run_for(b, 15 * MS);                             /* dip: dropout, then back */
+        b->fault_on = 1;
+        const gt_event_t *e = run_until(b, GT_EV_TRIP, 2 * SEC);
+        CHECK(e != NULL, "51 reset time %lld ms: no trip", (long long)(s.reset51_ns / MS));
+        if (e) {
+            double got = (double)(e->t_ns - t0) * 1e-9;
+            printf("  51 reset %2lld ms: 15 ms dip at 60%% of the curve, trip after %.3f s (curve %.3f s)\n",
+                   (long long)(s.reset51_ns / MS), got, want);
+            if (!inst) CHECK(got < want + 0.060, "definite reset kept the timing: %.3f s", got);
+            else CHECK(got > 1.5 * want, "instantaneous reset restarted the timing: %.3f s", got);
+        }
+        CHECK(count_ev(b, GT_EV_DROPOUT) >= 1, "the dip dropped 51 out");
+        bench_free(b);
+    }
+    s.reset51_ns = -1;
+    CHECK(gt_settings_validate(&s, NULL, 0) != 0, "negative reset time rejected");
+}
+
 int main(void)
 {
     printf("test_relay\n");
@@ -866,6 +976,9 @@ int main(void)
     test_79_permanent();
     test_79_variants();
     test_event_capacity();
+    test_hold_51_gap();
+    test_hold_at_rest();
+    test_51_reset_time();
     printf("test_relay: %d checks, %d failed\n", g_run, g_fail);
     return g_fail ? 1 : 0;
 }

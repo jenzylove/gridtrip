@@ -24,6 +24,14 @@ struct gt_relay {
     unsigned block_reported;     /* GT_EV_INRUSH_BLOCK already reported for the present block */
     int64_t  t50_start[3];
     double   acc51[3];
+    int64_t  t51_drop[3];        /* dropout time while the 51 reset time runs, -1 if none */
+
+    /* measurement hold */
+    int      hold_left;          /* samples still needed to refill the DFT window */
+    int      hold_reported;      /* SV_INVALID was reported for the present hold */
+    int64_t  hold_ev_t;          /* time of the last reported SV_INVALID, -1 if none */
+    unsigned long holds;
+    int64_t  held_ns;
 
     /* breaker and trip */
     int     brk_known, brk_closed;
@@ -84,6 +92,7 @@ void gt_settings_default(gt_settings_t *s)
     s->en51 = 1;      s->pickup51_a = 400.0f;  s->curve = GT_CURVE_SI; s->tms = 0.10f;
     s->en_inrush = 1; s->h2_ratio = 0.15f; s->inrush_blocks_50 = 0;
     s->en50bf = 1;    s->bf_current_a = 120.0f; s->bf_time_ns = 150000000LL;
+    s->reset51_ns = 40000000LL;
     s->en79 = 1;      s->shots = 2;
     s->dead_ns[0] = 500000000LL;
     s->dead_ns[1] = 5000000000LL;
@@ -115,6 +124,8 @@ int gt_settings_validate(const gt_settings_t *s, char *why, int why_len)
         return fail(why, why_len, "The 51 curve must be SI, VI, EI or LTI.");
     if (s->en51 && !(isfinite(s->tms) && s->tms >= 0.01f && s->tms <= 10.0f))
         return fail(why, why_len, "The 51 time multiplier must be between 0.01 and 10.");
+    if (s->en51 && (s->reset51_ns < 0 || s->reset51_ns > 60000000000LL))
+        return fail(why, why_len, "The 51 reset time must be between 0 and 60 seconds.");
     if (s->en_inrush && !(isfinite(s->h2_ratio) && s->h2_ratio > 0.0f && s->h2_ratio < 1.0f))
         return fail(why, why_len, "The inrush ratio must be between 0 and 1.");
     /* bf_current_a also defines "fault cleared", so it is checked even with 50BF off */
@@ -173,9 +184,26 @@ void gt_relay_init(gt_relay_t *r, const gt_settings_t *s)
         r->s = *s;
     else
         gt_settings_default(&r->s);
-    for (int p = 0; p < 3; p++)
+    for (int p = 0; p < 3; p++) {
         gt_dft_init(&r->dft[p]);
+        r->t51_drop[p] = -1;
+    }
     r->ar = GT_79_READY;
+    r->hold_ev_t = -1;
+}
+
+void gt_relay_invalidate(gt_relay_t *r, int64_t t_ns)
+{
+    (void)t_ns;
+    if (r->hold_left == 0)
+        r->holds++;
+    r->hold_left = GT_SPC;
+}
+
+void gt_relay_hold_stats(const gt_relay_t *r, unsigned long *holds, int64_t *held_ns)
+{
+    if (holds) *holds = r->holds;
+    if (held_ns) *held_ns = r->held_ns;
 }
 
 int gt_relay_apply_settings(gt_relay_t *r, const gt_settings_t *s)
@@ -281,9 +309,28 @@ int gt_relay_step(gt_relay_t *r, int64_t t_ns, const float i_abc[3], int breaker
     /* time step for the 51 integrator, clamped to [0, one cycle] */
     int64_t dt = r->have_t ? t_ns - r->last_t : GT_TS_NS;
     if (dt < 0) dt = 0;
+    int64_t dt_raw = r->have_t ? t_ns - r->last_t : GT_TS_NS;
+    if (dt_raw < 0) dt_raw = 0;
     if (dt > GT_CYCLE_NS) dt = GT_CYCLE_NS;
     r->have_t = 1;
     r->last_t = t_ns;
+
+    /* measurement hold: this sample refills the window; nothing is judged on it */
+    int hold = r->hold_left > 0;
+    if (hold) {
+        r->held_ns += dt_raw;
+        if (!r->hold_reported && (r->hold_ev_t < 0 || t_ns - r->hold_ev_t >= 1000000000LL)) {
+            r->hold_reported = 1;
+            r->hold_ev_t = t_ns;
+            emit(&k, t_ns, GT_EV_SV_INVALID, GT_EL_NONE, -1, 0.0f);
+        }
+        /* frozen timers: move their start by the time that passes */
+        for (int p = 0; p < 3; p++) {
+            r->t50_start[p] += dt_raw;
+            if (r->t51_drop[p] >= 0) r->t51_drop[p] += dt_raw;
+        }
+        r->bf_start += dt_raw;
+    }
 
     /* phasors, and the disturbance detector: a sample that differs from the
      * one a cycle earlier by more than GT_DIST_RATIO of the present peak
@@ -294,6 +341,10 @@ int gt_relay_step(gt_relay_t *r, int64_t t_ns, const float i_abc[3], int breaker
         float x_old = d->buf[d->idx];        /* sample one cycle ago, overwritten by this push */
         int had_cycle = gt_dft_ready(d);
         gt_dft_push(&r->dft[p], i_abc[p]);
+        if (hold) {
+            r->trans_left[p] = 0;     /* the window is being refilled; no change to compare */
+            continue;
+        }
         if (had_cycle) {
             float peak = 1.41421356f * r->i1[p];
             float delta = fabsf(i_abc[p] - x_old);
@@ -312,10 +363,20 @@ int gt_relay_step(gt_relay_t *r, int64_t t_ns, const float i_abc[3], int breaker
         if (r->trans_left[p] > 0)
             r->trans_left[p]--;
     }
-    int ready = gt_dft_ready(&r->dft[0]);
-    for (int p = 0; p < 3; p++) {
-        r->i1[p] = ready ? gt_mag(gt_dft_h1(&r->dft[p])) : 0.0f;
-        r->i2[p] = ready ? gt_mag(gt_dft_h2(&r->dft[p])) : 0.0f;
+    if (hold) {
+        r->hold_left--;
+        if (r->hold_left == 0) {
+            if (r->hold_reported)
+                emit(&k, t_ns, GT_EV_SV_VALID, GT_EL_NONE, -1, 0.0f);
+            r->hold_reported = 0;
+        }
+    }
+    int ready = gt_dft_ready(&r->dft[0]) && !hold;
+    if (!hold) {
+        for (int p = 0; p < 3; p++) {
+            r->i1[p] = ready ? gt_mag(gt_dft_h1(&r->dft[p])) : 0.0f;
+            r->i2[p] = ready ? gt_mag(gt_dft_h2(&r->dft[p])) : 0.0f;
+        }
     }
 
     /* operator reset */
@@ -436,12 +497,18 @@ int gt_relay_step(gt_relay_t *r, int64_t t_ns, const float i_abc[3], int breaker
                 int now = blk ? 0 : (was ? i1 >= s->pickup51_a * GT_DROPOUT_RATIO : i1 >= s->pickup51_a);
                 if (now && !was) {
                     r->picked51 |= bit;
-                    r->acc51[p] = 0.0;
+                    if (r->t51_drop[p] < 0) r->acc51[p] = 0.0;   /* else: picked up within the reset time */
+                    r->t51_drop[p] = -1;
                     emit(&k, t_ns, GT_EV_PICKUP, GT_EL_51, p, i1);
                 } else if (!now && was) {
                     r->picked51 &= ~bit;
-                    r->acc51[p] = 0.0;
+                    if (s->reset51_ns > 0) r->t51_drop[p] = t_ns;
+                    else r->acc51[p] = 0.0;
                     emit(&k, t_ns, GT_EV_DROPOUT, GT_EL_51, p, i1);
+                }
+                if (!now && r->t51_drop[p] >= 0 && t_ns - r->t51_drop[p] >= s->reset51_ns) {
+                    r->acc51[p] = 0.0;
+                    r->t51_drop[p] = -1;
                 }
                 if (now) {
                     double top = gt_iec_time_s(s->curve, s->tms, (double)i1 / (double)s->pickup51_a);
@@ -474,7 +541,7 @@ int gt_relay_step(gt_relay_t *r, int64_t t_ns, const float i_abc[3], int breaker
     if (r->i1[2] > imax) imax = r->i1[2];
 
     /* 50BF */
-    if (r->bf_running) {
+    if (r->bf_running && !hold) {
         if (imax < s->bf_current_a) {
             r->bf_running = 0;
         } else if (t_ns - r->bf_start >= s->bf_time_ns) {
@@ -509,6 +576,7 @@ int gt_relay_step(gt_relay_t *r, int64_t t_ns, const float i_abc[3], int breaker
         out->ia_rms = r->i1[0];
         out->ib_rms = r->i1[1];
         out->ic_rms = r->i1[2];
+        out->valid = !hold;
     }
     return k.n;
 }
@@ -530,6 +598,8 @@ const char *gt_event_name(gt_event_type_t t)
     case GT_EV_RECLAIM_OK:     return "RECLAIM_OK";
     case GT_EV_LOCKOUT:        return "LOCKOUT";
     case GT_EV_RESET:          return "RESET";
+    case GT_EV_SV_INVALID:     return "SV_INVALID";
+    case GT_EV_SV_VALID:       return "SV_VALID";
     }
     return "UNKNOWN";
 }

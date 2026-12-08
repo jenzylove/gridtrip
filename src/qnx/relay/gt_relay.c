@@ -72,7 +72,7 @@ static atomic_uint sv_bpf_recv, sv_bpf_drop;        /* SV capture device counter
 static gt_gpub_t gpub;
 
 /* event ring: sv thread writes, dispatch thread reads */
-typedef struct { gt_event_t ev; float goose_us; } ev_item_t;
+typedef struct { gt_event_t ev; float goose_us; float held_ms; int64_t held_abs; } ev_item_t;   /* held_*: TRIP/BF_TRIP only */
 static ev_item_t ev_ring[EV_RING];
 static atomic_uint ev_head, ev_tail;
 static atomic_ullong ev_dropped;
@@ -97,7 +97,8 @@ typedef struct {
     gt_seq_t seq;
     int64_t t_ns;
     gt_status_t st;
-    uint64_t frames, lost, late, dup, gaps, gaps_unfilled, dft_holes;
+    uint64_t frames, lost, late, dup, gaps, gaps_unfilled, dft_holes, q_invalid, holds;
+    int64_t held_ns;
     int64_t gap_max_ns;
     unsigned trips, bf_trips;
     int has_trip;
@@ -118,20 +119,36 @@ static uint64_t prev_rx;
 static int64_t gap_max;
 static gt_status_t prev_st;
 static int cur_element;
-static int64_t seq_start_ns = -1;                    /* first pickup of the present disturbance */
+static int64_t seq_start_ns = -1;
+static int64_t seq_held0;
+#define HELD_RING 65536                              /* 16.4 s of samples */
+static volatile int64_t held_ring_t[HELD_RING], held_ring_h[HELD_RING];
+
+/* Hold counter as it was at sample time t (the last processed sample at or before t), -1 if unknown. */
+static int64_t held_at(int64_t t)
+{
+    for (int back = 0; back < 4 * GT_SPC; back++) {
+        int64_t tt = t - (int64_t)back * GT_TS_NS;
+        unsigned slot = (unsigned)((tt / GT_TS_NS) & (HELD_RING - 1));
+        if (held_ring_t[slot] == tt) return held_ring_h[slot];
+    }
+    return -1;
+}                            /* hold time counter at the first pickup */                    /* first pickup of the present disturbance */
 static unsigned trips, bf_trips;
 static int opt_fill = 4;                             /* bridge smpCnt gaps up to this many samples, 0: never */
 static float last_i[3];
 static int have_last_i;
-static uint64_t gaps, gaps_unfilled, dft_holes;
+static uint64_t gaps, gaps_unfilled, dft_holes, q_invalid;
 
-static void ev_push(const gt_event_t *e, float goose_us)
+static void ev_push(const gt_event_t *e, float goose_us, float held_ms, int64_t held_abs)
 {
     unsigned h = atomic_load_explicit(&ev_head, memory_order_relaxed);
     unsigned t = atomic_load_explicit(&ev_tail, memory_order_acquire);
     if (h - t >= EV_RING) { atomic_fetch_add(&ev_dropped, 1); return; }
     ev_ring[h % EV_RING].ev = *e;
     ev_ring[h % EV_RING].goose_us = goose_us;
+    ev_ring[h % EV_RING].held_ms = held_ms;
+    ev_ring[h % EV_RING].held_abs = held_abs;
     atomic_store_explicit(&ev_head, h + 1, memory_order_release);
 }
 
@@ -154,12 +171,22 @@ static void process_sample(const float i[3], uint64_t rx)
     int nev = gt_relay_step(relay, t_ns, i, atomic_load(&brk_own), &st, ev, EV_PER_STEP);
     pthread_mutex_unlock(&rlock);
     uint64_t t_step = ClockCycles();
+    {   /* hold time line, so a trip report can say how long was held since the fault began */
+        int64_t hn; gt_relay_hold_stats(relay, NULL, &hn);
+        unsigned slot = (unsigned)((t_ns / GT_TS_NS) & (HELD_RING - 1));
+        held_ring_h[slot] = hn; held_ring_t[slot] = t_ns;
+    }
     atomic_store(&last_t_ns, t_ns);
 
     /* relay GOOSE: element of the present command */
     int trip_ev = -1, bf_ev = -1;
     for (int k = 0; k < nev; k++) {
-        if (ev[k].type == GT_EV_PICKUP && seq_start_ns < 0) seq_start_ns = ev[k].t_ns;
+        /* a breaker operation starts a new energisation: time the next disturbance afresh */
+        if (ev[k].type == GT_EV_BREAKER_CLOSED || ev[k].type == GT_EV_BREAKER_OPEN) seq_start_ns = -1;
+        if (ev[k].type == GT_EV_PICKUP && seq_start_ns < 0) {
+            seq_start_ns = ev[k].t_ns;
+            gt_relay_hold_stats(relay, NULL, &seq_held0);
+        }
         if (ev[k].type == GT_EV_TRIP) { trip_ev = k; cur_element = ev[k].element == GT_EL_51 ? 51 : 50; }
         if (ev[k].type == GT_EV_BF_TRIP) bf_ev = k;
         if (ev[k].type == GT_EV_RECLOSE) cur_element = 79;
@@ -195,7 +222,13 @@ static void process_sample(const float i[3], uint64_t rx)
     /* events */
     for (int k = 0; k < nev; k++) {
         float gu = (k == trip_ev || k == bf_ev || ev[k].type == GT_EV_RECLOSE) && t_out ? (float)goose_us : -1.0f;
-        ev_push(&ev[k], gu);
+        float hm = -1.0f;
+        int64_t hn = 0;
+        if (ev[k].type == GT_EV_TRIP || ev[k].type == GT_EV_BF_TRIP) {
+            gt_relay_hold_stats(relay, NULL, &hn);
+            hm = seq_start_ns >= 0 ? (float)((hn - seq_held0) / 1e6) : 0.0f;
+        }
+        ev_push(&ev[k], gu, hm, hn);
     }
     if (nev) MsgSendPulse(gt_rm_coid(rm), -1, pc_events, 0);
 
@@ -210,7 +243,12 @@ static void process_sample(const float i[3], uint64_t rx)
     gt_seq_write_begin(&snap.seq);
     snap.t_ns = t_ns; snap.st = st;
     snap.frames = frames; snap.lost = lost; snap.late = late; snap.dup = dups; snap.gap_max_ns = gap_max;
-    snap.gaps = gaps; snap.gaps_unfilled = gaps_unfilled; snap.dft_holes = dft_holes;
+    snap.gaps = gaps; snap.gaps_unfilled = gaps_unfilled; snap.dft_holes = dft_holes; snap.q_invalid = q_invalid;
+    {
+        unsigned long h; int64_t hn;
+        gt_relay_hold_stats(relay, &h, &hn);     /* sv thread is the only stepper: no lock needed to read */
+        snap.holds = h; snap.held_ns = hn;
+    }
     snap.trips = trips; snap.bf_trips = bf_trips;
     if (trip_ev >= 0) {
         snap.has_trip = 1;
@@ -234,7 +272,12 @@ static void sv_listener(SVSubscriber sub, void *arg, SVSubscriber_ASDU a)
 
     uint16_t cnt = SVSubscriber_ASDU_getSmpCnt(a);
     float i[3];
-    for (int k = 0; k < 3; k++) i[k] = (float)(SVSubscriber_ASDU_getINT32(a, GT_SV_OFF(k)) / GT_SV_I_SCALE);
+    int q_bad = 0;
+    for (int k = 0; k < 3; k++) {
+        i[k] = (float)(SVSubscriber_ASDU_getINT32(a, GT_SV_OFF(k)) / GT_SV_I_SCALE);
+        /* 9-2LE quality follows each value; validity (bits 0-1) must be good (00) */
+        if (SVSubscriber_ASDU_getINT32(a, GT_SV_OFF(k) + 4) & 0x3) q_bad = 1;
+    }
     int d = 1;
     if (!have_t) {
         /* start on the merging unit's own second: relay time and plant time
@@ -269,9 +312,21 @@ static void sv_listener(SVSubscriber sub, void *arg, SVSubscriber_ASDU a)
                 dft_holes++;
                 process_sample(fi, rx);
             }
-        } else gaps_unfilled++;
+        } else {
+            /* too long to bridge: the relay holds until its window is whole again */
+            gaps_unfilled++;
+            pthread_mutex_lock(&rlock);
+            gt_relay_invalidate(relay, t_prev + (int64_t)d * GT_TS_NS);
+            pthread_mutex_unlock(&rlock);
+        }
     }
     t_ns = t_prev + (int64_t)d * GT_TS_NS;
+    if (q_bad) {
+        q_invalid++;
+        pthread_mutex_lock(&rlock);
+        gt_relay_invalidate(relay, t_ns);
+        pthread_mutex_unlock(&rlock);
+    }
     process_sample(i, rx);
     for (int k = 0; k < 3; k++) last_i[k] = i[k];
     have_last_i = 1;
@@ -449,6 +504,10 @@ static void on_events(void *ctx, int code, int value)
             int64_t tf = fault_start_relay_time(it->ev.t_ns);
             GJ_INT(&j, "t_fault_ns", tf);
             if (tf >= 0) GJ_NUM(&j, "operate_ms", (it->ev.t_ns - tf) / 1e6, 2);
+            /* held since the fault began when that is known, else since the first pickup */
+            int64_t h0 = tf >= 0 && it->ev.t_ns - tf < (int64_t)(HELD_RING - 4 * GT_SPC) * GT_TS_NS ? held_at(tf) : -1;
+            if (h0 >= 0) GJ_NUM(&j, "held_ms", (it->held_abs - h0) / 1e6, 2);
+            else if (it->held_ms >= 0) GJ_NUM(&j, "held_ms", it->held_ms, 2);
             if (it->ev.type == GT_EV_TRIP) {
                 gt_seq_write_begin(&lt_fault.seq);
                 lt_fault.t_trip = it->ev.t_ns; lt_fault.t_fault = tf;
@@ -508,6 +567,7 @@ static void settings_json(gt_json_t *j, const gt_settings_t *s)
     GJ_INT(j, "en79", s->en79);           GJ_INT(j, "shots", s->shots);
     gt_json_key(j, "dead_ns"); gt_json_arr(j); for (int k = 0; k < GT_79_MAX_SHOTS; k++) gt_json_int(j, s->dead_ns[k]); gt_json_end(j);
     GJ_INT(j, "reclaim_ns", s->reclaim_ns);
+    GJ_INT(j, "reset51_ns", s->reset51_ns);
     gt_json_end(j);
 }
 
@@ -581,6 +641,8 @@ static int render(void *ctx, char *buf, int cap)
     GJ_UINT(&j, "frames", s.frames); GJ_UINT(&j, "lost", s.lost); GJ_UINT(&j, "late", s.late);
     GJ_UINT(&j, "dup", s.dup); GJ_NUM(&j, "gap_max_us", s.gap_max_ns / 1000.0, 1);
     GJ_UINT(&j, "gaps", s.gaps); GJ_UINT(&j, "gaps_unfilled", s.gaps_unfilled); GJ_UINT(&j, "dft_holes", s.dft_holes);
+    GJ_UINT(&j, "q_invalid", s.q_invalid); GJ_INT(&j, "valid", s.st.valid);
+    GJ_UINT(&j, "holds", s.holds); GJ_NUM(&j, "held_ms", s.held_ns / 1e6, 1);
     GJ_UINT(&j, "bpf_received", atomic_load(&sv_bpf_recv)); GJ_UINT(&j, "bpf_dropped", atomic_load(&sv_bpf_drop));
     gt_json_end(&j);
     int64_t age = atomic_load(&brk_valid) ? (gt_mono_ns() - atomic_load(&brk_last_mono)) : -1;
@@ -636,6 +698,7 @@ static int set_field(gt_settings_t *s, const char *name, const char *val, char *
         { "h2_ratio", &s->h2_ratio }, { "bf_current_a", &s->bf_current_a } };
     struct { const char *n; int64_t *p; } i64s[] = {
         { "delay50_ns", &s->delay50_ns }, { "bf_time_ns", &s->bf_time_ns }, { "reclaim_ns", &s->reclaim_ns },
+        { "reset51_ns", &s->reset51_ns },
         { "dead_ns[0]", &s->dead_ns[0] }, { "dead_ns[1]", &s->dead_ns[1] }, { "dead_ns[2]", &s->dead_ns[2] }, { "dead_ns[3]", &s->dead_ns[3] } };
     for (size_t k = 0; k < sizeof ints / sizeof ints[0]; k++)
         if (!strcmp(name, ints[k].n)) {

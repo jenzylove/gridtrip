@@ -34,7 +34,15 @@
  *
  * Fixed design choices (not settings), stated so nobody has to read the code:
  *   - 50 and 51 drop out at 95 % of pickup (hysteresis against chatter).
- *     The 51 integrator is reset to zero at dropout (instantaneous reset).
+ *     51 reset is definite time (IEC 60255-151): after a dropout the
+ *     integrator keeps its value for reset51_ns and is cleared only if 51
+ *     has not picked up again by then; a pickup within that time continues
+ *     timing from where it was. Default 40 ms, two cycles: long enough to
+ *     ride through a one or two cycle dip of the measured current (an
+ *     intermittent arc, a disturbed window) without restarting the curve,
+ *     and far shorter than the shortest dead time (500 ms), so a reclose
+ *     onto a fault always times a fresh curve. reset51_ns = 0 gives the
+ *     instantaneous reset. Valid range 0 .. 60 s.
  *   - Inrush (second harmonic restraint), per phase, in two stages.
  *     A one cycle DFT window that spans a change of current is not
  *     trustworthy: the step itself leaks into the second harmonic bin (a
@@ -103,6 +111,8 @@ typedef struct {
     int   en50bf; float bf_current_a; int64_t bf_time_ns;      /* current still above after a trip for bf_time -> upstream trip */
     /* 79 auto reclose */
     int   en79; int shots; int64_t dead_ns[GT_79_MAX_SHOTS]; int64_t reclaim_ns;
+    /* 51 definite reset time (IEC 60255-151 definite time reset), see above */
+    int64_t reset51_ns;
 } gt_settings_t;
 
 void gt_settings_default(gt_settings_t *s);   /* sane 11 kV feeder defaults; documented above */
@@ -111,7 +121,8 @@ int  gt_settings_validate(const gt_settings_t *s, char *why, int why_len);
 
 typedef enum {
     GT_EV_PICKUP, GT_EV_DROPOUT, GT_EV_TRIP, GT_EV_INRUSH_BLOCK, GT_EV_BREAKER_OPEN, GT_EV_BREAKER_CLOSED,
-    GT_EV_FAULT_CLEARED, GT_EV_BF_TRIP, GT_EV_RECLOSE, GT_EV_RECLAIM_OK, GT_EV_LOCKOUT, GT_EV_RESET
+    GT_EV_FAULT_CLEARED, GT_EV_BF_TRIP, GT_EV_RECLOSE, GT_EV_RECLAIM_OK, GT_EV_LOCKOUT, GT_EV_RESET,
+    GT_EV_SV_INVALID, GT_EV_SV_VALID    /* measurement hold entered / left (gt_relay_invalidate) */
 } gt_event_type_t;
 
 typedef enum { GT_EL_NONE, GT_EL_50, GT_EL_51, GT_EL_BF, GT_EL_79 } gt_element_t;
@@ -133,7 +144,9 @@ typedef struct {
     gt_cmd_t cmd;
     unsigned picked50:3, picked51:3, blocked:3;     /* per phase bitmasks, bit 0 = phase A */
     gt_79_state_t ar_state; int shot;               /* shot: reclosures made in this sequence */
-    float ia_rms, ib_rms, ic_rms;                   /* fundamental RMS, 0 until the DFT is ready */
+    float ia_rms, ib_rms, ic_rms;                   /* fundamental RMS, 0 until the DFT is ready; held at the
+                                                       last valid value during a measurement hold */
+    int valid;                                      /* 0 during a measurement hold */
 } gt_status_t;
 
 typedef struct gt_relay gt_relay_t;  /* opaque: storage of gt_relay_size() bytes, aligned for int64_t/double */
@@ -147,6 +160,20 @@ int         gt_relay_step(gt_relay_t *r, int64_t t_ns, const float i_abc[3], int
                           gt_status_t *out, gt_event_t *ev, int ev_cap);
 /* Operator reset: leaves 79 lockout and clears the latched 50BF command. GT_EV_RESET is reported on the next step. */
 void        gt_relay_reset_lockout(gt_relay_t *r, int64_t t_ns);
+/* Measurement validity (sampled values). Call when the sample stream is not
+ * contiguous or a sample is flagged invalid (a gap in smpCnt, quality not
+ * good), before stepping the next sample. The relay then holds: the next
+ * GT_SPC samples refill the one cycle DFT window and, until they have, no
+ * element changes state (no pickups, no dropouts, 51 integrators and the 50,
+ * 51 reset and 50BF timers frozen, inrush state frozen, no FAULT_CLEARED),
+ * the published RMS values stay at the last valid ones, and the 79 timers
+ * keep running on the sample clock. A latched trip stays latched. Calling it
+ * again during a hold restarts the refill. GT_EV_SV_INVALID is reported when
+ * a hold starts and GT_EV_SV_VALID when it ends, at most one pair per second
+ * (later holds in that second are counted but not reported). */
+void        gt_relay_invalidate(gt_relay_t *r, int64_t t_ns);
+/* Holds so far and the total time spent holding (sample clock). */
+void        gt_relay_hold_stats(const gt_relay_t *r, unsigned long *holds, int64_t *held_ns);
 double      gt_iec_time_s(gt_curve_t c, double tms, double i_over_ip); /* IEC 60255-151 formula; INFINITY if <= 1 */
 
 /* Small helpers */
