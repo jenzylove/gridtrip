@@ -17,4 +17,4 @@ Deadline Dec 15 2026, 2:00 PM ET (20:00 Lagos). Each phase ends with a check tha
 
 **Never cut:** the port running on QNX, the closed loop, the scenario suite, the front panel, the QNX evidence section.
 
-**Split:** owner and I: port, relay, QNX config, Pi rig. Teammate: front panel polish, video, docs review.
+**Team:** solo.
