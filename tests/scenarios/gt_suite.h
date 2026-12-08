@@ -51,7 +51,7 @@ typedef struct {
     int  n_act;
     gt_action_t act[GT_SCN_MAX_ACT];
     int  fixed_expect;    /* -1: derive from physics; else gt_expect_t written by hand */
-    int  fixed_el;        /* with fixed_expect: expected first trip element, 50 or 51 (0 none) */
+    int  fixed_el;        /* with fixed_expect: expected trip element 50 or 51; 0 = from the fault current band */
 } gt_scn_t;
 
 #define GT_T_EVENT_NS 200000000LL     /* first disturbance at 0.2 s (DFT settled) */
@@ -264,14 +264,14 @@ static int gt_suite_build(gt_scn_t *s, int cap)
     if ((x = gt_scn_new(s, &n, cap))) {
         snprintf(x->id, sizeof x->id, "hand-two-temporary");
         snprintf(x->desc, sizeof x->desc, "Two temporary AG faults 3 s apart (second during reclaim): second shot recloses, supply restored");
-        x->fixed_expect = GT_X_RECLOSE_OK; x->fixed_el = 50;
+        x->fixed_expect = GT_X_RECLOSE_OK; x->fixed_el = 0;
         gt_scn_fault(x, T, GT_FT_AG, 0.3, 0.0, 0.0, 0);
         gt_scn_fault(x, T + 3000000000LL, GT_FT_AG, 0.3, 0.0, 90.0, 0);
     }
     if ((x = gt_scn_new(s, &n, cap))) {
         snprintf(x->id, sizeof x->id, "hand-evolving");
         snprintf(x->desc, sizeof x->desc, "Evolving fault: temporary AG at 30%% becomes a permanent 3PH 30 ms later, 79 on");
-        x->fixed_expect = GT_X_LOCKOUT; x->fixed_el = 50;
+        x->fixed_expect = GT_X_LOCKOUT; x->fixed_el = 0;
         gt_scn_fault(x, T, GT_FT_AG, 0.3, 0.0, 0.0, 0);
         gt_scn_fault(x, T + 30000000LL, GT_FT_3PH, 0.3, 0.0, 0.0, 1);
     }

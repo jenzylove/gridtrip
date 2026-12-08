@@ -276,8 +276,10 @@ static void classify(gt_grid_t *g, const gt_scn_t *x, label_t *L)
             L->expect = GT_X_AMBIGUOUS;
         } else if (x->fixed_expect >= 0) {
             L->expect = (gt_expect_t)x->fixed_expect;
-            L->el = x->fixed_el;
-            snprintf(L->note, sizeof L->note, "hand written label");
+            /* outcome is hand written; the element follows the physics band of
+             * the last fault unless the scenario pins it */
+            L->el = x->fixed_el ? x->fixed_el : b;
+            snprintf(L->note, sizeof L->note, "hand written outcome, element from the fault band");
         } else if (b == 0) {
             L->expect = GT_X_NO_TRIP;
             snprintf(L->note, sizeof L->note, "%.0f A is below the 51 pickup: not visible to phase overcurrent by design", L->i_fault_a);
