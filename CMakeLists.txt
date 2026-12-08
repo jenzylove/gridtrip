@@ -1,0 +1,32 @@
+cmake_minimum_required(VERSION 3.20)
+project(gridtrip C)
+
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+add_compile_options(-Wall -Wextra -Werror=implicit-function-declaration)
+
+# Core: pure C, no OS specifics. Same sources build for host and QNX.
+file(GLOB GT_CORE_SRC CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/src/core/*.c)
+add_library(gtcore STATIC ${GT_CORE_SRC})
+target_include_directories(gtcore PUBLIC ${CMAKE_SOURCE_DIR}/src/core)
+target_link_libraries(gtcore PUBLIC m)
+
+# Host tools and tests
+option(GT_BUILD_TESTS "Build unit tests and the scenario runner" ON)
+if(GT_BUILD_TESTS)
+  enable_testing()
+  file(GLOB GT_TESTS CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/tests/test_*.c)
+  foreach(t ${GT_TESTS})
+    get_filename_component(n ${t} NAME_WE)
+    add_executable(${n} ${t})
+    target_link_libraries(${n} gtcore)
+    add_test(NAME ${n} COMMAND ${n})
+  endforeach()
+  if(EXISTS ${CMAKE_SOURCE_DIR}/tools/gt_scenarios.c)
+    add_executable(gt_scenarios ${CMAKE_SOURCE_DIR}/tools/gt_scenarios.c)
+    target_link_libraries(gt_scenarios gtcore)
+  endif()
+endif()
