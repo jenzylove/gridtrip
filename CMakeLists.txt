@@ -30,3 +30,42 @@ if(GT_BUILD_TESTS)
     target_link_libraries(gt_scenarios gtcore)
   endif()
 endif()
+
+# QNX runtime (docs/SPEC_RUNTIME.md): gt-plant, gt-relay, gt-breaker.
+# Only when cross building for QNX; host builds above are unchanged.
+#   GT_IEC61850_DIR  the build-qnx-<arch> directory made by port/build.sh
+#   GT_IEC61850_SRC  its source tree (default: the parent of GT_IEC61850_DIR)
+if(CMAKE_SYSTEM_NAME STREQUAL "QNX")
+  set(GT_IEC61850_DIR "" CACHE PATH "libiec61850 build directory from port/build.sh (build-qnx-<arch>)")
+  if(NOT EXISTS "${GT_IEC61850_DIR}/src/libiec61850.a")
+    message(FATAL_ERROR "GT_IEC61850_DIR must point at a libiec61850 build-qnx-<arch> directory (run port/build.sh)")
+  endif()
+  get_filename_component(_gt_iec_src_default "${GT_IEC61850_DIR}/.." ABSOLUTE)
+  set(GT_IEC61850_SRC "${_gt_iec_src_default}" CACHE PATH "libiec61850 source tree")
+
+  add_library(gt_iec61850 STATIC IMPORTED)
+  set_target_properties(gt_iec61850 PROPERTIES IMPORTED_LOCATION "${GT_IEC61850_DIR}/src/libiec61850.a")
+  add_library(gt_iechal STATIC IMPORTED)
+  set_target_properties(gt_iechal PROPERTIES IMPORTED_LOCATION "${GT_IEC61850_DIR}/hal/libhal.a")
+
+  file(GLOB GT_QNX_COMMON_SRC CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/src/qnx/common/*.c)
+  add_library(gtqnx STATIC ${GT_QNX_COMMON_SRC})
+  target_include_directories(gtqnx PUBLIC
+    ${CMAKE_SOURCE_DIR}/src/qnx/common
+    ${GT_IEC61850_DIR}/config
+    ${GT_IEC61850_SRC}/src/common/inc
+    ${GT_IEC61850_SRC}/src/goose
+    ${GT_IEC61850_SRC}/src/sampled_values
+    ${GT_IEC61850_SRC}/src/r_session
+    ${GT_IEC61850_SRC}/hal/inc
+    ${GT_IEC61850_SRC}/src/iec61850/inc
+    ${GT_IEC61850_SRC}/src/mms/inc
+    ${GT_IEC61850_SRC}/src/logging)
+  target_link_libraries(gtqnx PUBLIC gtcore gt_iec61850 gt_iechal slog2 socket m)
+
+  foreach(p plant relay breaker)
+    file(GLOB _src CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/src/qnx/${p}/*.c)
+    add_executable(gt-${p} ${_src})
+    target_link_libraries(gt-${p} gtqnx)
+  endforeach()
+endif()

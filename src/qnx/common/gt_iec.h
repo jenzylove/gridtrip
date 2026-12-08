@@ -1,0 +1,53 @@
+/*
+ * GridTrip: IEC 61850 identities shared by gt-plant, gt-relay and gt-breaker
+ * (docs/SPEC_RUNTIME.md, "Network identities").
+ */
+#ifndef GT_IEC_H
+#define GT_IEC_H
+
+#include <stdint.h>
+
+/* Sampled Values, IEC 61850-9-2LE style, one ASDU per frame */
+#define GT_SV_ETHERTYPE     0x88BA
+#define GT_SV_ID            "GTMU01"
+#define GT_SV_APPID         0x4000
+#define GT_SV_DST           { 0x01, 0x0C, 0xCD, 0x04, 0x00, 0x01 }
+#define GT_SV_VLAN_PRIO     4
+#define GT_SV_VLAN_ID       0
+#define GT_SV_CONFREV       1
+#define GT_SV_SMPCNT_WRAP   4000            /* smpCnt 0..3999, one second at 4000 samples/s */
+/* Dataset, 9-2LE order: IA IB IC IN VA VB VC VN, each INT32 followed by its
+ * 32 bit quality. Currents in 1 mA, voltages in 10 mV (9-2LE scaling). The
+ * subscriber reads value k at byte offset 8 k. */
+#define GT_SV_NVAL          8
+#define GT_SV_OFF(k)        (8 * (k))
+#define GT_SV_I_SCALE       1000.0          /* counts per ampere */
+#define GT_SV_V_SCALE       100.0           /* counts per volt */
+
+/* GOOSE common */
+#define GT_GOOSE_ETHERTYPE  0x88B8
+#define GT_GOOSE_VLAN_PRIO  4
+#define GT_GOOSE_VLAN_ID    0
+#define GT_GOOSE_TAL_MS     2000            /* timeAllowedToLive */
+#define GT_GOOSE_T0_MS      2               /* first retransmission after a change */
+#define GT_GOOSE_HB_MS      1000            /* heartbeat, retransmission ceiling */
+
+/* Relay GOOSE: [Trip, Close, BFTrip, Element, Lockout] */
+#define GT_RELAY_GOCBREF    "GTRELAY01LD0/LLN0$GO$Trip"
+#define GT_RELAY_DATSET     "GTRELAY01LD0/LLN0$TripDs"
+#define GT_RELAY_GOID       "GTRELAY01"
+#define GT_RELAY_APPID      0x0001
+#define GT_RELAY_DST        { 0x01, 0x0C, 0xCD, 0x01, 0x00, 0x01 }
+enum { GT_RG_TRIP, GT_RG_CLOSE, GT_RG_BFTRIP, GT_RG_ELEMENT, GT_RG_LOCKOUT, GT_RG_N };
+
+/* Breaker GOOSE: [OwnClosed, UpstreamClosed, Jammed] */
+#define GT_BRK_GOCBREF      "GTBRK01LD0/LLN0$GO$Pos"
+#define GT_BRK_DATSET       "GTBRK01LD0/LLN0$PosDs"
+#define GT_BRK_GOID         "GTBRK01"
+#define GT_BRK_APPID        0x0002
+#define GT_BRK_DST          { 0x01, 0x0C, 0xCD, 0x01, 0x00, 0x02 }
+enum { GT_BG_OWN, GT_BG_UP, GT_BG_JAM, GT_BG_N };
+
+#define GT_GOOSE_CONFREV    1
+
+#endif
