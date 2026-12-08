@@ -30,3 +30,6 @@ Thumbs.db
 
 # node (front panel)
 node_modules/
+
+# files written by test_comtrade when run from the repo root
+/test_comtrade_*
