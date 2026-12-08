@@ -353,6 +353,64 @@ static void test_inrush(void)
     free(g);
 }
 
+/* Bus voltage (relay VT) and operator close of the upstream breaker (runtime extensions). */
+static double vrms_cycle(gt_grid_t *g, int64_t *n, int ph)
+{
+    double s = 0.0;
+    for (int k = 0; k < CYC; k++, (*n)++) {
+        float i[3], v[3];
+        gt_grid_step(g, *n * GT_TS_NS, i, NULL, NULL);
+        gt_grid_bus_voltage(g, v);
+        s += (double)v[ph] * v[ph];
+    }
+    return sqrt(s / CYC);
+}
+
+static void test_bus_voltage_and_upstream_close(void)
+{
+    gt_grid_cfg_t c = quiet_cfg();
+    double vph = c.v_ll_kv * 1e3 / sqrt(3.0);
+    gt_grid_t *g = new_grid(&c);
+    int64_t n = 0;
+    for (int p = 0; p < 3; p++) {
+        double v = vrms_cycle(g, &n, p);
+        CHECK(v > 0.97 * vph && v < 1.001 * vph, "bus voltage phase %d at load %.0f V, Vph %.0f V", p, v, vph);
+    }
+    gt_fault_t f = fault(GT_FT_3PH, 0.0, 0.0, 90.0, 1);
+    gt_grid_apply_fault(g, n * GT_TS_NS, &f);
+    vrms_cycle(g, &n, 0); vrms_cycle(g, &n, 0); vrms_cycle(g, &n, 0);
+    double vf = vrms_cycle(g, &n, 0);
+    CHECK(vf < 0.02 * vph, "bolted fault at the bus collapses the bus voltage (%.1f V)", vf);
+    free(g);
+
+    /* AG fault at the line end: phase A depressed, B and C stay near nominal */
+    g = new_grid(&c); n = 0;
+    f = fault(GT_FT_AG, 1.0, 0.0, 0.0, 1);
+    gt_grid_apply_fault(g, 0, &f);
+    for (int k = 0; k < 6; k++) vrms_cycle(g, &n, 0);
+    double va = vrms_cycle(g, &n, 0), vb = vrms_cycle(g, &n, 1);
+    CHECK(va < 0.99 * vph && vb > 0.9 * vph, "AG fault: Va %.0f V depressed, Vb %.0f V healthy", va, vb);
+    free(g);
+
+    /* upstream open: dead bus; operator close restores supply after the close time */
+    g = new_grid(&c); n = 0;
+    run_t r = { g, 0, {{0}}, 0, 0 };
+    gt_grid_cmd(g, 0, 0, 0, 1);
+    run_to(&r, MS(100));
+    CHECK(r.up == 0 && last_abs(&r) < 1.0, "upstream open, feeder dead (%.3f A)", last_abs(&r));
+    float i[3], v[3];
+    gt_grid_bus_voltage(g, v);
+    CHECK(fabs(v[0]) < 0.01 * vph && fabs(v[1]) < 0.01 * vph, "dead bus voltage %.1f %.1f V", v[0], v[1]);
+    gt_grid_close_upstream(g, MS(100));
+    run_to(&r, MS(100) + (int64_t)c.brk_close_ns - MS(1));
+    CHECK(r.up == 0 && last_abs(&r) < 1.0, "upstream still open before its close time");
+    run_to(&r, MS(100) + (int64_t)c.brk_close_ns + MS(200));
+    double iload = c.load_mva * 1e6 / (sqrt(3.0) * c.v_ll_kv * 1e3);
+    CHECK(r.up == 1 && fabs(max_rms(&r) - iload) / iload < 0.02, "upstream closed, load current back (%.1f A)", max_rms(&r));
+    (void)i;
+    free(g);
+}
+
 int main(void)
 {
     test_load_current();
@@ -364,6 +422,7 @@ int main(void)
     test_temporary_and_permanent();
     test_jam_and_upstream();
     test_inrush();
+    test_bus_voltage_and_upstream_close();
     printf("test_grid: %d passed, %d failed\n", n_pass, n_fail);
     return n_fail ? 1 : 0;
 }

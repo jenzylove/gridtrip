@@ -56,7 +56,9 @@
  *     pole scatter, no prestrike), aux contact reports closed then.
  *   - An open command that arrives while closing is executed when the close
  *     completes (trip free). A jammed own breaker ignores open commands.
- *   - The upstream breaker opens only; once open it de-energises everything.
+ *   - The upstream breaker is opened by 50BF; once open it de-energises
+ *     everything. Only an operator closes it again (gt_grid_close_upstream),
+ *     with the same close time and trip free behaviour as the own breaker.
  *
  * Temporary versus permanent faults: a temporary fault (arc) disappears as soon
  * as the faulted line is de-energised, i.e. all three poles of the own breaker
@@ -151,5 +153,17 @@ int     gt_grid_line_energised(const gt_grid_t *g);     /* 1 when every pole of 
 /* Steady state (symmetrical) RMS current per phase at the CT for the present
  * topology, from the network solution; excludes inrush, DC offset and noise. */
 void    gt_grid_steady_rms(const gt_grid_t *g, double rms_a[3]);
+
+/* Operator close of the upstream breaker (runtime extension). Starts a close
+ * of brk_close_ns if the upstream breaker is open; otherwise does nothing. */
+void    gt_grid_close_upstream(gt_grid_t *g, int64_t t_ns);
+/* Instantaneous phase to earth voltage at the bus (the relay VT, between the
+ * source impedance and the own breaker) at the last stepped instant, volts:
+ *   v = e(t) - Rup i1 - Rs i1 - Ls di1/dt
+ * from the exact network state (di1/dt from the steady state phasor and the
+ * homogeneous solution, so it is exact too). Rup is the upstream pole
+ * resistance, so an open upstream breaker gives a dead bus. The injected
+ * inrush current and CT noise do not appear in the voltage (see above). */
+void    gt_grid_bus_voltage(const gt_grid_t *g, float v_abc[3]);
 
 #endif

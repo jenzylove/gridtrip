@@ -483,9 +483,19 @@ void gt_grid_cmd(gt_grid_t *g, int64_t t_ns, int open_own, int close_own, int op
         o->mech = MECH_CLOSING;
         o->t_done = t_ns + (int64_t)g->c.brk_close_ns;
     }
-    if (open_upstream && g->up.mech == MECH_CLOSED) {
-        g->up.mech = MECH_OPENING;
-        g->up.t_done = t_ns + (int64_t)g->c.brk_open_ns;
+    if (open_upstream) {
+        if (g->up.mech == MECH_CLOSED) {
+            g->up.mech = MECH_OPENING;
+            g->up.t_done = t_ns + (int64_t)g->c.brk_open_ns;
+        } else if (g->up.mech == MECH_CLOSING) g->up.pending_open = 1;
+    }
+}
+
+void gt_grid_close_upstream(gt_grid_t *g, int64_t t_ns)
+{
+    if (g->up.mech == MECH_OPEN) {
+        g->up.mech = MECH_CLOSING;
+        g->up.t_done = t_ns + (int64_t)g->c.brk_close_ns;
     }
 }
 
@@ -586,4 +596,22 @@ int gt_grid_line_energised(const gt_grid_t *g)
 void gt_grid_steady_rms(const gt_grid_t *g, double rms_a[3])
 {
     for (int k = 0; k < 3; k++) rms_a[k] = hypot(g->Xr[k], g->Xi[k]) / sqrt(2.0);
+}
+
+void gt_grid_bus_voltage(const gt_grid_t *g, float v_abc[3])
+{
+    double ph = phase_rad(g->t_ns), cp = cos(ph), sp = sin(ph);
+    double Rs[3][3], Ls[3][3];
+    seq_branch(g->c.src_r_ohm, g->c.src_x_ohm, g->c.src_r0_ohm, g->c.src_x0_ohm, 1.0, g->w, Rs, Ls);
+    double x[3], dx[3];
+    for (int k = 0; k < 3; k++) {
+        x[k] = g->Xr[k] * cp - g->Xi[k] * sp + g->h[k];
+        dx[k] = -g->w * (g->Xr[k] * sp + g->Xi[k] * cp);
+        for (int j = 0; j < NS; j++) dx[k] += g->A[k * NS + j] * g->h[j];
+    }
+    for (int k = 0; k < 3; k++) {
+        double v = g->vpk * sin(ph - TWO_PI * k / 3.0) - pole_r(&g->up, k) * x[k];
+        for (int j = 0; j < 3; j++) v -= Rs[k][j] * x[j] + Ls[k][j] * dx[j];
+        v_abc[k] = (float)v;
+    }
 }
