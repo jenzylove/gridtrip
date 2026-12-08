@@ -43,6 +43,14 @@ void   gt_rec_init(gt_rec_t *r, int pre_samples, int post_samples, const char *s
 void   gt_rec_set_time_base(gt_rec_t *r, int64_t unix_ns_at_t0);
 void   gt_rec_push(gt_rec_t *r, int64_t t_ns, const float i_abc[3], unsigned digital_bits);
 void   gt_rec_trigger(gt_rec_t *r, int64_t t_ns);   /* starts post window if not already recording */
+/* Post window control (runtime extension). The post_samples given to
+ * gt_rec_size/gt_rec_init are the capacity after the trigger and, by default,
+ * the window. gt_rec_set_window() shortens the window (call after init);
+ * gt_rec_extend() grows it while recording so that at least more_samples
+ * follow the latest pushed sample, never beyond the capacity. Returns the
+ * window now in force, 0 if not recording. Constant work, no allocation. */
+void   gt_rec_set_window(gt_rec_t *r, int post_samples);
+int    gt_rec_extend(gt_rec_t *r, int more_samples);
 int    gt_rec_triggered(const gt_rec_t *r);
 int    gt_rec_done(const gt_rec_t *r);
 int    gt_rec_rows(const gt_rec_t *r);             /* rows the .dat would have now */

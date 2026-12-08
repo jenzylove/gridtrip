@@ -1,0 +1,1360 @@
+{
+ "generated": "2026-12-08T06:57:16+01:00",
+ "target": {
+  "label": "qemu",
+  "uname": "QNX noname 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64\nCPU:X86_64 Release:8.0.0  FreeMem:1823MB/2047MB BootTime:Dec 08 04:52:24 UTC 2026\nProcesses: 28, Threads: 164",
+  "processes": [
+   "gt-plant           ./gt-plant -i vtnet0 -a 2 ",
+   "gt-relay           ./gt-relay -i vtnet0 ",
+   "gt-breaker         ./gt-breaker -i vtnet0"
+  ]
+ },
+ "timing_note": "All wall clock timings (sample lateness, sample to GOOSE, processing) were measured on QNX 8.0 running under QEMU/KVM nested inside WSL2. They are emulated numbers, not hardware results. Fault to trip times are model time (the relay's sample clock), which does not depend on the host.",
+ "summary": {
+  "pass": 5,
+  "fail": 0,
+  "total": 5
+ },
+ "scenarios": [
+  {
+   "name": "temporary_3ph_reclose",
+   "description": "Temporary three phase fault at 10% of the line: high set 50 trips, the arc dies with the line dead, 79 recloses and the feeder stays in",
+   "commands": [
+    "plant: fault 3PH 0.1 0 0 temp"
+   ],
+   "pass": true,
+   "checks": [
+    {
+     "check": "relay tripped",
+     "ok": true
+    },
+    {
+     "check": "breaker opened (relay saw BREAKER_OPEN)",
+     "ok": true
+    },
+    {
+     "check": "fault current cleared",
+     "ok": true
+    },
+    {
+     "check": "one auto reclose",
+     "ok": true
+    },
+    {
+     "check": "breaker closed again",
+     "ok": true
+    },
+    {
+     "check": "reclaim time passed, sequence reset",
+     "ok": true
+    },
+    {
+     "check": "no lockout",
+     "ok": true
+    },
+    {
+     "check": "plant breaker closed, arc gone",
+     "ok": true
+    },
+    {
+     "check": "load current restored (below 400 A pickup)",
+     "ok": true
+    }
+   ],
+   "waited_s": 11.46,
+   "condition_reached": true,
+   "events": [
+    {
+     "t_ns": 8126000000,
+     "type": "PICKUP",
+     "element": "50",
+     "phase": "B",
+     "i_a": 3024.5
+    },
+    {
+     "t_ns": 8126000000,
+     "type": "TRIP",
+     "element": "50",
+     "phase": "B",
+     "i_a": 3024.5,
+     "sample_to_goose_us": 447.6,
+     "t_fault_ns": 8120000000,
+     "operate_ms": 6.0
+    },
+    {
+     "t_ns": 8127500000,
+     "type": "PICKUP",
+     "element": "50",
+     "phase": "A",
+     "i_a": 3011.6
+    },
+    {
+     "t_ns": 8131000000,
+     "type": "PICKUP",
+     "element": "50",
+     "phase": "C",
+     "i_a": 3018.8
+    },
+    {
+     "t_ns": 8141000000,
+     "type": "PICKUP",
+     "element": "51",
+     "phase": "B",
+     "i_a": 7396.8
+    },
+    {
+     "t_ns": 8141000000,
+     "type": "PICKUP",
+     "element": "51",
+     "phase": "C",
+     "i_a": 6384.5
+    },
+    {
+     "t_ns": 8141250000,
+     "type": "PICKUP",
+     "element": "51",
+     "phase": "A",
+     "i_a": 7848.3
+    },
+    {
+     "t_ns": 8167000000,
+     "type": "BREAKER_OPEN",
+     "element": "",
+     "phase": null,
+     "i_a": 0.0
+    },
+    {
+     "t_ns": 8180750000,
+     "type": "DROPOUT",
+     "element": "50",
+     "phase": "C",
+     "i_a": 2799.5
+    },
+    {
+     "t_ns": 8184500000,
+     "type": "DROPOUT",
+     "element": "50",
+     "phase": "B",
+     "i_a": 2778.8
+    },
+    {
+     "t_ns": 8185250000,
+     "type": "DROPOUT",
+     "element": "51",
+     "phase": "C",
+     "i_a": 339.4
+    },
+    {
+     "t_ns": 8186500000,
+     "type": "DROPOUT",
+     "element": "50",
+     "phase": "A",
+     "i_a": 2797.6
+    },
+    {
+     "t_ns": 8189000000,
+     "type": "DROPOUT",
+     "element": "51",
+     "phase": "B",
+     "i_a": 375.8
+    },
+    {
+     "t_ns": 8191750000,
+     "type": "DROPOUT",
+     "element": "51",
+     "phase": "A",
+     "i_a": 341.1
+    },
+    {
+     "t_ns": 8192750000,
+     "type": "FAULT_CLEARED",
+     "element": "",
+     "phase": null,
+     "i_a": 93.9
+    },
+    {
+     "t_ns": 8710000000,
+     "type": "RECLOSE",
+     "element": "79",
+     "phase": null,
+     "i_a": 0.0,
+     "sample_to_goose_us": 211.9
+    },
+    {
+     "t_ns": 8755750000,
+     "type": "RECORD",
+     "name": "20261208-055634-1"
+    },
+    {
+     "t_ns": 8793000000,
+     "type": "BREAKER_CLOSED",
+     "element": "",
+     "phase": null,
+     "i_a": 0.0
+    },
+    {
+     "t_ns": 18793000000,
+     "type": "RECLAIM_OK",
+     "element": "79",
+     "phase": null,
+     "i_a": 0.0
+    }
+   ],
+   "event_types": [
+    "PICKUP",
+    "TRIP",
+    "PICKUP",
+    "PICKUP",
+    "PICKUP",
+    "PICKUP",
+    "PICKUP",
+    "BREAKER_OPEN",
+    "DROPOUT",
+    "DROPOUT",
+    "DROPOUT",
+    "DROPOUT",
+    "DROPOUT",
+    "DROPOUT",
+    "FAULT_CLEARED",
+    "RECLOSE",
+    "RECORD",
+    "BREAKER_CLOSED",
+    "RECLAIM_OK"
+   ],
+   "trips": [
+    {
+     "type": "TRIP",
+     "element": "50",
+     "phase": "B",
+     "i_a": 3024.5,
+     "operate_ms_model_time": 6.0,
+     "sample_to_goose_us_emulated": 447.6
+    }
+   ],
+   "final": {
+    "relay": {
+     "trip": 0,
+     "close": 0,
+     "bf_trip": 0,
+     "ar_state": "READY",
+     "shot": 0,
+     "lockout": 0,
+     "i_rms": [
+      262.4,
+      262.5,
+      262.6
+     ],
+     "trips": 1,
+     "bf_trips": 0
+    },
+    "breaker": {
+     "own_closed": 1,
+     "up_closed": 1,
+     "jammed": 0,
+     "ops": {
+      "open_own": 1,
+      "close_own": 1,
+      "open_upstream": 0,
+      "close_upstream": 0,
+      "failed": 0
+     }
+    },
+    "plant": {
+     "own_closed": 1,
+     "up_closed": 1,
+     "jammed": 0,
+     "fault_active": 0,
+     "i_rms": [
+      262.4,
+      262.5,
+      262.5
+     ],
+     "v_rms": [
+      6274.8,
+      6274.8,
+      6274.8
+     ]
+    }
+   }
+  },
+  {
+   "name": "permanent_ag_lockout",
+   "description": "Permanent A to earth fault at 30% of the line: 51 trips, two recloses onto the fault, then lockout",
+   "commands": [
+    "plant: fault AG 0.3 0 90 perm"
+   ],
+   "pass": true,
+   "checks": [
+    {
+     "check": "three trips (first, after shot 1, after shot 2)",
+     "ok": true
+    },
+    {
+     "check": "two auto recloses",
+     "ok": true
+    },
+    {
+     "check": "relay locked out",
+     "ok": true
+    },
+    {
+     "check": "breaker left open",
+     "ok": true
+    },
+    {
+     "check": "fault still on the line (permanent)",
+     "ok": true
+    },
+    {
+     "check": "no current flows",
+     "ok": true
+    }
+   ],
+   "waited_s": 9.64,
+   "condition_reached": true,
+   "events": [
+    {
+     "t_ns": 20866000000,
+     "type": "PICKUP",
+     "element": "51",
+     "phase": "A",
+     "i_a": 2272.0
+    },
+    {
+     "t_ns": 21246000000,
+     "type": "TRIP",
+     "element": "51",
+     "phase": "A",
+     "i_a": 2440.1,
+     "sample_to_goose_us": 172.5,
+     "t_fault_ns": 20845000000,
+     "operate_ms": 401.0
+    },
+    {
+     "t_ns": 21287500000,
+     "type": "BREAKER_OPEN",
+     "element": "",
+     "phase": null,
+     "i_a": 0.0
+    },
+    {
+     "t_ns": 21310500000,
+     "type": "DROPOUT",
+     "element": "51",
+     "phase": "A",
+     "i_a": 335.4
+    },
+    {
+     "t_ns": 21312000000,
+     "type": "FAULT_CLEARED",
+     "element": "",
+     "phase": null,
+     "i_a": 96.8
+    },
+    {
+     "t_ns": 21734750000,
+     "type": "RECORD",
+     "name": "20261208-055647-2"
+    },
+    {
+     "t_ns": 21812000000,
+     "type": "RECLOSE",
+     "element": "79",
+     "phase": null,
+     "i_a": 0.0,
+     "sample_to_goose_us": 706.4
+    },
+    {
+     "t_ns": 21873000000,
+     "type": "BREAKER_CLOSED",
+     "element": "",
+     "phase": null,
+     "i_a": 0.0
+    },
+    {
+     "t_ns": 21894000000,
+     "type": "PICKUP",
+     "element": "51",
+     "phase": "A",
+     "i_a": 2565.5
+    },
+    {
+     "t_ns": 22274000000,
+     "type": "TRIP",
+     "element": "51",
+     "phase": "A",
+     "i_a": 2440.1,
+     "sample_to_goose_us": 329.0,
+     "t_fault_ns": 21873000000,
+     "operate_ms": 401.0
+    },
+    {
+     "t_ns": 22315000000,
+     "type": "BREAKER_OPEN",
+     "element": "",
+     "phase": null,
+     "i_a": 0.0
+    },
+    {
+     "t_ns": 22340250000,
+     "type": "DROPOUT",
+     "element": "51",
+     "phase": "A",
+     "i_a": 378.0
+    },
+    {
+     "t_ns": 22342000000,
+     "type": "FAULT_CLEARED",
+     "element": "",
+     "phase": null,
+     "i_a": 95.8
+    },
+    {
+     "t_ns": 22763250000,
+     "type": "RECORD",
+     "name": "20261208-055648-3"
+    },
+    {
+     "t_ns": 27342000000,
+     "type": "RECLOSE",
+     "element": "79",
+     "phase": null,
+     "i_a": 0.0,
+     "sample_to_goose_us": 313.6
+    },
+    {
+     "t_ns": 27404500000,
+     "type": "BREAKER_CLOSED",
+     "element": "",
+     "phase": null,
+     "i_a": 0.0
+    },
+    {
+     "t_ns": 27425000000,
+     "type": "PICKUP",
+     "element": "51",
+     "phase": "A",
+     "i_a": 2392.8
+    },
+    {
+     "t_ns": 27666000000,
+     "type": "DROPOUT",
+     "element": "51",
+     "phase": "A",
+     "i_a": 2232.3
+    },
+    {
+     "t_ns": 27685750000,
+     "type": "PICKUP",
+     "element": "51",
+     "phase": "A",
+     "i_a": 2440.2
+    },
+    {
+     "t_ns": 27781250000,
+     "type": "DROPOUT",
+     "element": "51",
+     "phase": "A",
+     "i_a": 2179.1
+    },
+    {
+     "t_ns": 27807750000,
+     "type": "INRUSH_BLOCK",
+     "element": "",
+     "phase": "A",
+     "i_a": 2138.8
+    },
+    {
+     "t_ns": 27828750000,
+     "type": "PICKUP",
+     "element": "51",
+     "phase": "A",
+     "i_a": 2440.1
+    },
+    {
+     "t_ns": 27859750000,
+     "type": "RECORD",
+     "name": "20261208-055653-4"
+    },
+    {
+     "t_ns": 28072500000,
+     "type": "DROPOUT",
+     "element": "51",
+     "phase": "A",
+     "i_a": 2400.9
+    },
+    {
+     "t_ns": 28090750000,
+     "type": "PICKUP",
+     "element": "51",
+     "phase": "A",
+     "i_a": 2465.9
+    },
+    {
+     "t_ns": 28093500000,
+     "type": "DROPOUT",
+     "element": "51",
+     "phase": "A",
+     "i_a": 2113.0
+    },
+    {
+     "t_ns": 28119000000,
+     "type": "INRUSH_BLOCK",
+     "element": "",
+     "phase": "A",
+     "i_a": 1509.6
+    },
+    {
+     "t_ns": 28171000000,
+     "type": "PICKUP",
+     "element": "51",
+     "phase": "A",
+     "i_a": 2440.1
+    },
+    {
+     "t_ns": 28471500000,
+     "type": "DROPOUT",
+     "element": "51",
+     "phase": "A",
+     "i_a": 2465.3
+    },
+    {
+     "t_ns": 28552250000,
+     "type": "PICKUP",
+     "element": "51",
+     "phase": "A",
+     "i_a": 2434.1
+    },
+    {
+     "t_ns": 28554750000,
+     "type": "DROPOUT",
+     "element": "51",
+     "phase": "A",
+     "i_a": 2197.0
+    },
+    {
+     "t_ns": 28575500000,
+     "type": "PICKUP",
+     "element": "51",
+     "phase": "A",
+     "i_a": 2342.1
+    },
+    {
+     "t_ns": 28581250000,
+     "type": "DROPOUT",
+     "element": "51",
+     "phase": "A",
+     "i_a": 2429.3
+    },
+    {
+     "t_ns": 28598750000,
+     "type": "RECORD",
+     "name": "20261208-055654-5"
+    },
+    {
+     "t_ns": 28602500000,
+     "type": "INRUSH_BLOCK",
+     "element": "",
+     "phase": "A",
+     "i_a": 2435.4
+    },
+    {
+     "t_ns": 28623500000,
+     "type": "PICKUP",
+     "element": "51",
+     "phase": "A",
+     "i_a": 2440.2
+    },
+    {
+     "t_ns": 28937500000,
+     "type": "DROPOUT",
+     "element": "51",
+     "phase": "A",
+     "i_a": 2328.7
+    },
+    {
+     "t_ns": 28957250000,
+     "type": "PICKUP",
+     "element": "51",
+     "phase": "A",
+     "i_a": 2440.2
+    },
+    {
+     "t_ns": 29041250000,
+     "type": "RECORD",
+     "name": "20261208-055654-6"
+    },
+    {
+     "t_ns": 29337250000,
+     "type": "TRIP",
+     "element": "51",
+     "phase": "A",
+     "i_a": 2440.1,
+     "sample_to_goose_us": 593.7,
+     "t_fault_ns": 27404500000,
+     "operate_ms": 1932.75
+    },
+    {
+     "t_ns": 29337250000,
+     "type": "LOCKOUT",
+     "element": "79",
+     "phase": null,
+     "i_a": 0.0
+    },
+    {
+     "t_ns": 29380000000,
+     "type": "BREAKER_OPEN",
+     "element": "",
+     "phase": null,
+     "i_a": 0.0
+    },
+    {
+     "t_ns": 29401250000,
+     "type": "DROPOUT",
+     "element": "51",
+     "phase": "A",
+     "i_a": 372.5
+    },
+    {
+     "t_ns": 29403000000,
+     "type": "FAULT_CLEARED",
+     "element": "",
+     "phase": null,
+     "i_a": 90.4
+    },
+    {
+     "t_ns": 29892750000,
+     "type": "RECORD",
+     "name": "20261208-055655-7"
+    }
+   ],
+   "event_types": [
+    "PICKUP",
+    "TRIP",
+    "BREAKER_OPEN",
+    "DROPOUT",
+    "FAULT_CLEARED",
+    "RECORD",
+    "RECLOSE",
+    "BREAKER_CLOSED",
+    "PICKUP",
+    "TRIP",
+    "BREAKER_OPEN",
+    "DROPOUT",
+    "FAULT_CLEARED",
+    "RECORD",
+    "RECLOSE",
+    "BREAKER_CLOSED",
+    "PICKUP",
+    "DROPOUT",
+    "PICKUP",
+    "DROPOUT",
+    "INRUSH_BLOCK",
+    "PICKUP",
+    "RECORD",
+    "DROPOUT",
+    "PICKUP",
+    "DROPOUT",
+    "INRUSH_BLOCK",
+    "PICKUP",
+    "DROPOUT",
+    "PICKUP",
+    "DROPOUT",
+    "PICKUP",
+    "DROPOUT",
+    "RECORD",
+    "INRUSH_BLOCK",
+    "PICKUP",
+    "DROPOUT",
+    "PICKUP",
+    "RECORD",
+    "TRIP",
+    "LOCKOUT",
+    "BREAKER_OPEN",
+    "DROPOUT",
+    "FAULT_CLEARED",
+    "RECORD"
+   ],
+   "trips": [
+    {
+     "type": "TRIP",
+     "element": "51",
+     "phase": "A",
+     "i_a": 2440.1,
+     "operate_ms_model_time": 401.0,
+     "sample_to_goose_us_emulated": 172.5
+    },
+    {
+     "type": "TRIP",
+     "element": "51",
+     "phase": "A",
+     "i_a": 2440.1,
+     "operate_ms_model_time": 401.0,
+     "sample_to_goose_us_emulated": 329.0
+    },
+    {
+     "type": "TRIP",
+     "element": "51",
+     "phase": "A",
+     "i_a": 2440.1,
+     "operate_ms_model_time": 1932.75,
+     "sample_to_goose_us_emulated": 593.7
+    }
+   ],
+   "final": {
+    "relay": {
+     "trip": 0,
+     "close": 0,
+     "bf_trip": 0,
+     "ar_state": "LOCKOUT",
+     "shot": 2,
+     "lockout": 1,
+     "i_rms": [
+      0.1,
+      0.1,
+      0.1
+     ],
+     "trips": 4,
+     "bf_trips": 0
+    },
+    "breaker": {
+     "own_closed": 0,
+     "up_closed": 1,
+     "jammed": 0,
+     "ops": {
+      "open_own": 4,
+      "close_own": 3,
+      "open_upstream": 0,
+      "close_upstream": 0,
+      "failed": 0
+     }
+    },
+    "plant": {
+     "own_closed": 0,
+     "up_closed": 1,
+     "jammed": 0,
+     "fault_active": 1,
+     "i_rms": [
+      0.6,
+      0.6,
+      0.5
+     ],
+     "v_rms": [
+      6350.9,
+      6350.9,
+      6350.9
+     ]
+    }
+   }
+  },
+  {
+   "name": "jammed_breaker_bf_upstream",
+   "description": "Jammed feeder breaker with a permanent three phase fault at 20%: the trip has no effect, 50BF trips the upstream breaker",
+   "commands": [
+    "plant: jam 1",
+    "plant: fault 3PH 0.2 0 0 perm"
+   ],
+   "pass": true,
+   "checks": [
+    {
+     "check": "relay tripped the feeder breaker",
+     "ok": true
+    },
+    {
+     "check": "feeder breaker did not open (jammed)",
+     "ok": true
+    },
+    {
+     "check": "50BF tripped upstream",
+     "ok": true
+    },
+    {
+     "check": "breaker IED opened the upstream breaker",
+     "ok": true
+    },
+    {
+     "check": "plant upstream breaker open, feeder dead",
+     "ok": true
+    },
+    {
+     "check": "no reclose after a breaker failure trip",
+     "ok": true
+    }
+   ],
+   "waited_s": 2.8,
+   "condition_reached": true,
+   "events": [
+    {
+     "t_ns": 32710250000,
+     "type": "PICKUP",
+     "element": "50",
+     "phase": "A",
+     "i_a": 3021.4
+    },
+    {
+     "t_ns": 32710250000,
+     "type": "TRIP",
+     "element": "50",
+     "phase": "A",
+     "i_a": 3021.4,
+     "sample_to_goose_us": 212.5,
+     "t_fault_ns": 32700000000,
+     "operate_ms": 10.25
+    },
+    {
+     "t_ns": 32713000000,
+     "type": "PICKUP",
+     "element": "50",
+     "phase": "C",
+     "i_a": 3008.3
+    },
+    {
+     "t_ns": 32713250000,
+     "type": "PICKUP",
+     "element": "50",
+     "phase": "B",
+     "i_a": 3067.1
+    },
+    {
+     "t_ns": 32721000000,
+     "type": "PICKUP",
+     "element": "51",
+     "phase": "B",
+     "i_a": 4895.1
+    },
+    {
+     "t_ns": 32721000000,
+     "type": "PICKUP",
+     "element": "51",
+     "phase": "C",
+     "i_a": 4304.0
+    },
+    {
+     "t_ns": 32721500000,
+     "type": "PICKUP",
+     "element": "51",
+     "phase": "A",
+     "i_a": 5285.9
+    },
+    {
+     "t_ns": 32865500000,
+     "type": "BF_TRIP",
+     "element": "50BF",
+     "phase": null,
+     "i_a": 4805.0,
+     "sample_to_goose_us": 408.3,
+     "t_fault_ns": 32700000000,
+     "operate_ms": 165.5
+    },
+    {
+     "t_ns": 32865500000,
+     "type": "LOCKOUT",
+     "element": "79",
+     "phase": null,
+     "i_a": 0.0
+    },
+    {
+     "t_ns": 32866250000,
+     "type": "DROPOUT",
+     "element": "51",
+     "phase": "A",
+     "i_a": 4032.8
+    },
+    {
+     "t_ns": 32866250000,
+     "type": "DROPOUT",
+     "element": "51",
+     "phase": "B",
+     "i_a": 4314.5
+    },
+    {
+     "t_ns": 32867750000,
+     "type": "DROPOUT",
+     "element": "50",
+     "phase": "A",
+     "i_a": 2720.9
+    },
+    {
+     "t_ns": 32868250000,
+     "type": "DROPOUT",
+     "element": "51",
+     "phase": "C",
+     "i_a": 4216.6
+    },
+    {
+     "t_ns": 32870250000,
+     "type": "DROPOUT",
+     "element": "50",
+     "phase": "C",
+     "i_a": 2724.4
+    },
+    {
+     "t_ns": 32872750000,
+     "type": "DROPOUT",
+     "element": "50",
+     "phase": "B",
+     "i_a": 2654.2
+    },
+    {
+     "t_ns": 32878750000,
+     "type": "PICKUP",
+     "element": "50",
+     "phase": "A",
+     "i_a": 3077.1
+    },
+    {
+     "t_ns": 32878750000,
+     "type": "PICKUP",
+     "element": "50",
+     "phase": "B",
+     "i_a": 3006.7
+    },
+    {
+     "t_ns": 32880500000,
+     "type": "DROPOUT",
+     "element": "50",
+     "phase": "B",
+     "i_a": 2813.0
+    },
+    {
+     "t_ns": 32881750000,
+     "type": "PICKUP",
+     "element": "50",
+     "phase": "C",
+     "i_a": 3185.0
+    },
+    {
+     "t_ns": 32883250000,
+     "type": "PICKUP",
+     "element": "50",
+     "phase": "B",
+     "i_a": 3127.2
+    },
+    {
+     "t_ns": 32915750000,
+     "type": "PICKUP",
+     "element": "51",
+     "phase": "A",
+     "i_a": 4539.9
+    },
+    {
+     "t_ns": 32915750000,
+     "type": "INRUSH_BLOCK",
+     "element": "",
+     "phase": "B",
+     "i_a": 4106.1
+    },
+    {
+     "t_ns": 32915750000,
+     "type": "PICKUP",
+     "element": "51",
+     "phase": "C",
+     "i_a": 4603.1
+    },
+    {
+     "t_ns": 32916500000,
+     "type": "DROPOUT",
+     "element": "51",
+     "phase": "A",
+     "i_a": 4298.3
+    },
+    {
+     "t_ns": 32918500000,
+     "type": "DROPOUT",
+     "element": "51",
+     "phase": "C",
+     "i_a": 4414.5
+    },
+    {
+     "t_ns": 32920000000,
+     "type": "DROPOUT",
+     "element": "50",
+     "phase": "A",
+     "i_a": 2786.1
+    },
+    {
+     "t_ns": 32922500000,
+     "type": "DROPOUT",
+     "element": "50",
+     "phase": "C",
+     "i_a": 2797.9
+    },
+    {
+     "t_ns": 32923250000,
+     "type": "DROPOUT",
+     "element": "50",
+     "phase": "B",
+     "i_a": 2847.7
+    },
+    {
+     "t_ns": 32965000000,
+     "type": "FAULT_CLEARED",
+     "element": "",
+     "phase": null,
+     "i_a": 99.9
+    },
+    {
+     "t_ns": 33639750000,
+     "type": "RECORD",
+     "name": "20261208-055659-8"
+    }
+   ],
+   "event_types": [
+    "PICKUP",
+    "TRIP",
+    "PICKUP",
+    "PICKUP",
+    "PICKUP",
+    "PICKUP",
+    "PICKUP",
+    "BF_TRIP",
+    "LOCKOUT",
+    "DROPOUT",
+    "DROPOUT",
+    "DROPOUT",
+    "DROPOUT",
+    "DROPOUT",
+    "DROPOUT",
+    "PICKUP",
+    "PICKUP",
+    "DROPOUT",
+    "PICKUP",
+    "PICKUP",
+    "PICKUP",
+    "INRUSH_BLOCK",
+    "PICKUP",
+    "DROPOUT",
+    "DROPOUT",
+    "DROPOUT",
+    "DROPOUT",
+    "DROPOUT",
+    "FAULT_CLEARED",
+    "RECORD"
+   ],
+   "trips": [
+    {
+     "type": "TRIP",
+     "element": "50",
+     "phase": "A",
+     "i_a": 3021.4,
+     "operate_ms_model_time": 10.25,
+     "sample_to_goose_us_emulated": 212.5
+    },
+    {
+     "type": "BF_TRIP",
+     "element": "50BF",
+     "phase": null,
+     "i_a": 4805.0,
+     "operate_ms_model_time": 165.5,
+     "sample_to_goose_us_emulated": 408.3
+    }
+   ],
+   "final": {
+    "relay": {
+     "trip": 1,
+     "close": 0,
+     "bf_trip": 1,
+     "ar_state": "LOCKOUT",
+     "shot": 0,
+     "lockout": 1,
+     "i_rms": [
+      0.1,
+      0.1,
+      0.0
+     ],
+     "trips": 5,
+     "bf_trips": 1
+    },
+    "breaker": {
+     "own_closed": 1,
+     "up_closed": 0,
+     "jammed": 1,
+     "ops": {
+      "open_own": 5,
+      "close_own": 3,
+      "open_upstream": 1,
+      "close_upstream": 0,
+      "failed": 0
+     }
+    },
+    "plant": {
+     "own_closed": 1,
+     "up_closed": 0,
+     "jammed": 1,
+     "fault_active": 1,
+     "i_rms": [
+      0.4,
+      0.5,
+      0.5
+     ],
+     "v_rms": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   }
+  },
+  {
+   "name": "inrush_blocked",
+   "description": "Transformer energisation: 3000 A peak inrush, 0.3 s decay, 35% second harmonic; 51 is restrained, no trip",
+   "commands": [
+    "plant: inrush 3000 0.3 0.35"
+   ],
+   "pass": true,
+   "checks": [
+    {
+     "check": "second harmonic block reported",
+     "ok": true
+    },
+    {
+     "check": "no trip",
+     "ok": true
+    },
+    {
+     "check": "breaker stays closed",
+     "ok": true
+    }
+   ],
+   "waited_s": 3.36,
+   "condition_reached": true,
+   "events": [
+    {
+     "t_ns": 40021750000,
+     "type": "INRUSH_BLOCK",
+     "element": "",
+     "phase": "B",
+     "i_a": 534.1
+    },
+    {
+     "t_ns": 40021750000,
+     "type": "INRUSH_BLOCK",
+     "element": "",
+     "phase": "C",
+     "i_a": 556.7
+    },
+    {
+     "t_ns": 40025500000,
+     "type": "INRUSH_BLOCK",
+     "element": "",
+     "phase": "A",
+     "i_a": 1221.9
+    }
+   ],
+   "event_types": [
+    "INRUSH_BLOCK",
+    "INRUSH_BLOCK",
+    "INRUSH_BLOCK"
+   ],
+   "trips": [],
+   "final": {
+    "relay": {
+     "trip": 0,
+     "close": 0,
+     "bf_trip": 0,
+     "ar_state": "READY",
+     "shot": 0,
+     "lockout": 0,
+     "i_rms": [
+      262.4,
+      262.4,
+      262.4
+     ],
+     "trips": 5,
+     "bf_trips": 1
+    },
+    "breaker": {
+     "own_closed": 1,
+     "up_closed": 1,
+     "jammed": 0,
+     "ops": {
+      "open_own": 6,
+      "close_own": 4,
+      "open_upstream": 2,
+      "close_upstream": 1,
+      "failed": 0
+     }
+    },
+    "plant": {
+     "own_closed": 1,
+     "up_closed": 1,
+     "jammed": 0,
+     "fault_active": 0,
+     "i_rms": [
+      262.4,
+      262.4,
+      262.4
+     ],
+     "v_rms": [
+      6274.8,
+      6274.8,
+      6274.8
+     ]
+    }
+   }
+  },
+  {
+   "name": "load_step_no_trip",
+   "description": "Load step from 5 to 7 MVA (about 367 A, below the 400 A 51 pickup): the relay must not pick up",
+   "commands": [
+    "plant: load 7"
+   ],
+   "pass": true,
+   "checks": [
+    {
+     "check": "no pickup",
+     "ok": true
+    },
+    {
+     "check": "no trip",
+     "ok": true
+    },
+    {
+     "check": "load current rose to the new level (about 367 A)",
+     "ok": true
+    },
+    {
+     "check": "breaker stays closed",
+     "ok": true
+    }
+   ],
+   "waited_s": 3.33,
+   "condition_reached": true,
+   "events": [],
+   "event_types": [],
+   "trips": [],
+   "final": {
+    "relay": {
+     "trip": 0,
+     "close": 0,
+     "bf_trip": 0,
+     "ar_state": "READY",
+     "shot": 0,
+     "lockout": 0,
+     "i_rms": [
+      367.4,
+      367.3,
+      367.4
+     ],
+     "trips": 5,
+     "bf_trips": 1
+    },
+    "breaker": {
+     "own_closed": 1,
+     "up_closed": 1,
+     "jammed": 0,
+     "ops": {
+      "open_own": 6,
+      "close_own": 4,
+      "open_upstream": 2,
+      "close_upstream": 1,
+      "failed": 0
+     }
+    },
+    "plant": {
+     "own_closed": 1,
+     "up_closed": 1,
+     "jammed": 0,
+     "fault_active": 0,
+     "i_rms": [
+      367.3,
+      367.3,
+      367.3
+     ],
+     "v_rms": [
+      6239.3,
+      6239.3,
+      6239.3
+     ]
+    }
+   }
+  }
+ ],
+ "end_state": {
+  "relay_sv": {
+   "frames": 180810,
+   "lost": 16324,
+   "late": 7966,
+   "dup": 0,
+   "gap_max_us": 96139.2,
+   "bpf_received": 92461,
+   "bpf_dropped": 0
+  },
+  "relay_latency_us_emulated": {
+   "max": 1946.3,
+   "p99": 1946,
+   "p50": 409,
+   "n": 19
+  },
+  "relay_proc_us_emulated": {
+   "max": 11776.2,
+   "p99": 94,
+   "n": 180810
+  },
+  "relay_goose": {
+   "tx": 170,
+   "changes": 19
+  },
+  "relay_records": {
+   "written": 8,
+   "missed": 0,
+   "dir": "/data/gridtrip/records"
+  },
+  "plant_timing_emulated": {
+   "samples": 181364,
+   "late_samples": 150246,
+   "max_late_us": 128986.2,
+   "p50_late_us": 1072,
+   "p99_late_us": 5000,
+   "p999_late_us": 5000,
+   "skipped": 16274,
+   "timing_us": {
+    "wake": {
+     "p50": 163,
+     "p99": 5000,
+     "max": 128502.7
+    },
+    "step": {
+     "p50": 2,
+     "p99": 95,
+     "max": 23611.4
+    },
+    "sv_send": {
+     "p50": 276,
+     "p99": 3056,
+     "max": 81172.6
+    }
+   }
+  },
+  "breaker": {
+   "ops": {
+    "open_own": 6,
+    "close_own": 4,
+    "open_upstream": 2,
+    "close_upstream": 1,
+    "failed": 0
+   },
+   "goose_to_plant_us": {
+    "max": 231.1,
+    "p99": 231,
+    "n": 11
+   },
+   "goose": {
+    "started": 1,
+    "tx": 165,
+    "changes": 14
+   },
+   "relay_goose": {
+    "valid": 1,
+    "rx": 169,
+    "st_num": 21,
+    "age_ms": 351.7,
+    "trip": 0,
+    "close": 0,
+    "bf_trip": 0,
+    "element": 0,
+    "lockout": 0
+   }
+  }
+ }
+}

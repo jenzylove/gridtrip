@@ -22,6 +22,7 @@
  * changes and the operator reset.
  */
 #include <errno.h>
+#include <stdint.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -41,8 +42,11 @@
 
 #define EV_RING        1024
 #define EV_PER_STEP    16
-#define REC_PRE        (4 * GT_SPC)
-#define REC_POST       (20 * GT_SPC)
+#define REC_PRE        (4 * GT_SPC)       /* 4 cycles before the first pickup */
+#define REC_POST       (20 * GT_SPC)      /* 20 cycles after the trigger, and after every later trip, breaker
+                                             open or fault cleared event, so a record runs from pickup through
+                                             clearing plus 20 cycles ... */
+#define REC_POST_MAX   (150 * GT_SPC)     /* ... capped at 3 s after the trigger */
 #define SV_LATE_NS     1000000LL      /* a frame arriving more than 1 ms after the previous one is counted late */
 #define BRK_STALE_NS   (2LL * GT_GOOSE_TAL_MS * 1000000LL)
 
@@ -62,6 +66,7 @@ static atomic_int brk_own = 1, brk_up = 1, brk_jam = 0, brk_valid = 0;
 static atomic_ullong brk_rx;
 static atomic_llong brk_last_mono;
 static atomic_uint brk_stnum;
+static atomic_uint sv_bpf_recv, sv_bpf_drop;        /* SV capture device counters */
 
 /* relay GOOSE */
 static gt_gpub_t gpub;
@@ -145,8 +150,10 @@ static void sv_listener(SVSubscriber sub, void *arg, SVSubscriber_ASDU a)
 
     uint16_t cnt = SVSubscriber_ASDU_getSmpCnt(a);
     if (!have_t) {
-        have_t = 1; t_ns = 0;
-        atomic_store(&unix_at_t0, gt_real_ns());
+        /* start on the merging unit's own second: relay time and plant time
+         * then differ by whole seconds only */
+        have_t = 1; t_ns = (int64_t)cnt * GT_TS_NS;
+        atomic_store(&unix_at_t0, gt_real_ns() - t_ns);
     } else {
         int d = ((int)cnt - (int)last_cnt + GT_SV_SMPCNT_WRAP) % GT_SV_SMPCNT_WRAP;
         if (d == 0) { dups++; return; }
@@ -191,9 +198,13 @@ static void sv_listener(SVSubscriber sub, void *arg, SVSubscriber_ASDU a)
         unsigned bits = (st.cmd.trip ? GT_REC_BIT_TRIP : 0) | (st.cmd.close ? GT_REC_BIT_CLOSE : 0) |
                         (atomic_load(&brk_own) ? GT_REC_BIT_BRK_CLOSED : 0) | (st.cmd.bf_trip ? GT_REC_BIT_BF_TRIP : 0);
         gt_rec_push(r, t_ns, i, bits);
-        if (!gt_rec_triggered(r))
+        if (!gt_rec_triggered(r)) {
             for (int k = 0; k < nev; k++)
                 if (ev[k].type == GT_EV_PICKUP || ev[k].type == GT_EV_TRIP) { gt_rec_trigger(r, t_ns); break; }
+        }
+        for (int k = 0; k < nev; k++)
+            if (ev[k].type == GT_EV_TRIP || ev[k].type == GT_EV_BF_TRIP || ev[k].type == GT_EV_BREAKER_OPEN ||
+                ev[k].type == GT_EV_FAULT_CLEARED) gt_rec_extend(r, REC_POST);
         if (gt_rec_done(r)) {
             atomic_store(&rec_state[rec_active], REC_FULL);
             MsgSendPulse(coid_rec, -1, _PULSE_CODE_MINAVAIL, rec_active);
@@ -245,8 +256,15 @@ static void *sv_thread(void *arg)
     SVSubscriber_setListener(s, sv_listener, NULL);
     SVReceiver_addSubscriber(r, s);
     GT_LOGI("SV subscriber on %s: svID %s appId 0x%04x", ifname, GT_SV_ID, GT_SV_APPID);
+    int64_t next_stats = 0;
     while (!gt_stop) {
-        if (gt_l2_wait(&l2, 100) <= 0) continue;
+        int w = gt_l2_wait(&l2, 100);
+        if (gt_mono_ns() >= next_stats) {           /* once a second, off the frame path */
+            unsigned rc = 0, dr = 0;
+            if (gt_l2_stats(&l2, &rc, &dr) == 0) { atomic_store(&sv_bpf_recv, rc); atomic_store(&sv_bpf_drop, dr); }
+            next_stats = gt_mono_ns() + 1000000000LL;
+        }
+        if (w <= 0) continue;
         int n;
         while ((n = gt_l2_recv(&l2)) > 0) {
             rx_cyc = ClockCycles();
@@ -318,7 +336,8 @@ static void *rec_thread(void *arg)
                 GT_LOGI("COMTRADE record %s written (%d rows)", path, gt_rec_rows(rec[k]));
                 MsgSendPulse(gt_rm_coid(rm), -1, pc_record, k);
             } else GT_LOGE("COMTRADE record %s could not be written", path);
-            gt_rec_init(rec[k], REC_PRE, REC_POST, "GRIDTRIP", "GTRELAY01");
+            gt_rec_init(rec[k], REC_PRE, REC_POST_MAX, "GRIDTRIP", "GTRELAY01");
+            gt_rec_set_window(rec[k], REC_POST);
             atomic_store(&rec_state[k], REC_FREE);
         }
     }
@@ -326,6 +345,46 @@ static void *rec_thread(void *arg)
 }
 
 /* ---------------- dispatch thread: events ---------------- */
+
+/* Fault start for the trip report, from the plant (same node). Read in the
+ * dispatch thread when a TRIP event is drained, never in the sample path.
+ * The relay's clock counts smpCnt from the merging unit's own second, so
+ * plant time minus relay time is a whole number of seconds; it is found by
+ * rounding the difference of the two "now" values. The fault start in relay
+ * time is the later of the plant's fault inception and the last time the
+ * breaker closed (a reclose onto a permanent fault starts a new flow of
+ * fault current). -1 when the plant cannot be read. */
+static int64_t brk_closed_at = -1;          /* relay time of the last BREAKER_CLOSED event */
+typedef struct { gt_seq_t seq; int64_t t_trip, t_fault; } tfault_t;
+static tfault_t lt_fault;
+
+static int64_t json_int(const char *js, const char *key)
+{
+    char k[48];
+    snprintf(k, sizeof k, "\"%s\":", key);
+    const char *p = strstr(js, k);
+    if (!p) return INT64_MIN;
+    return strtoll(p + strlen(k), NULL, 10);
+}
+
+static int64_t fault_start_relay_time(int64_t t_trip)
+{
+    char buf[2048];
+    FILE *f = fopen("/dev/gridtrip/plant", "r");
+    if (!f) return -1;
+    size_t n = fread(buf, 1, sizeof buf - 1, f);
+    fclose(f);
+    buf[n] = 0;
+    int64_t pt = json_int(buf, "t_ns"), pf = json_int(buf, "last_fault_t_ns");
+    if (pt == INT64_MIN || pf == INT64_MIN || pf < 0) return -1;
+    int64_t rt = atomic_load(&last_t_ns);
+    int64_t d = pt - rt;
+    int64_t off = (d >= 0 ? d + 500000000LL : d - 500000000LL) / 1000000000LL * 1000000000LL;
+    int64_t tf = pf - off;
+    if (brk_closed_at > tf) tf = brk_closed_at;
+    if (tf > t_trip || t_trip - tf > 60000000000LL) return -1;   /* not this disturbance */
+    return tf;
+}
 
 static const char *phase_name(int p) { return p == 0 ? "A" : p == 1 ? "B" : p == 2 ? "C" : NULL; }
 
@@ -353,6 +412,17 @@ static void on_events(void *ctx, int code, int value)
         if (phase_name(it->ev.phase)) gt_json_str(&j, phase_name(it->ev.phase)); else gt_json_null(&j);
         GJ_NUM(&j, "i_a", it->ev.value_a, 1);
         if (it->goose_us >= 0) GJ_NUM(&j, "sample_to_goose_us", it->goose_us, 1);
+        if (it->ev.type == GT_EV_BREAKER_CLOSED) brk_closed_at = it->ev.t_ns;
+        if (it->ev.type == GT_EV_TRIP || it->ev.type == GT_EV_BF_TRIP) {
+            int64_t tf = fault_start_relay_time(it->ev.t_ns);
+            GJ_INT(&j, "t_fault_ns", tf);
+            if (tf >= 0) GJ_NUM(&j, "operate_ms", (it->ev.t_ns - tf) / 1e6, 2);
+            if (it->ev.type == GT_EV_TRIP) {
+                gt_seq_write_begin(&lt_fault.seq);
+                lt_fault.t_trip = it->ev.t_ns; lt_fault.t_fault = tf;
+                gt_seq_write_end(&lt_fault.seq);
+            }
+        }
         gt_json_end(&j);
         push_line(&j);
         if (it->ev.type == GT_EV_TRIP || it->ev.type == GT_EV_BF_TRIP || it->ev.type == GT_EV_LOCKOUT || it->ev.type == GT_EV_RECLOSE)
@@ -457,8 +527,15 @@ static int render(void *ctx, char *buf, int cap)
         gt_json_key(&j, "phase");
         if (phase_name(s.lt_phase)) gt_json_str(&j, phase_name(s.lt_phase)); else gt_json_null(&j);
         GJ_NUM(&j, "i_a", s.lt_i, 1);
-        GJ_INT(&j, "t_fault_ns", s.lt_t_fault);
+        tfault_t tf;
+        unsigned v2;
+        do { v2 = gt_seq_read_begin(&lt_fault.seq); memcpy(&tf, &lt_fault, sizeof tf); } while (gt_seq_read_retry(&lt_fault.seq, v2));
+        int64_t t_fault = tf.t_trip == s.lt_t_trip ? tf.t_fault : -1;   /* -1 until the dispatch thread has read the plant */
+        GJ_INT(&j, "t_fault_ns", t_fault);
+        GJ_INT(&j, "t_pickup_ns", s.lt_t_fault);
         GJ_INT(&j, "t_trip_ns", s.lt_t_trip);
+        gt_json_key(&j, "operate_ms");
+        if (t_fault >= 0) gt_json_num(&j, (s.lt_t_trip - t_fault) / 1e6, 2); else gt_json_null(&j);
         GJ_NUM(&j, "sample_to_goose_us", s.lt_goose_us, 1);
         gt_json_end(&j);
     } else gt_json_null(&j);
@@ -471,6 +548,7 @@ static int render(void *ctx, char *buf, int cap)
     gt_json_key(&j, "sv"); gt_json_obj(&j);
     GJ_UINT(&j, "frames", s.frames); GJ_UINT(&j, "lost", s.lost); GJ_UINT(&j, "late", s.late);
     GJ_UINT(&j, "dup", s.dup); GJ_NUM(&j, "gap_max_us", s.gap_max_ns / 1000.0, 1);
+    GJ_UINT(&j, "bpf_received", atomic_load(&sv_bpf_recv)); GJ_UINT(&j, "bpf_dropped", atomic_load(&sv_bpf_drop));
     gt_json_end(&j);
     int64_t age = atomic_load(&brk_valid) ? (gt_mono_ns() - atomic_load(&brk_last_mono)) : -1;
     gt_json_key(&j, "breaker"); gt_json_obj(&j);
@@ -632,11 +710,12 @@ int main(int argc, char **argv)
 
     mkdir("/data/gridtrip", 0755);
     mkdir(rec_dir, 0755);
-    size_t rsz = (gt_rec_size(REC_PRE, REC_POST) + 15) & ~(size_t)15;
+    size_t rsz = (gt_rec_size(REC_PRE, REC_POST_MAX) + 15) & ~(size_t)15;
     for (int k = 0; k < 2; k++) {
         rec[k] = aligned_alloc(16, rsz);
         if (!rec[k]) { GT_LOGE("out of memory"); return 1; }
-        gt_rec_init(rec[k], REC_PRE, REC_POST, "GRIDTRIP", "GTRELAY01");
+        gt_rec_init(rec[k], REC_PRE, REC_POST_MAX, "GRIDTRIP", "GTRELAY01");
+        gt_rec_set_window(rec[k], REC_POST);
     }
     chid_rec = ChannelCreate(_NTO_CHF_PRIVATE);
     coid_rec = ConnectAttach(0, 0, chid_rec, _NTO_SIDE_CHANNEL, 0);

@@ -1,0 +1,61 @@
+diff --git a/hal/ethernet/bsd/ethernet_bsd.c b/hal/ethernet/bsd/ethernet_bsd.c
+index 64f221b..26466a8 100644
+--- a/hal/ethernet/bsd/ethernet_bsd.c
++++ b/hal/ethernet/bsd/ethernet_bsd.c
+@@ -287,6 +287,13 @@ Ethernet_createSocket(const char* interfaceId, uint8_t* destAddress)
+         return NULL;
+     }
+ 
++    /* Ask for a larger capture buffer before the interface is bound (the
++     * size can only be set then). The default holds a few dozen frames; at
++     * 4000 Sampled Values frames per second a short scheduling stall of the
++     * reader overflowed it. The kernel clamps the request to its maximum. */
++    optval = 512 * 1024;
++    ioctl(self->bpf, BIOCSBLEN, &optval);
++
+     /* Select the network interface for the BPF. */
+     strncpy(ifr.ifr_name, interfaceId, IFNAMSIZ);
+     if (ioctl(self->bpf, BIOCSETIF, &ifr))
+@@ -342,6 +349,20 @@ Ethernet_createSocket(const char* interfaceId, uint8_t* destAddress)
+     return self;
+ }
+ 
++int
++Ethernet_getStatistics(EthernetSocket self, unsigned int* received, unsigned int* dropped)
++{
++    struct bpf_stat st;
++
++    if (!self || ioctl(self->bpf, BIOCGSTATS, &st) == -1)
++        return -1;
++
++    if (received) *received = st.bs_recv;
++    if (dropped) *dropped = st.bs_drop;
++
++    return 0;
++}
++
+ void
+ Ethernet_setMode(EthernetSocket ethSocket, EthernetSocketMode mode)
+ {
+diff --git a/hal/inc/hal_ethernet.h b/hal/inc/hal_ethernet.h
+index 0f17dd6..f789879 100644
+--- a/hal/inc/hal_ethernet.h
++++ b/hal/inc/hal_ethernet.h
+@@ -179,6 +179,17 @@ Ethernet_receivePacket(EthernetSocket ethSocket, uint8_t* buffer, int bufferSize
+ PAL_API bool
+ Ethernet_isSupported(void);
+ 
++/**
++ * rief Packet counters of the socket's capture device (BSD BPF only)
++ *
++ * \param received frames that passed the filter
++ * \param dropped frames the kernel dropped because the capture buffer was full
++ *
++ * eturn 0 on success, -1 if the platform has no such counters
++ */
++PAL_API int
++Ethernet_getStatistics(EthernetSocket ethSocket, unsigned int* received, unsigned int* dropped);
++
+ /*! @} */
+ 
+ /*! @} */

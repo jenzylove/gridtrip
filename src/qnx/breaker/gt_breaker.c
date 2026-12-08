@@ -226,9 +226,19 @@ static void relay_listener(GooseSubscriber s, void *arg)
     atomic_fetch_add(&rg_rx, 1);
     atomic_store(&rg_stnum, GooseSubscriber_getStNum(s));
     atomic_store(&rg_last_mono, gt_mono_ns());
-    if (trip && !prev_trip) operate(GT_BRK_OPEN_OWN, 1, goose_rx_cyc);
+    /* Trip and BFTrip act like energised trip coils: on the rising edge, and
+     * again on any later frame (retransmission, heartbeat) while the command
+     * is still true and that breaker still reports closed and free, e.g. after
+     * a jammed mechanism was freed. Close is a pulse: rising edge only. */
+    pthread_mutex_lock(&block);
+    int own = st_own, up = st_up, jam = st_jam;
+    pthread_mutex_unlock(&block);
+    static int64_t last_open, last_bf;
+    int64_t now = gt_mono_ns();
+    const int64_t again = 200000000LL;    /* a mechanism needs 40 ms to open; repeat at most every 200 ms */
+    if (trip && (!prev_trip || (own && !jam && now - last_open > again))) { last_open = now; operate(GT_BRK_OPEN_OWN, 1, goose_rx_cyc); }
     if (close && !prev_close) operate(GT_BRK_CLOSE_OWN, 1, goose_rx_cyc);
-    if (bf && !prev_bf) operate(GT_BRK_OPEN_UPSTREAM, 1, goose_rx_cyc);
+    if (bf && (!prev_bf || (up && now - last_bf > again))) { last_bf = now; operate(GT_BRK_OPEN_UPSTREAM, 1, goose_rx_cyc); }
     prev_trip = trip; prev_close = close; prev_bf = bf;
 }
 

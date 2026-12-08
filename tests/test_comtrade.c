@@ -261,6 +261,34 @@ static void remove_record(const char *name)
     remove(p);
 }
 
+/* Window extension: a record grows while events keep arriving, up to its capacity. */
+static void test_extend(void)
+{
+    gt_rec_t *r = malloc(gt_rec_size(10, 100));
+    gt_rec_init(r, 10, 100, "S", "D");
+    gt_rec_set_window(r, 20);
+    float i[3] = { 1, 2, 3 };
+    for (int n = 0; n < 30; n++) gt_rec_push(r, n, i, 0);
+    gt_rec_trigger(r, 29);
+    for (int n = 30; n < 45; n++) gt_rec_push(r, n, i, 0);
+    CHECK(!gt_rec_done(r), "not done 15 samples after the trigger with a 20 sample window");
+    CHECK(gt_rec_extend(r, 20) == 35, "extend: 15 rows so far plus 20 more gives a 35 row window");
+    for (int n = 45; n < 64; n++) gt_rec_push(r, n, i, 0);
+    CHECK(!gt_rec_done(r), "extended window still open");
+    gt_rec_push(r, 64, i, 0);
+    CHECK(gt_rec_done(r), "done once the extended window is full");
+    CHECK(gt_rec_rows(r) == 10 + 1 + 35, "rows %d", gt_rec_rows(r));
+    CHECK(gt_rec_extend(r, 20) == 0, "no extension once done");
+    gt_rec_init(r, 10, 100, "S", "D");
+    gt_rec_set_window(r, 20);
+    for (int n = 0; n < 11; n++) gt_rec_push(r, n, i, 0);
+    gt_rec_trigger(r, 10);
+    CHECK(gt_rec_extend(r, 500) == 100, "extension capped at the capacity");
+    for (int n = 11; n < 200; n++) gt_rec_push(r, n, i, 0);
+    CHECK(gt_rec_done(r) && gt_rec_rows(r) == 111, "capped record has pre + 1 + capacity rows (%d)", gt_rec_rows(r));
+    free(r);
+}
+
 int main(void)
 {
     printf("test_comtrade\n");
@@ -273,6 +301,7 @@ int main(void)
     char p[600];
     const char *names[3] = { "test_comtrade_full", "test_comtrade_early", "test_comtrade_partial" };
     test_time_format();
+    test_extend();
     /* normal: ring wrapped many times before the trigger, post window complete, extra pushes ignored */
     record(out_path(p, sizeof p, names[0]), 400, 800, 6000, 1000);
     /* early trigger: fewer pre samples than asked for */

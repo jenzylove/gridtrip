@@ -45,6 +45,8 @@ int  gt_l2_open(gt_l2_t *l, const char *ifname, uint16_t ethertype);
 int  gt_l2_wait(gt_l2_t *l, int timeout_ms);   /* >0 readable, 0 timeout, <0 error */
 int  gt_l2_recv(gt_l2_t *l);                   /* frame length in l->buf, 0 if none left */
 void gt_l2_close(gt_l2_t *l);
+/* Capture device counters (frames passed by the filter, frames dropped for a full buffer). */
+int  gt_l2_stats(gt_l2_t *l, unsigned *received, unsigned *dropped);
 
 /* ---- GOOSE publisher ---- */
 #define GT_GPUB_MAXV 8

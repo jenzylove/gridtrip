@@ -13,7 +13,8 @@ typedef struct {
 } rec_sample_t;
 
 struct gt_rec {
-    int      pre, post, cap;
+    int      pre, post, cap;   /* post: the capacity after the trigger */
+    int      post_now;         /* present post window, <= post (gt_rec_set_window, gt_rec_extend) */
     int64_t  n;            /* samples pushed since init */
     int      triggered;
     int64_t  trig_idx;     /* absolute index of the trigger sample, -1 if none was pushed yet */
@@ -50,6 +51,7 @@ void gt_rec_init(gt_rec_t *r, int pre_samples, int post_samples, const char *sta
     r->pre = clamp_len(pre_samples);
     r->post = clamp_len(post_samples);
     r->cap = r->pre + 1 + r->post;
+    r->post_now = r->post;
     r->n = 0;
     r->triggered = 0;
     r->trig_idx = -1;
@@ -57,6 +59,22 @@ void gt_rec_init(gt_rec_t *r, int pre_samples, int post_samples, const char *sta
     r->base_ns = 0;
     copy_name(r->station, station, "GRIDTRIP");
     copy_name(r->device, device, "RELAY");
+}
+
+void gt_rec_set_window(gt_rec_t *r, int post_samples)
+{
+    int p = clamp_len(post_samples);
+    r->post_now = p < r->post ? p : r->post;
+}
+
+int gt_rec_extend(gt_rec_t *r, int more_samples)
+{
+    if (!r->triggered || gt_rec_done(r))
+        return 0;
+    int64_t want = (r->n - 1 - r->trig_idx) + clamp_len(more_samples);   /* rows after the trigger */
+    if (want > r->post) want = r->post;
+    if (want > r->post_now) r->post_now = (int)want;
+    return r->post_now;
 }
 
 void gt_rec_set_time_base(gt_rec_t *r, int64_t unix_ns_at_t0)
@@ -68,7 +86,7 @@ static int64_t rec_end(const gt_rec_t *r)
 {
     if (!r->triggered)
         return r->n;
-    int64_t end = r->trig_idx + 1 + r->post;
+    int64_t end = r->trig_idx + 1 + r->post_now;
     return r->n < end ? r->n : end;
 }
 
@@ -80,7 +98,7 @@ static int64_t rec_start(const gt_rec_t *r)
 
 int gt_rec_done(const gt_rec_t *r)
 {
-    return r->triggered && r->n >= r->trig_idx + 1 + r->post;
+    return r->triggered && r->n >= r->trig_idx + 1 + r->post_now;
 }
 
 int gt_rec_triggered(const gt_rec_t *r)

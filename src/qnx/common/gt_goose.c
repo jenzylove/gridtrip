@@ -28,6 +28,11 @@ int gt_l2_recv(gt_l2_t *l)
     return n > 0 ? n : 0;
 }
 
+int gt_l2_stats(gt_l2_t *l, unsigned *received, unsigned *dropped)
+{
+    return Ethernet_getStatistics(l->sock, received, dropped);
+}
+
 void gt_l2_close(gt_l2_t *l)
 {
     if (l->hs) EthernetHandleSet_destroy(l->hs);

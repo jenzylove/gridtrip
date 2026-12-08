@@ -28,34 +28,57 @@ Everything here runs on QNX 8.0 (x86_64 in QEMU, aarch64le on a Raspberry Pi 4).
 | Breaker GOOSE | goCbRef `GTBRK01LD0/LLN0$GO$Pos`, appId 0x0002, dst 01:0C:CD:01:00:02, dataset: [OwnClosed BOOLEAN, UpstreamClosed BOOLEAN, Jammed BOOLEAN] |
 | GOOSE retransmission | on change: stNum+1, then 2, 4, 8 ... ms up to 1000 ms heartbeat (IEC 61850-8-1 style); timeAllowedToLive 2000 ms |
 
+## Common to the three IED processes
+
+- Real time threads are created with an explicit SCHED_FIFO priority (`gt_rt.c`); pinned threads get a one bit runmask with `ThreadCtl(_NTO_TCTL_RUNMASK)`. Shared objects are guarded by `PTHREAD_PRIO_INHERIT` mutexes; status for readers is published by the real time thread through a sequence lock, so a reader never makes it wait.
+- Resource managers (`gt_rm.c`, iofunc + dispatch, one dispatch thread per process). Every node read returns one JSON object followed by a newline, then EOF; a read at offset 0 renders a fresh snapshot. Writes take one command per line. A bad command fails the write with `EINVAL` (or `EIO` when the breaker cannot reach the plant), and every node read carries the last command result in plain words: `"cmd":{"n":<commands so far>,"ok":0|1,"text":"<the command>","msg":"<plain sentence>"}`. Flags are integers 0/1.
+- Raw Ethernet: one BPF socket per EtherType, waited on with `poll()` by a thread the process owns, every frame in a BPF buffer drained per wakeup. Port patch 0005 asks BPF for a 512 KiB capture buffer (`BIOCSBLEN`) and exposes its counters (`BIOCGSTATS`).
+
 ## gt-plant (primary plant and merging unit)
 
-- Owns a `gt_grid_t` and steps it once per sample period (250 µs), driven by a QNX timer delivering a pulse to its own channel (`timer_create(CLOCK_MONOTONIC, SIGEV_PULSE)`); `ClockPeriod` set to 50 µs or finer at start (document the effect). Sample thread at SCHED_FIFO priority 60, pinned with a runmask.
-- Each sample: publish one SV frame with the four currents and voltages.
-- Breaker mechanism: registers `name_attach("gridtrip/plant")`; accepts typed messages `{OPEN_OWN, CLOSE_OWN, OPEN_UPSTREAM, CLOSE_UPSTREAM}` (only gt-breaker sends these) and applies them with `gt_grid_cmd`.
+- Owns a `gt_grid_t` and steps it once per sample period (250 µs), driven by a QNX timer delivering a pulse to its own channel (`timer_create(CLOCK_MONOTONIC, SIGEV_PULSE)`). QNX 8.0 cannot change the system tick at run time (`ClockPeriod()` only reads it; the tick is set at boot with `procnto -C <Hz>`, default 1 kHz), so the timer is a high resolution timer: `timer_settime(TIMER_TOLERANCE)` with a 1 ns tolerance before arming, which programs the timer hardware for each expiry instead of waiting for the 1 ms tick. `-T` uses an ordinary tick timer instead, for comparison (samples then leave in bursts of four). Sample thread at SCHED_FIFO priority 60, pinned with a runmask (`-c`, default the second to last CPU).
+- Each sample: publish one SV frame with the four currents and four voltages. The voltages are the bus voltages from the model (`gt_grid_bus_voltage`), the neutral values the sums of the three phases.
+- `-a <n>` puts n ASDUs (1 to 4, consecutive samples, aligned on smpCnt) in each SV frame. The default 1 is 9-2LE. IEC 61850-9-2 allows several; on the QEMU target `-a 2` halves the frame rate (2000 frames/s, still 4000 samples/s), because there each BPF write costs more than half a sample period. The relay handles any number (one `gt_relay_step` per ASDU).
+- Falling behind: due samples are sent back to back as long as the oldest is at most `-b` samples old (default 80, one cycle). Older ones are still stepped (the model stays on the 250 µs grid) but not sent, and counted in `skipped`; the relay sees them as `lost`.
+- Breaker mechanism: registers `name_attach("gridtrip/plant")`; accepts typed messages (`src/qnx/common/gt_msg.h`) `{STATUS, OPEN_OWN, CLOSE_OWN, OPEN_UPSTREAM, CLOSE_UPSTREAM}` (only gt-breaker sends these), applies them with `gt_grid_cmd` / `gt_grid_close_upstream` and replies with the breaker state. A `NOTIFY` message carries a pulse the breaker registered with `MsgRegisterEvent`; the plant `MsgDeliverEvent`s it from the sample thread on every breaker state change.
 - Resource manager `/dev/gridtrip/plant`:
-  - read: one JSON object `{"t_ns":..,"own_closed":1,"up_closed":1,"jammed":0,"fault_active":0,"fault_t_ns":-1,"i_rms":[..3],"load_mva":..,"samples":..,"late_samples":..,"max_late_us":..}`
-  - write (one command per line): `fault <3PH|AG|BG|CG|AB|BC|CA> <location 0..1> <rf_ohm> <inception_deg> <temp|perm>`, `inrush <peak_a> <tau_s> <h2_share>`, `load <mva>`, `jam <0|1>`, `clear` (removes a fault), `reset` (re-init the model).
-- Timing stats: lateness of each sample versus its deadline (ClockCycles), max and count over 250 µs late.
+  - read: `{"t_ns":..,"own_closed":1,"up_closed":1,"jammed":0,"fault_active":0,"fault_t_ns":-1,"last_fault_t_ns":-1,"fault":null,"i_rms":[..3],"v_rms":[..3],"load_mva":..,"samples":..,"late_samples":..,"max_late_us":..,"p50_late_us":..,"p99_late_us":..,"p999_late_us":..,"skipped":..,"timing_us":{"wake":{"p50","p99","max"},"step":{"p50","p99","max"},"sv_send":{"p50","p99","max"}},"sv_frames":..,"breaker_link":1,"breaker_changes":..,"cmd":{..}}`
+    - `t_ns` plant model time (sample index × 250 µs since start).
+    - `fault_t_ns` inception of the fault on the line now, -1 when none; `last_fault_t_ns` inception of the most recent fault, kept after it clears (-1 after `reset`). Same clock as `t_ns`.
+    - `fault` is `{"type":"3PH","location":0.5,"rf_ohm":0.0,"permanent":0}` while a fault is on the line, else `null`.
+    - `i_rms`, `v_rms` true RMS over the last cycle of model samples (sent or skipped) (A, V phase to earth).
+    - `late_samples` samples whose SV frame left more than 250 µs after the sample's nominal release instant (ClockCycles); `max_late_us` and percentiles of that lateness (histogram with 1 µs bins up to 5 ms; 5000 means 5 ms or more). `timing_us` splits it: `wake` release to the sample thread running, `step` model step, `sv_send` encoding and handing the frame to BPF.
+    - `breaker_link` 1 while gt-breaker is registered for state change pulses.
+  - write (one command per line): `fault <3PH|AG|BG|CG|AB|BC|CA> <location 0..1> <rf_ohm 0..1000> <inception_deg> <temp|perm>`, `inrush <peak_a> <tau_s> <h2_share>`, `load <mva 0..30>`, `jam <0|1>`, `clear` (removes a fault), `reset` (re-init the model), `stats_reset` (clears the timing statistics).
 
 ## gt-breaker (breaker IED, XCBR)
 
-- Subscribes to the relay GOOSE. Rising Trip → MsgSend OPEN_OWN to the plant; Close pulse → CLOSE_OWN; BFTrip → OPEN_UPSTREAM. Upstream reclose only by operator (`/dev/gridtrip/breaker` write `close_upstream`).
-- Reads breaker state back from the plant (MsgSend reply carries the state) and publishes breaker GOOSE on every change and as heartbeat.
-- On the Pi: drives two GPIO outputs (own breaker relay module, upstream relay module). Lamp ON = breaker closed. GPIO pins by command line; absent on QEMU.
-- Resource manager `/dev/gridtrip/breaker`: read JSON state, write `close_upstream`, `open_own`, `close_own` (operator commands).
-- Receive thread SCHED_FIFO priority 62.
+- Subscribes to the relay GOOSE (receive thread SCHED_FIFO 62). Trip → MsgSend OPEN_OWN to the plant; Close (a pulse) → CLOSE_OWN on its rising edge; BFTrip → OPEN_UPSTREAM. Trip and BFTrip act like energised trip coils: on the rising edge, and again (at most every 200 ms) on later frames while the command is still true and that breaker still reports closed and free, for example after a jammed mechanism is freed. Upstream reclose only by operator (`/dev/gridtrip/breaker` write `close_upstream`).
+- Breaker state comes from the plant: the MsgSend reply, and a registered pulse on every change (thread `plant-mon`, SCHED_FIFO 61, which also re-checks every 500 ms and reconnects with `name_open` if the plant restarts). Breaker GOOSE is published on every change and as heartbeat; it starts only once the plant has reported the real state.
+- On the Pi: `-g <own_pin>,<up_pin>` drives two BCM2711 GPIO outputs (registers mapped with `mmap_device_memory`, base 0xFE200000), lamp on = breaker closed, `-G` for active low relay modules. The x86_64 build refuses `-g`; on QEMU there is no GPIO and nothing pretends to be one. Not yet run on Pi hardware.
+- Resource manager `/dev/gridtrip/breaker`:
+  - read: `{"own_closed":1,"up_closed":1,"jammed":0,"state_known":1,"plant_link":1,"plant_t_ns":..,"relay_goose":{"valid","rx","st_num","age_ms","trip","close","bf_trip","element","lockout"},"ops":{"open_own","close_own","open_upstream","close_upstream","failed"},"last_op":{"cmd","source":"relay_goose"|"operator","ok","plant_t_ns","goose_to_plant_us"}|null,"goose_to_plant_us":{"max","p99","n"},"goose":{"started","tx","changes"},"gpio":{"enabled","own_pin","up_pin"},"cmd":{..}}`. `relay_goose.valid` is 0 when no relay GOOSE arrived within twice its timeAllowedToLive. `goose_to_plant_us` is from the relay GOOSE frame read to the plant's reply.
+  - write: `close_upstream`, `open_own`, `close_own` (operator commands).
 
 ## gt-relay (protection relay)
 
-- SV subscriber thread at SCHED_FIFO priority 63 (highest in the system), pinned to its own CPU: for each ASDU convert to amps and call `gt_relay_step` with `t_ns` = smpCnt based sample time (continuous, wrap aware), `breaker_closed` from the latest breaker GOOSE.
-- On `cmd` change publish the relay GOOSE immediately (and retransmit). Record ClockCycles at SV frame receive and at GOOSE send; keep per trip "sample in to trip out" latency and a histogram.
-- COMTRADE: a `gt_rec_t` with 4 cycles pre and 20 cycles post trigger; trigger on first PICKUP/TRIP; files written by a low priority writer thread to `/data/gridtrip/records/<yyyymmdd-hhmmss>-<n>.cfg/.dat`.
+- SV subscriber thread at SCHED_FIFO priority 63 (highest in the system), pinned to its own CPU (`-c`, default the last CPU): for each ASDU convert to amps and call `gt_relay_step` with `t_ns` = smpCnt based sample time (continuous, wrap aware, starting at the first frame's smpCnt × 250 µs, so relay time and plant time differ by whole seconds), `breaker_closed` from the latest breaker GOOSE.
+- On `cmd` change publish the relay GOOSE immediately from the SV thread (and retransmit from a SCHED_FIFO 61 thread). Record ClockCycles at SV frame read and after the GOOSE send; keep per trip "sample in to trip out" latency and a histogram over every GOOSE change. Relay GOOSE Element: 50 or 51 while Trip is set (the tripping element), 79 during the Close pulse, unchanged during BFTrip, 0 when no command is active.
+- COMTRADE: a `gt_rec_t` with 4 cycles pre trigger, triggered by the first PICKUP/TRIP. The post window is 20 cycles and is extended to 20 cycles after every later TRIP, BF_TRIP, BREAKER_OPEN and FAULT_CLEARED, so a record runs from pickup through clearing; capped at 3 s after the trigger. Two recorders alternate; full ones are written by a SCHED_FIFO 10 writer thread to `/data/gridtrip/records/<yyyymmdd-hhmmss>-<n>.cfg/.dat` (UTC).
 - Resource manager `/dev/gridtrip/relay`:
-  - read: JSON status `{"t_ns","picked50":[3],"picked51":[3],"blocked":[3],"trip","close","bf_trip","ar_state","shot","lockout","i_rms":[3],"settings":{...},"trips":n,"last_trip":{"element","phase","i_a","t_fault_ns","t_trip_ns","sample_to_goose_us"},"latency_us":{"max","p99","n"},"sv":{"frames","lost","late"}}`
-  - write: `set <name> <value>` for each `gt_settings_t` field (names as in relay.h), `reset_lockout`. Settings are validated with `gt_settings_validate`; invalid writes return EINVAL.
-- Resource manager `/dev/gridtrip/events`: read returns new events as JSON lines (per open file descriptor cursor), blocking read supported so the panel can stream.
+  - read: `{"t_ns","picked50":[3],"picked51":[3],"blocked":[3],"trip","close","bf_trip","ar_state":"READY|DEAD|RECLAIM|LOCKOUT","shot","lockout","i_rms":[3],"settings":{...},"trips","bf_trips","last_trip":{"element","phase","i_a","t_fault_ns","t_pickup_ns","t_trip_ns","operate_ms","sample_to_goose_us"}|null,"latency_us":{"max","p99","p50","n"},"proc_us":{"max","p99","n"},"sv":{"frames","lost","late","dup","gap_max_us","bpf_received","bpf_dropped"},"breaker":{"own_closed","up_closed","jammed","valid","rx","st_num","age_ms"},"goose":{"tx","changes"},"records":{"written","missed","dir"},"events_dropped","cmd":{..}}`
+    - `last_trip.t_fault_ns` is the start of fault current in relay time, taken from the plant (same node): when the TRIP event is drained, the dispatch thread (not the sample path) reads `/dev/gridtrip/plant`, converts `last_fault_t_ns` to relay time with the whole second offset between the two clocks, and uses the later of that and the last BREAKER_CLOSED event (a reclose onto a permanent fault starts new fault current). -1 if the plant could not be read or the result does not belong to this trip. `operate_ms` = `t_trip_ns - t_fault_ns` in model time, `null` when unknown. `t_pickup_ns` is the relay's own first pickup of the disturbance.
+    - `sv.frames` ASDUs (samples) received, `sv.lost` samples missing from the smpCnt sequence, `sv.late` frames read more than 1 ms after the previous one, `bpf_dropped` frames the capture buffer dropped. `proc_us` frame read to relay step done, every sample.
+    - `settings` holds every `gt_settings_t` field; `curve` is `SI|VI|EI|LTI`, `dead_ns` an array of 4.
+  - write: `set <name> <value>` for each `gt_settings_t` field (names as in relay.h; the dead times as `dead_ns[0]` .. `dead_ns[3]`; `curve` as SI, VI, EI, LTI or 0..3), `reset_lockout`. Settings are validated with `gt_settings_validate`; invalid writes return EINVAL with the reason in `cmd.msg`.
+- Resource manager `/dev/gridtrip/events`: read returns JSON lines, each open file descriptor has its own cursor and starts up to 100 lines back. With nothing new a read blocks until a line arrives (`O_NONBLOCK` gives EAGAIN); `poll()`/`select()` work; a signal unblocks a blocked reader with EINTR. Lines:
+  - relay events: `{"seq":n,"t_ns":..,"type":"PICKUP|DROPOUT|TRIP|INRUSH_BLOCK|BREAKER_OPEN|BREAKER_CLOSED|FAULT_CLEARED|BF_TRIP|RECLOSE|RECLAIM_OK|LOCKOUT|RESET","element":"50|51|50BF|79|","phase":"A|B|C"|null,"i_a":..}`; TRIP, BF_TRIP and RECLOSE add `"sample_to_goose_us"`; TRIP and BF_TRIP add `"t_fault_ns"` and `"operate_ms"` (as in `last_trip`).
+  - `{"seq","t_ns","type":"RECORD","name":"<record name>"}` when a COMTRADE record is written; `{"seq","t_ns","type":"SETTINGS"|"OPERATOR","text":"<plain sentence>"}` for setting changes and operator resets.
 - Pulses: SV thread notifies the writer and event threads with `MsgSendPulse`, never blocking.
+
+## Timing on QEMU
+
+Every wall clock number measured on the x86_64 QEMU target (sample lateness, sample to GOOSE, processing) is emulated: QNX runs under KVM nested inside WSL2, where a BPF write costs about 160 µs and a timer wakeup about 140 µs, and the host stalls the guest for tens of ms now and then. Those numbers say the loop works, not how fast QNX is on hardware. Operate times in model time (the sample clock) do not depend on the host.
 
 ## gt-panel (front panel server)
 
@@ -74,5 +97,5 @@ Everything here runs on QNX 8.0 (x86_64 in QEMU, aarch64le on a Raspberry Pi 4).
 
 - No fake states. The panel shows only what the processes report. If a process is not running the panel says so in words.
 - No allocation in the sample paths. Bounded work per sample.
-- Every process logs with slog2 (`slog2_register`, buffer set named after the process).
+- Every process logs with slog2 (`slog2_register`, buffer set named after the process; read with `slog2info -b gt_plant`, `gt_relay`, `gt_breaker`).
 - Clean shutdown on SIGTERM.

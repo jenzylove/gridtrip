@@ -41,11 +41,16 @@
 
 #define PC_TICK  (_PULSE_CODE_MINAVAIL + 0)
 #define PC_QUIT  (_PULSE_CODE_MINAVAIL + 1)
-#define MAX_CATCHUP 8               /* samples produced per wakeup when behind; more are skipped and counted */
+/* When the sample thread falls behind (the host stalled it), it catches up
+ * by sending every due sample back to back, as long as the oldest is at most
+ * opt_catchup samples old (default one cycle, 20 ms). Older samples are still
+ * stepped (the model stays on the 250 us grid) but not sent, and are counted
+ * as skipped. A late sample keeps the waveform whole for the relay; a skipped
+ * one leaves a gap it sees as lost. */
 
 /* ---------------- configuration ---------------- */
 static const char *ifname;
-static int  opt_cpu = -1, opt_prio = 60, opt_tick_timer = 0;
+static int  opt_cpu = -1, opt_prio = 60, opt_tick_timer = 0, opt_catchup = GT_SPC;
 static uint32_t opt_seed = 1;
 
 /* ---------------- model, under glock ---------------- */
@@ -55,7 +60,9 @@ static gt_grid_cfg_t gcfg;
 static int64_t t_model;              /* time of the next sample */
 static int jammed;
 static double load_mva;
+static gt_fault_t fault_now;         /* parameters of the last fault command (type NONE after clear/reset) */
 static rcvid_t notify_rcvid;         /* breaker registered for state change pulses */
+static int notify_scoid;
 static struct sigevent notify_ev;
 static int notify_set;
 static uint32_t brk_changes;
@@ -63,19 +70,24 @@ static int own_now = 1, up_now = 1;
 
 /* ---------------- SV ---------------- */
 static SVPublisher svp;
-static SVPublisher_ASDU asdu;
-static int sv_idx[GT_SV_NVAL], sv_q[GT_SV_NVAL];
+#define MAX_ASDU 4
+static int opt_asdu = 1;             /* ASDUs per frame: 1 is 9-2LE; more cut the per frame cost on slow hosts */
+static SVPublisher_ASDU asdu[MAX_ASDU];
+static int sv_idx[MAX_ASDU][GT_SV_NVAL], sv_q[MAX_ASDU][GT_SV_NVAL];
 
 /* ---------------- statistics, written by the sample thread only ---------------- */
-static gt_hist_t late_hist;
+static gt_hist_t late_hist;          /* release to SV frame sent */
+static gt_hist_t wake_hist;          /* release to the sample thread running (timer + scheduling) */
+static gt_hist_t step_hist;          /* model step */
+static gt_hist_t pub_hist;           /* SV encode and send (write to BPF) */
 static atomic_int stats_reset_req;
 typedef struct {
     gt_seq_t seq;
-    int64_t t_ns, fault_t_ns, max_late_ns;
+    int64_t t_ns, fault_t_ns, last_fault_t_ns, max_late_ns;
+    gt_fault_t fault;
     int own, up, jam, fault_active, breaker_link;
     double i_rms[3], v_rms[3], load_mva;
     uint64_t samples, late, skipped, sv_frames;
-    double p50_late_us, p99_late_us, p999_late_us;
     uint32_t changes;
 } snap_t;
 static snap_t snap;
@@ -101,14 +113,18 @@ static void sv_setup(void)
     memcpy(cp.dstAddress, dst, 6);
     svp = SVPublisher_create(&cp, ifname);
     if (!svp) { GT_LOGE("SV publisher on %s failed", ifname); exit(1); }
-    asdu = SVPublisher_addASDU(svp, GT_SV_ID, NULL, GT_SV_CONFREV);
-    for (int k = 0; k < GT_SV_NVAL; k++) {
-        sv_idx[k] = SVPublisher_ASDU_addINT32(asdu);
-        sv_q[k] = SVPublisher_ASDU_addQuality(asdu);
+    for (int a = 0; a < opt_asdu; a++) {
+        asdu[a] = SVPublisher_addASDU(svp, GT_SV_ID, NULL, GT_SV_CONFREV);
+        for (int k = 0; k < GT_SV_NVAL; k++) {
+            sv_idx[a][k] = SVPublisher_ASDU_addINT32(asdu[a]);
+            sv_q[a][k] = SVPublisher_ASDU_addQuality(asdu[a]);
+        }
     }
     SVPublisher_setupComplete(svp);              /* allocates the frame; setters below write into it */
-    SVPublisher_ASDU_setSmpSynch(asdu, IEC61850_SV_SMPSYNC_NOT_SYNCHRONIZED);
-    for (int k = 0; k < GT_SV_NVAL; k++) SVPublisher_ASDU_setQuality(asdu, sv_q[k], 0);
+    for (int a = 0; a < opt_asdu; a++) {
+        SVPublisher_ASDU_setSmpSynch(asdu[a], IEC61850_SV_SMPSYNC_NOT_SYNCHRONIZED);
+        for (int k = 0; k < GT_SV_NVAL; k++) SVPublisher_ASDU_setQuality(asdu[a], sv_q[a][k], 0);
+    }
 }
 
 static int32_t sat32(double x)
@@ -123,10 +139,11 @@ static int32_t sat32(double x)
 static void *sample_thread(void *arg)
 {
     (void)arg;
-    double acc_i[3] = {0}, acc_v[3] = {0};
+    double acc_i[3] = {0}, acc_v[3] = {0}, rms_i[3] = {0}, rms_v[3] = {0};
     int acc_n = 0;
     int64_t n = 0;
-    uint64_t samples = 0, late = 0, skipped = 0;
+    uint64_t samples = 0, late = 0, skipped = 0, frames = 0;
+    int fill = 0;
     int64_t max_late = 0;
     int own_prev = 1, up_prev = 1, jam_prev = 0;
 
@@ -159,16 +176,25 @@ static void *sample_thread(void *arg)
         if (pl.code != PC_TICK) continue;
 
         if (atomic_exchange(&stats_reset_req, 0)) {
-            gt_hist_reset(&late_hist); late = 0; max_late = 0; skipped = 0;
+            gt_hist_reset(&late_hist); gt_hist_reset(&wake_hist); gt_hist_reset(&step_hist); gt_hist_reset(&pub_hist);
+            late = 0; max_late = 0; skipped = 0;
         }
         int64_t now = (int64_t)ClockCycles();
         if (now < release_cyc(n)) continue;          /* not due yet */
-        int done = 0;
-        while (done < MAX_CATCHUP && release_cyc(n) <= now) {
+        gt_hist_add(&wake_hist, gt_cyc_to_ns(now - release_cyc(n)));
+        int64_t last_due = n;
+        while (release_cyc(last_due + 1) <= now) last_due++;
+        if (last_due - n > GT_SV_SMPCNT_WRAP) {       /* stalled for over a second: jump, one long model step */
+            skipped += (uint64_t)(last_due - opt_catchup - n);
+            n = last_due - opt_catchup;
+        }
+        for (; n <= last_due; n++) {
+            int send = last_due - n < opt_catchup;
             float i[3], v[3];
             int own, up;
             int64_t t = n * GT_TS_NS;
 
+            uint64_t c_a = ClockCycles();
             pthread_mutex_lock(&glock);
             gt_grid_step(grid, t, i, &own, &up);
             gt_grid_bus_voltage(grid, v);
@@ -186,48 +212,57 @@ static void *sample_thread(void *arg)
             int link = notify_set;
             pthread_mutex_unlock(&glock);
             own_prev = own; up_prev = up; jam_prev = jam;
+            uint64_t c_b = ClockCycles();
 
-            /* SV frame: 9-2LE order IA IB IC IN VA VB VC VN */
-            double in = (double)i[0] + i[1] + i[2], vn = (double)v[0] + v[1] + v[2];
-            SVPublisher_ASDU_setINT32(asdu, sv_idx[0], sat32(i[0] * GT_SV_I_SCALE));
-            SVPublisher_ASDU_setINT32(asdu, sv_idx[1], sat32(i[1] * GT_SV_I_SCALE));
-            SVPublisher_ASDU_setINT32(asdu, sv_idx[2], sat32(i[2] * GT_SV_I_SCALE));
-            SVPublisher_ASDU_setINT32(asdu, sv_idx[3], sat32(in * GT_SV_I_SCALE));
-            SVPublisher_ASDU_setINT32(asdu, sv_idx[4], sat32(v[0] * GT_SV_V_SCALE));
-            SVPublisher_ASDU_setINT32(asdu, sv_idx[5], sat32(v[1] * GT_SV_V_SCALE));
-            SVPublisher_ASDU_setINT32(asdu, sv_idx[6], sat32(v[2] * GT_SV_V_SCALE));
-            SVPublisher_ASDU_setINT32(asdu, sv_idx[7], sat32(vn * GT_SV_V_SCALE));
-            SVPublisher_ASDU_setSmpCnt(asdu, (uint16_t)(n % GT_SV_SMPCNT_WRAP));
-            SVPublisher_publish(svp);
-
-            int64_t lat = gt_cyc_to_ns((int64_t)ClockCycles() - release_cyc(n));
-            gt_hist_add(&late_hist, lat);
-            if (lat > max_late) max_late = lat;
-            if (lat > GT_TS_NS) late++;
-            samples++;
-
+            /* RMS over every model sample, sent or not */
             for (int k = 0; k < 3; k++) { acc_i[k] += (double)i[k] * i[k]; acc_v[k] += (double)v[k] * v[k]; }
             acc_n++;
+            if (acc_n == GT_SPC) {
+                for (int k = 0; k < 3; k++) { rms_i[k] = sqrt(acc_i[k] / GT_SPC); rms_v[k] = sqrt(acc_v[k] / GT_SPC); acc_i[k] = acc_v[k] = 0; }
+                acc_n = 0;
+            }
+            int slot = (int)(n % opt_asdu);
+            if (!send) { skipped++; skipped += (uint64_t)fill; fill = 0; continue; }
+            if (slot != fill) { skipped++; continue; }   /* frames stay aligned on smpCnt; wait for slot 0 */
+            /* SV ASDU: 9-2LE order IA IB IC IN VA VB VC VN */
+            SVPublisher_ASDU a_ = asdu[slot];
+            const int *ix = sv_idx[slot];
+            double in = (double)i[0] + i[1] + i[2], vn = (double)v[0] + v[1] + v[2];
+            SVPublisher_ASDU_setINT32(a_, ix[0], sat32(i[0] * GT_SV_I_SCALE));
+            SVPublisher_ASDU_setINT32(a_, ix[1], sat32(i[1] * GT_SV_I_SCALE));
+            SVPublisher_ASDU_setINT32(a_, ix[2], sat32(i[2] * GT_SV_I_SCALE));
+            SVPublisher_ASDU_setINT32(a_, ix[3], sat32(in * GT_SV_I_SCALE));
+            SVPublisher_ASDU_setINT32(a_, ix[4], sat32(v[0] * GT_SV_V_SCALE));
+            SVPublisher_ASDU_setINT32(a_, ix[5], sat32(v[1] * GT_SV_V_SCALE));
+            SVPublisher_ASDU_setINT32(a_, ix[6], sat32(v[2] * GT_SV_V_SCALE));
+            SVPublisher_ASDU_setINT32(a_, ix[7], sat32(vn * GT_SV_V_SCALE));
+            SVPublisher_ASDU_setSmpCnt(a_, (uint16_t)(n % GT_SV_SMPCNT_WRAP));
+            fill++;
+            gt_hist_add(&step_hist, gt_cyc_to_ns((int64_t)(c_b - c_a)));
+            if (fill < opt_asdu) continue;               /* frame not full yet */
+            fill = 0;
+            SVPublisher_publish(svp);
+            uint64_t c_c = ClockCycles();
+            gt_hist_add(&pub_hist, gt_cyc_to_ns((int64_t)(c_c - c_b)));
+            frames++;
+            for (int64_t m = n - opt_asdu + 1; m <= n; m++) {   /* every sample in the frame left now */
+                int64_t lat = gt_cyc_to_ns((int64_t)c_c - release_cyc(m));
+                gt_hist_add(&late_hist, lat);
+                if (lat > max_late) max_late = lat;
+                if (lat > GT_TS_NS) late++;
+                samples++;
+            }
+
 
             gt_seq_write_begin(&snap.seq);
             snap.t_ns = t; snap.own = own; snap.up = up; snap.jam = jam; snap.fault_active = fa;
-            snap.fault_t_ns = ft; snap.load_mva = lm; snap.samples = samples; snap.sv_frames = samples;
+            snap.fault_t_ns = fa ? ft : -1; snap.last_fault_t_ns = ft; snap.load_mva = lm;
+            snap.fault = fault_now; snap.samples = samples; snap.sv_frames = frames;
             snap.late = late; snap.skipped = skipped; snap.max_late_ns = max_late; snap.changes = chg;
             snap.breaker_link = link;
-            if (acc_n == GT_SPC) {
-                for (int k = 0; k < 3; k++) { snap.i_rms[k] = sqrt(acc_i[k] / GT_SPC); snap.v_rms[k] = sqrt(acc_v[k] / GT_SPC); acc_i[k] = acc_v[k] = 0; }
-                acc_n = 0;
-                /* percentiles once per cycle: a bounded scan, off the per sample path */
-                snap.p50_late_us = gt_hist_pct_us(&late_hist, 50.0);
-                snap.p99_late_us = gt_hist_pct_us(&late_hist, 99.0);
-                snap.p999_late_us = gt_hist_pct_us(&late_hist, 99.9);
-            }
+            for (int k = 0; k < 3; k++) { snap.i_rms[k] = rms_i[k]; snap.v_rms[k] = rms_v[k]; }
             gt_seq_write_end(&snap.seq);
-            n++;
-            done++;
         }
-        /* still behind after the catch up budget: skip to now, count what was skipped */
-        while (release_cyc(n) <= now) { n++; skipped++; }
     }
     timer_delete(tick_timer);
     return NULL;
@@ -250,12 +285,13 @@ static void *server_thread(void *arg)
     GT_LOGI("breaker mechanism server registered as %s", GT_PLANT_NAME);
     union { struct _pulse pulse; uint16_t type; gt_plant_cmd_msg_t cmd; gt_plant_notify_msg_t nt; char raw[128]; } m;
     for (;;) {
-        rcvid_t rcvid = MsgReceive(att->chid, &m, sizeof m, NULL);
+        struct _msg_info info;
+        rcvid_t rcvid = MsgReceive(att->chid, &m, sizeof m, &info);
         if (rcvid == -1) { if (errno == EINTR) continue; GT_LOGE("MsgReceive: %s", strerror(errno)); break; }
         if (rcvid == 0) {
             if (m.pulse.code == _PULSE_CODE_DISCONNECT) {
                 pthread_mutex_lock(&glock);
-                if (notify_set) { notify_set = 0; GT_LOGI("breaker disconnected"); }
+                if (notify_set && m.pulse.scoid == notify_scoid) { notify_set = 0; GT_LOGI("breaker disconnected"); }
                 pthread_mutex_unlock(&glock);
                 ConnectDetach(m.pulse.scoid);
             } else if (m.pulse.code == PC_QUIT) break;
@@ -280,7 +316,7 @@ static void *server_thread(void *arg)
             MsgReply(rcvid, EOK, &r, sizeof r);
         } else if (m.type == GT_PLANT_MSG_NOTIFY) {
             pthread_mutex_lock(&glock);
-            notify_rcvid = rcvid; notify_ev = m.nt.ev; notify_set = 1;
+            notify_rcvid = rcvid; notify_ev = m.nt.ev; notify_set = 1; notify_scoid = info.scoid;
             fill_reply(&r);
             pthread_mutex_unlock(&glock);
             GT_LOGI("breaker registered for state change pulses");
@@ -311,16 +347,37 @@ static int render(void *ctx, char *buf, int cap)
     GJ_INT(&j, "jammed", s.jam);
     GJ_INT(&j, "fault_active", s.fault_active);
     GJ_INT(&j, "fault_t_ns", s.fault_t_ns);
+    GJ_INT(&j, "last_fault_t_ns", s.last_fault_t_ns);
+    gt_json_key(&j, "fault");
+    if (s.fault_active && s.fault.type != GT_FT_NONE) {
+        static const char *tn[] = { "NONE", "3PH", "AG", "BG", "CG", "AB", "BC", "CA" };
+        gt_json_obj(&j);
+        GJ_STR(&j, "type", tn[s.fault.type]);
+        GJ_NUM(&j, "location", s.fault.location, 3);
+        GJ_NUM(&j, "rf_ohm", s.fault.r_fault_ohm, 3);
+        GJ_INT(&j, "permanent", s.fault.permanent);
+        gt_json_end(&j);
+    } else gt_json_null(&j);
     gt_json_key(&j, "i_rms"); gt_json_arr(&j); for (int k = 0; k < 3; k++) gt_json_num(&j, s.i_rms[k], 1); gt_json_end(&j);
     gt_json_key(&j, "v_rms"); gt_json_arr(&j); for (int k = 0; k < 3; k++) gt_json_num(&j, s.v_rms[k], 1); gt_json_end(&j);
     GJ_NUM(&j, "load_mva", s.load_mva, 2);
     GJ_UINT(&j, "samples", s.samples);
     GJ_UINT(&j, "late_samples", s.late);
     GJ_NUM(&j, "max_late_us", s.max_late_ns / 1000.0, 1);
-    GJ_NUM(&j, "p50_late_us", s.p50_late_us, 0);
-    GJ_NUM(&j, "p99_late_us", s.p99_late_us, 0);
-    GJ_NUM(&j, "p999_late_us", s.p999_late_us, 0);
+    /* percentiles are read from the histograms while the sample thread keeps
+     * writing them: a bin may be one sample ahead of the count, nothing more */
+    GJ_NUM(&j, "p50_late_us", gt_hist_pct_us(&late_hist, 50.0), 0);
+    GJ_NUM(&j, "p99_late_us", gt_hist_pct_us(&late_hist, 99.0), 0);
+    GJ_NUM(&j, "p999_late_us", gt_hist_pct_us(&late_hist, 99.9), 0);
     GJ_UINT(&j, "skipped", s.skipped);
+    gt_json_key(&j, "timing_us"); gt_json_obj(&j);
+    gt_json_key(&j, "wake"); gt_json_obj(&j); GJ_NUM(&j, "p50", gt_hist_pct_us(&wake_hist, 50.0), 0);
+    GJ_NUM(&j, "p99", gt_hist_pct_us(&wake_hist, 99.0), 0); GJ_NUM(&j, "max", wake_hist.max_ns / 1000.0, 1); gt_json_end(&j);
+    gt_json_key(&j, "step"); gt_json_obj(&j); GJ_NUM(&j, "p50", gt_hist_pct_us(&step_hist, 50.0), 0);
+    GJ_NUM(&j, "p99", gt_hist_pct_us(&step_hist, 99.0), 0); GJ_NUM(&j, "max", step_hist.max_ns / 1000.0, 1); gt_json_end(&j);
+    gt_json_key(&j, "sv_send"); gt_json_obj(&j); GJ_NUM(&j, "p50", gt_hist_pct_us(&pub_hist, 50.0), 0);
+    GJ_NUM(&j, "p99", gt_hist_pct_us(&pub_hist, 99.0), 0); GJ_NUM(&j, "max", pub_hist.max_ns / 1000.0, 1); gt_json_end(&j);
+    gt_json_end(&j);
     GJ_UINT(&j, "sv_frames", s.sv_frames);
     GJ_INT(&j, "breaker_link", s.breaker_link);
     GJ_UINT(&j, "breaker_changes", s.changes);
@@ -363,6 +420,7 @@ static int command(void *ctx, const char *line, char *why, int wl)
         gt_fault_t f = { types[ti], loc, rf, deg, perm };
         pthread_mutex_lock(&glock);
         gt_grid_apply_fault(grid, t_model, &f);
+        fault_now = f;
         pthread_mutex_unlock(&glock);
         snprintf(why, wl, "%s fault at %.0f%% of the line, %.2f ohm, %s, applied at the next %.0f degree point.",
                  names[ti], loc * 100.0, rf, perm ? "permanent" : "temporary", deg);
@@ -406,6 +464,7 @@ static int command(void *ctx, const char *line, char *why, int wl)
         gt_fault_t f = { GT_FT_NONE, 0, 0, 0, 0 };
         pthread_mutex_lock(&glock);
         gt_grid_apply_fault(grid, t_model, &f);
+        fault_now.type = GT_FT_NONE;
         pthread_mutex_unlock(&glock);
         snprintf(why, wl, "Fault removed from the line.");
         return 0;
@@ -413,6 +472,7 @@ static int command(void *ctx, const char *line, char *why, int wl)
     if (!strcmp(tok[0], "reset") && nt == 1) {
         pthread_mutex_lock(&glock);
         gt_grid_init(grid, &gcfg, opt_seed);
+        fault_now.type = GT_FT_NONE;
         jammed = 0;
         load_mva = gcfg.load_mva;
         pthread_mutex_unlock(&glock);
@@ -446,12 +506,14 @@ static void usage(void)
 int main(int argc, char **argv)
 {
     int c;
-    while ((c = getopt(argc, argv, "i:c:p:Ts:v")) != -1) {
+    while ((c = getopt(argc, argv, "i:c:p:Ta:b:s:v")) != -1) {
         switch (c) {
         case 'i': ifname = optarg; break;
         case 'c': opt_cpu = atoi(optarg); break;
         case 'p': opt_prio = atoi(optarg); break;
         case 'T': opt_tick_timer = 1; break;
+        case 'a': opt_asdu = atoi(optarg); if (opt_asdu < 1 || opt_asdu > MAX_ASDU) usage(); break;
+        case 'b': opt_catchup = atoi(optarg); if (opt_catchup < 1) opt_catchup = 1; break;
         case 's': opt_seed = (uint32_t)strtoul(optarg, NULL, 0); break;
         case 'v': gt_log_stderr = 1; break;
         default: usage();
@@ -471,8 +533,9 @@ int main(int argc, char **argv)
     gt_grid_init(grid, &gcfg, opt_seed);
     load_mva = gcfg.load_mva;
     gt_mutex_init_pi(&glock);
-    gt_hist_reset(&late_hist);
+    gt_hist_reset(&late_hist); gt_hist_reset(&wake_hist); gt_hist_reset(&step_hist); gt_hist_reset(&pub_hist);
     snap.fault_t_ns = -1;
+    snap.last_fault_t_ns = -1;
     snap.load_mva = load_mva;
     snap.own = snap.up = 1;
 
@@ -488,7 +551,7 @@ int main(int argc, char **argv)
     pthread_t ts, tsrv;
     if (gt_thread_start(&tsrv, "brk-server", 0, -1, server_thread, NULL)) return 1;
     if (gt_thread_start(&ts, "sample", opt_prio, opt_cpu, sample_thread, NULL)) return 1;
-    GT_LOGI("gt-plant running on %s: SV %s appId 0x%04x at 4000 frames/s", ifname, GT_SV_ID, GT_SV_APPID);
+    GT_LOGI("gt-plant running on %s: SV %s appId 0x%04x, 4000 samples/s, %d ASDU per frame", ifname, GT_SV_ID, GT_SV_APPID, opt_asdu);
 
     gt_signals_main();
     gt_rm_run(rm);
