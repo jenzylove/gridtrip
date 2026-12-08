@@ -47,7 +47,7 @@
       </div>
     </section>
 
-    <section class="mimic" aria-label="Feeder one line diagram">
+    <section class="mimic" id="mimic" aria-label="Feeder one line diagram">
       <svg id="mimicSvg" viewBox="24 56 966 250" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Feeder one line diagram">
         <g class="cond">
           <path id="segSrc" class="seg" d="M88 180 H150"/>
@@ -84,7 +84,8 @@
         <path id="wireCt" class="wire" d="M324 169 V132"/>
         <g class="relaybox" id="relayBox">
           <rect x="284" y="96" width="80" height="36" rx="2"/>
-          <text x="324" y="119" class="lbl" text-anchor="middle">Relay</text>
+          <text x="318" y="119" class="lbl" text-anchor="middle">Relay</text>
+          <circle id="relayLamp" cx="352" cy="114" r="5" class="rlamp"/>
         </g>
         <path id="wireTrip" class="wire trip" d="M364 114 H420 V162"/>
         <path id="wireBf" class="wire trip" d="M284 114 H168 V162"/>
@@ -121,6 +122,16 @@
         </g>
         <text x="500" y="296" class="sub hint" text-anchor="middle" id="mimicHint"></text>
       </svg>
+      <div class="rp-trace" id="rpTraceBox" hidden><canvas id="rpTrace"></canvas><span class="rp-trace-l">CT currents, from the record</span></div>
+      <div class="replay" id="replay" hidden>
+        <span class="rp-tag" id="rpTag">Replay ×0.1</span>
+        <button type="button" class="rp-play" id="rpPlay" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="rpPlayIcon" d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+        <div class="rp-scrub" id="rpScrub"><div class="rp-track"></div><div class="rp-fill" id="rpFill"></div><div class="rp-ticks" id="rpTicks"></div><div class="rp-head" id="rpHead"></div></div>
+        <span class="rp-time mono" id="rpTime">+0 ms</span>
+        <div class="seg-ctl mini rp-speed" id="rpSpeed"><button type="button" data-v="0.1" class="on">1/10</button><button type="button" data-v="0.25">1/4</button><button type="button" data-v="1">1x</button></div>
+        <button type="button" class="rp-live" id="rpLive">Live <kbd>Esc</kbd></button>
+        <p class="rp-step" id="rpStep"></p>
+      </div>
     </section>
 
     <!-- relay faceplate as one slim strip -->
@@ -222,13 +233,14 @@
   <section class="happened" id="happened" aria-label="What just happened">
     <div class="hap-head">
       <h2 class="zlabel"><span>What just happened</span></h2>
+      <button type="button" class="rp-btn" id="storyReplay" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Replay</button>
       <p class="story" id="story">Nothing has happened yet. Apply a fault and the relay's record, its time on the curve and every event land here.</p>
     </div>
     <div class="hap-body" id="hapBody" hidden>
       <div class="pane scope">
         <div class="pane-h"><span class="pl"><b>1</b> What the relay saw</span>
           <label class="recsel"><span class="sr">Record</span><select id="recSelect"><option value="">No records yet</option></select></label></div>
-        <div class="canvas-wrap"><canvas id="wave"></canvas><p class="empty" id="waveEmpty">The record of this fault is being written.</p></div>
+        <div class="canvas-wrap"><canvas id="wave"></canvas><canvas id="waveHead" class="overlay"></canvas><p class="empty" id="waveEmpty">The record of this fault is being written.</p></div>
       </div>
       <div class="pane curve">
         <div class="pane-h"><span class="pl"><b>2</b> How fast, against the curve</span><span class="dim" id="curveName"></span></div>

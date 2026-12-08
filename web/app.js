@@ -9,6 +9,7 @@
   let S = null;              // last /api/state
   let serverUp = true;
   let evStarted = false;
+  let evOpenedAt = 0;
   const trips = [];          // trips for the curve: {i, el, t, op_ms, tf, seq}
   let lastTripKey = '';
   const events = [];         // normalised events, oldest first
@@ -73,13 +74,21 @@
     setTimeout(poll, 100);
   }
 
+  let quickBusy = false;
+  async function quickState() {
+    if (quickBusy) return; quickBusy = true;
+    const r = await api('/api/state');
+    quickBusy = false;
+    if (r.ok && r.data) { S = r.data; noteFault(); }
+  }
+
   function partUp(k) { return serverUp && S && S.parts && S.parts[k] ? !!S.parts[k].up : false; }
 
   function render() {
     renderProcs();
     noteFault();
     renderStrip();
-    renderMimic();
+    if (!replay) renderMimic();
     renderStatus();
     renderBench();
     renderHappened();
@@ -342,6 +351,8 @@
       if (show) { requestAnimationFrame(() => { drawWave(); drawCurve(); }); renderEvents(); }
     }
     $('story').textContent = storyLine();
+    const ls = lastSeq();
+    $('storyReplay').hidden = !(ls && (ls.tripsBy.length || ls.bf != null));
   }
   function storyLine() {
     const s = lastSeq();
@@ -464,6 +475,7 @@
       if (e.seq !== lastSeqObj && e.seq) {
         const sep = document.createElement('li'); sep.className = 'ev-sep';
         sep.textContent = 'Incident ' + e.seq.n;
+        if (e.seq.tripsBy.length || e.seq.bf != null) { const b = document.createElement('button'); b.type = 'button'; b.className = 'rp-btn'; b.dataset.replay = e.seq.n; b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Replay'; sep.appendChild(b); }
         frag.appendChild(sep);
       } else if (!e.seq && lastSeqObj) {
         const sep = document.createElement('li'); sep.className = 'ev-sep';
@@ -500,6 +512,7 @@
   function connectEvents() {
     let es;
     try { es = new EventSource('/api/events'); } catch (e) { return; }
+    evOpenedAt = Date.now();
     let pending = false;
     es.onmessage = (m) => {
       let o; try { o = JSON.parse(m.data); } catch (e) { return; }
@@ -509,6 +522,11 @@
       if (addEvent(e)) {
         freshUntil = Date.now() + 1200;
         if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; renderEvents(); }); }
+        if (e.type === 'RECORD' && e.name && e.seq) { (e.seq.recs = e.seq.recs || []).push(e.name); if (replay && replay.s === e.seq) { const sq = e.seq, k = sq.recs.length - 1; getRecord(e.name).then((rc) => { const an = recordAnchors(sq)[k]; if (rc && an != null && replay && replay.s === sq && !replay.recs.includes(rc)) { rc.anchor = an; replay.recs.push(rc); $('rpTraceBox').hidden = false; } }); } }
+        // auto play only for an incident happening now, not for the backlog a fresh page receives
+        const nowT = S && S.relay ? num(S.relay.t_ns) : null;
+        if ((e.type === 'FAULT_CLEARED' || e.type === 'LOCKOUT') && e.seq && nowT != null && Math.abs(nowT - e.t) < 3e9 && Date.now() - evOpenedAt > 1500) maybeAutoReplay(e.seq);
+        if (e.type === 'PICKUP' && e.seq && !e.seq.fault) quickState();
         if (e.type === 'RECORD' && e.name) { recPinned = false; pollRecords().then(() => { if (!recPinned) loadRecord(e.name); }); }
         else if (e.type === 'FAULT_CLEARED' || e.type === 'LOCKOUT' || e.type === 'BF_TRIP' || e.type === 'RECLAIM_OK') setTimeout(pollRecords, 900);
       }
@@ -966,7 +984,367 @@
   $('settingsBtn').addEventListener('click', () => openDrawer(true));
   $('drawerClose').addEventListener('click', () => openDrawer(false));
   $('scrim').addEventListener('click', () => openDrawer(false));
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && drawerOpen) openDrawer(false); });
+  document.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if (drawerOpen) openDrawer(false); else if (replay) stopReplay(); });
+
+  /* ----------------------------------------------------------- replay */
+  // Plays an incident back on the mimic, slowed down, from the relay's own
+  // events (relay clock) and its COMTRADE records. Nothing is invented: a
+  // value the data does not give is not drawn.
+  let replay = null;            // { s, t, t0, t1, speed, playing, ... }
+  let lastInput = 0;
+  for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart']) window.addEventListener(ev, () => { lastInput = Date.now(); }, { passive: true, capture: true });
+  const recCache = new Map();   // name -> Promise of parsed record with rms arrays
+
+  function getRecord(name) {
+    if (!recCache.has(name)) {
+      recCache.set(name, api('/api/records/' + encodeURIComponent(name)).then((r) => {
+        if (!r.ok || !r.data || !Array.isArray(r.data.t_us)) return null;
+        const d = r.data, n = d.t_us.length;
+        const win = Math.max(8, Math.round((num(d.fs) || 4000) / (num(d.f0) || 50)));
+        d.rms = ['ia', 'ib', 'ic'].map((k) => {
+          const a = d[k]; const out = new Float32Array(n);
+          if (!a) return out;
+          let acc = 0;
+          for (let i = 0; i < n; i++) {
+            acc += a[i] * a[i];
+            if (i >= win) acc -= a[i - win] * a[i - win];
+            out[i] = Math.sqrt(Math.max(0, acc) / Math.min(i + 1, win));
+          }
+          return out;
+        });
+        d.pre = d.rms.map((r) => r[Math.min(n - 1, win)]);  // first full cycle: the load before the fault
+        return d;
+      }));
+      if (recCache.size > 30) recCache.delete(recCache.keys().next().value);
+    }
+    return recCache.get(name);
+  }
+
+  const seqEvents = (s) => events.filter((e) => e.seq === s && EVT[e.type]).sort((a, b) => a.t - b.t);
+
+  // each record triggers on the incident's first pickup or trip, and again after each reclose
+  function recordAnchors(s) {
+    const evs = seqEvents(s), out = [];
+    let armed = true;
+    for (const e of evs) {
+      if (e.type === 'BREAKER_CLOSED') armed = true;
+      else if (armed && (e.type === 'PICKUP' || e.type === 'TRIP')) { out.push(e.t); armed = false; }
+    }
+    return out;
+  }
+
+  const TICK = {
+    PICKUP: ['pickup', 'Pickup'], TRIP: ['trip', 'Trip'], BREAKER_OPEN: ['', 'Open'], FAULT_CLEARED: ['ok', 'Cleared'],
+    RECLOSE: ['', 'Reclose'], BREAKER_CLOSED: ['', 'Closed'], RECLAIM_OK: ['ok', 'Held'], LOCKOUT: ['lockout', 'Lockout'], BF_TRIP: ['bf', '50BF'],
+  };
+
+  async function startReplay(s, auto) {
+    if (!s) return;
+    if (replay) stopReplay(true);
+    const recNames = (s.recs || []).slice();
+    const recs = (await Promise.all(recNames.map(getRecord))).filter(Boolean);
+    const anchors = recordAnchors(s);
+    recs.forEach((r, k) => { r.anchor = anchors[k] != null ? anchors[k] : null; });
+    const ref = seqRef(s);
+    replay = { s, auto, recs: recs.filter((r) => r.anchor != null), ref, t: ref - 60e6, speed: replaySpeed, playing: true, wall: 0, hold: 0, cache: {}, ticksSig: '' };
+    $('mimic').classList.add('replaying');
+    $('replay').hidden = false;
+    $('rpTraceBox').hidden = !replay.recs.length;
+    setPlayIcon();
+    if (hapShown && replay.recs[0] && recShown !== replay.recs[0].name) loadRecord(replay.recs[0].name);
+    rpFrame.id = requestAnimationFrame(rpFrame);
+  }
+
+  function stopReplay(quiet) {
+    if (!replay) return;
+    cancelAnimationFrame(rpFrame.id);
+    replay = null;
+    $('mimic').classList.remove('replaying');
+    $('replay').hidden = true;
+    $('rpTraceBox').hidden = true;
+    for (const id of ['wireTrip', 'wireBf']) $(id).classList.remove('pulse');
+    $('relayLamp').setAttribute('class', 'rlamp');
+    const hc = $('waveHead'); hc.getContext('2d').clearRect(0, 0, hc.width, hc.height);
+    for (const k of Object.keys(brkState)) delete brkState[k];
+    if (!quiet && S) renderMimic();
+  }
+
+  function rpBounds(r) {
+    const evs = seqEvents(r.s);
+    const last = evs.length ? evs[evs.length - 1].t : r.ref;
+    return [r.ref - 60e6, last + 300e6, evs];
+  }
+
+  // quiet stretches (nothing happening for a while) play at least at 1x, so a 5 s dead time does not take a minute
+  function rateAt(r, t, evs) {
+    let near = false;
+    for (const e of evs) if (t >= e.t - 40e6 && t <= e.t + 160e6) { near = true; break; }
+    if (!near) for (const rec of r.recs) { const a = rec.anchor - (rec.trigger_us || 0) * 1e3; if (t >= a && t <= a + rec.t_us[rec.t_us.length - 1] * 1e3) { near = true; break; } }
+    return near ? r.speed : Math.max(r.speed, 1);
+  }
+
+  function rpFrame(now) {
+    const r = replay;
+    if (!r) return;
+    const [t0, t1, evs] = rpBounds(r);
+    r.t0 = t0; r.t1 = t1;
+    const dt = r.wall ? Math.min(100, now - r.wall) : 0;
+    r.wall = now;
+    let rate = r.speed;
+    if (r.playing) {
+      rate = rateAt(r, r.t, evs);
+      r.t += dt * 1e6 * rate;
+      // never run ahead of the incident while it is still going on
+      const liveEnd = S && S.relay ? num(S.relay.t_ns) : null;
+      if (!r.s.ended && liveEnd != null && r.t > liveEnd) r.t = liveEnd;
+      if (r.t >= t1) {
+        r.t = t1;
+        if (r.s.ended || r.s.lockout != null) { if (!r.hold) r.hold = now; if (now - r.hold > 1200) { stopReplay(); return; } }
+      }
+    }
+    drawReplay(r, evs, rate);
+    rpFrame.id = requestAnimationFrame(rpFrame);
+  }
+
+  function setTxt(r, id, v) { if (r.cache[id] !== v) { r.cache[id] = v; $(id).textContent = v; } }
+  function setAttr(r, key, el, name, v) { if (r.cache[key] !== v) { r.cache[key] = v; el.setAttribute(name, v); } }
+  function setCls(r, key, el, cls, on) { on = !!on; if (r.cache[key] !== on) { r.cache[key] = on; el.classList.toggle(cls, on); } }
+
+  function recAt(r, t) {
+    for (const rec of r.recs) {
+      const us = (t - rec.anchor) / 1e3 + (rec.trigger_us || 0);
+      const n = rec.t_us.length;
+      if (us >= rec.t_us[0] && us <= rec.t_us[n - 1]) {
+        let lo = 0, hi = n - 1;
+        while (hi - lo > 1) { const m = (lo + hi) >> 1; if (rec.t_us[m] <= us) lo = m; else hi = m; }
+        return { rec, i: lo, us };
+      }
+    }
+    return null;
+  }
+
+  function drawReplay(r, evs, rate) {
+    const s = r.s, t = r.t, ref = r.ref;
+    // breaker and fault state from the events up to t
+    let own = true, up = true, pick = false, trip = false, bf = false, last = null, cleared = null, bfSeen = false;
+    for (const e of evs) {
+      if (e.t > t) break;
+      last = e;
+      switch (e.type) {
+        case 'PICKUP': case 'INRUSH_BLOCK': pick = true; break;
+        case 'TRIP': trip = true; break;
+        case 'BREAKER_OPEN': own = false; trip = false; pick = false; break;
+        case 'BREAKER_CLOSED': own = true; break;
+        case 'BF_TRIP': bf = true; bfSeen = true; break;
+        case 'FAULT_CLEARED': if (cleared == null) cleared = e.t; if (bfSeen) { up = false; bf = false; trip = false; } pick = false; break;
+        case 'DROPOUT': break;
+        default: break;
+      }
+    }
+    const live = own && up;
+    const perm = s.fault ? !!num(s.fault.permanent) : s.lockout != null;
+    const faultOn = t >= ref && (perm || s.firstCleared == null || t < s.firstCleared) && (s.tripsBy.length || s.bf != null);
+    const f = s.fault;
+
+    // conductors and breakers
+    for (const [id, on] of [['segSrc', true], ['segUp', up], ['segBus', up], ['segFd', up], ['segLine', live], ['segLoad', live]]) setCls(r, id, $(id), 'live', on);
+    setCls(r, 'srcL', $('src'), 'live', true);
+    setCls(r, 'loadL', $('load'), 'live', live);
+    setBrk('brkUp', up, false, true);
+    setBrk('brkOwn', own, s.bf != null, true);
+    const loc = f && num(f.location) != null ? Math.min(1, Math.max(0, num(f.location))) : null;
+    const fx = LX0 + (LX1 - LX0) * (loc != null ? loc : 0);
+    const fm = $('faultMark');
+    setAttr(r, 'fmT', fm, 'transform', 'translate(' + fx.toFixed(1) + ' 180)');
+    setAttr(r, 'fmO', fm, 'opacity', faultOn && loc != null ? '1' : '0');
+    setCls(r, 'fmA', fm, 'active', faultOn && live);
+    setTxt(r, 'faultWord', f ? String(f.type || '') + (perm ? ' permanent' : ' temporary') : '');
+    // the fault current path: to the fault if the plant told us where it is, else as far as the relay can see
+    setAttr(r, 'fpD', $('segFault'), 'd', 'M88 180 H150 M186 180 H246 M254 180 H402 M438 180 H' + (loc != null ? fx.toFixed(1) : '470'));
+    setCls(r, 'fpOn', $('segFault'), 'on', faultOn && live);
+
+    // relay lamp and trip wires
+    setAttr(r, 'lamp', $('relayLamp'), 'class', 'rlamp' + (trip || bf ? ' red' : pick ? ' amber' : ''));
+    setCls(r, 'tw', $('wireTrip'), 'on', trip);
+    setCls(r, 'twp', $('wireTrip'), 'pulse', trip);
+    setCls(r, 'bw', $('wireBf'), 'on', bf);
+    setCls(r, 'bwp', $('wireBf'), 'pulse', bf);
+    setCls(r, 'rb', $('relayBox'), 'tripping', trip || bf);
+
+    // phase currents: one cycle RMS from the record at t; outside the record, the load before the fault while the line is live
+    const at = recAt(r, t);
+    const first = r.recs[0];
+    for (let p = 0; p < 3; p++) {
+      let v = null;
+      if (at) v = at.rec.rms[p][at.i];
+      else if (!live) v = 0;
+      else if (first && (t < first.anchor || !faultOn)) v = first.pre[p];
+      setTxt(r, ['fA', 'fB', 'fC'][p], v == null ? 'n/a' : fmtA(v));
+    }
+
+    // bar: label, time, head, ticks, step text
+    const sig = evs.length + '|' + r.t0 + '|' + r.t1 + '|' + scrubW;
+    if (sig !== r.ticksSig) { r.ticksSig = sig; buildTicks(r, evs); }
+    const frac = tToX(r, t);
+    const quick = rate > r.speed;
+    setTxt(r, 'rpTag', 'Replay ×' + (quick ? (rate >= 1 ? '1 through quiet time' : rate) : (r.speed === 1 ? '1' : r.speed)));
+    const dtMs = (t - ref) / 1e6;
+    setTxt(r, 'rpTime', (dtMs >= 0 ? '+' : '') + (Math.abs(dtMs) < 1000 ? dtMs.toFixed(1) + ' ms' : (dtMs / 1000).toFixed(2) + ' s'));
+    const w = scrubW;
+    $('rpHead').style.transform = 'translateX(' + (frac * w).toFixed(1) + 'px)';
+    $('rpFill').style.width = (frac * 100).toFixed(2) + '%';
+    const d = last ? EVT[last.type] : null;
+    const stepTxt = t < ref ? 'Before the fault. Load current on the line.' : last ? (d ? d[2](last) : last.type) + (last.ph >= 0 ? ', phase ' + PH[last.ph] : '') : (faultOn ? 'Fault on the line.' : '');
+    const stepTag = t < ref ? 'Before' : last ? '+' + fmtMs(last.t - ref) : 'Fault';
+    const key = stepTag + stepTxt;
+    if (r.cache.step !== key) { r.cache.step = key; const el = $('rpStep'); el.replaceChildren(); const b = document.createElement('b'); b.textContent = stepTag; el.append(b, stepTxt); }
+
+    drawTrace(r, at);
+    drawWaveHead(r, t);
+  }
+
+  // scrubber position follows playback time (quiet stretches weigh a tenth), so the busy first milliseconds get room
+  function buildWarp(r, evs) {
+    const step = 2e6, n = Math.max(2, Math.ceil((r.t1 - r.t0) / step) + 1);
+    const cum = new Float64Array(n);
+    const sp = r.speed; r.speed = 0.1;
+    for (let i = 1; i < n; i++) cum[i] = cum[i - 1] + (rateAt(r, r.t0 + i * step, evs) > 0.1 ? 0.02 : 1);
+    r.speed = sp;
+    r.warp = { step, cum, total: cum[n - 1] || 1 };
+  }
+  function tToX(r, t) {
+    const w = r.warp; if (!w) return (t - r.t0) / Math.max(1, r.t1 - r.t0);
+    const f = (t - r.t0) / w.step, i = Math.max(0, Math.min(w.cum.length - 2, Math.floor(f)));
+    const v = w.cum[i] + (w.cum[i + 1] - w.cum[i]) * Math.min(1, Math.max(0, f - i));
+    return Math.min(1, Math.max(0, v / w.total));
+  }
+  function xToT(r, x) {
+    const w = r.warp; if (!w) return r.t0 + x * (r.t1 - r.t0);
+    const target = x * w.total; let lo = 0, hi = w.cum.length - 1;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (w.cum[m] <= target) lo = m; else hi = m; }
+    const seg = w.cum[hi] - w.cum[lo] || 1;
+    return r.t0 + (lo + (target - w.cum[lo]) / seg) * w.step;
+  }
+
+  function buildTicks(r, evs) {
+    buildWarp(r, evs);
+    const box = $('rpTicks'); box.replaceChildren();
+    // labels go above the track, or below when above is taken; a label with no room is left out (the tick stays)
+    const rowEnd = [-1e9, -1e9];
+    const W = scrubW || 600;
+    const add = (t, k, label) => {
+      const x = tToX(r, t), px = x * W;
+      const el = document.createElement('span'); el.className = 'rp-tick k-' + (k || 'n');
+      el.style.left = (x * 100).toFixed(2) + '%';
+      const half = label.length * 3.2 + 4;
+      const row = px - half > rowEnd[0] ? 0 : px - half > rowEnd[1] ? 1 : -1;
+      if (row >= 0) {
+        rowEnd[row] = px + half;
+        if (row === 1) el.classList.add('lo');
+        const b = document.createElement('b'); b.textContent = label; el.appendChild(b);
+      }
+      box.appendChild(el);
+    };
+    if (r.s.tf != null || r.s.tripsBy.length) add(r.ref, 'fault', 'Fault');
+    const done = new Set();
+    for (const e of evs) {
+      const k = TICK[e.type]; if (!k) continue;
+      const key = e.type + Math.round(e.t / 5e6);
+      if (done.has(key)) continue; done.add(key);
+      add(e.t, k[0], k[1]);
+    }
+  }
+
+  function drawTrace(r, at) {
+    const cv = $('rpTrace');
+    if ($('rpTraceBox').hidden) return;
+    const { c, w, h } = setupCanvas(cv);
+    if (!at) { c.fillStyle = css('--ink-3'); c.font = '11px "Barlow Semi Condensed", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('outside the recorded window', w / 2, h / 2 - 6); return; }
+    const rec = at.rec, n = rec.t_us.length;
+    const span = 80e3;   // 80 ms, four cycles, ending at the playhead
+    if (rec.peak == null) { rec.peak = 1; for (const k of ['ia', 'ib', 'ic']) if (rec[k]) for (const v of rec[k]) if (Math.abs(v) > rec.peak) rec.peak = Math.abs(v); }
+    const peak = rec.peak;
+    const X = (us) => (us - (at.us - span)) / span * (w - 6) + 3;
+    const Y = (v) => (h - 18) / 2 + 4 - v / peak * ((h - 22) / 2);
+    c.strokeStyle = css('--grat'); c.lineWidth = 1; c.beginPath(); c.moveTo(0, Y(0)); c.lineTo(w, Y(0)); c.stroke();
+    const cols = [css('--pa'), css('--pb'), css('--pc')];
+    ['ia', 'ib', 'ic'].forEach((k, p) => {
+      const a = rec[k]; if (!a) return;
+      c.strokeStyle = cols[p]; c.lineWidth = 1.3; c.beginPath();
+      let started = false;
+      for (let i = Math.max(0, at.i - 400); i <= at.i && i < n; i++) {
+        if (rec.t_us[i] < at.us - span) continue;
+        const x = X(rec.t_us[i]), y = Y(a[i]);
+        started ? c.lineTo(x, y) : (c.moveTo(x, y), started = true);
+      }
+      c.stroke();
+    });
+  }
+
+  function drawWaveHead(r, t) {
+    const cv = $('waveHead');
+    if (!hapShown || !rec || !rec.t_us) return;
+    const { c, w, h } = setupCanvas(cv);
+    const mine = r.recs.find((x) => x.name === rec.name);
+    if (!mine) return;
+    const us = (t - mine.anchor) / 1e3 + (mine.trigger_us || 0);
+    const n = rec.t_us.length;
+    if (us < rec.t_us[0] || us > rec.t_us[n - 1]) return;
+    const trig = num(rec.trigger_us) != null ? rec.trigger_us : rec.t_us[0];
+    const t0 = (rec.t_us[0] - trig) / 1000, t1 = (rec.t_us[n - 1] - trig) / 1000;
+    const x = 52 + ((us - trig) / 1000 - t0) / (t1 - t0) * (w - 52 - 14);
+    c.strokeStyle = css('--ink'); c.lineWidth = 1.5; c.beginPath(); c.moveTo(x, 10); c.lineTo(x, h - 22); c.stroke();
+  }
+
+  // controls
+  let replaySpeed = 0.1;
+  let scrubW = 0;
+  if ('ResizeObserver' in window) new ResizeObserver((en) => { scrubW = en[0].contentRect.width; }).observe($('rpScrub'));
+  const getSpeed = segCtl('rpSpeed', (v) => { replaySpeed = +v; if (replay) { replay.speed = replaySpeed; replay.cache = {}; } });
+  void getSpeed;
+  function setPlayIcon() { $('rpPlayIcon').setAttribute('d', replay && replay.playing ? 'M7 5h4v14H7zM13 5h4v14h-4z' : 'M8 5v14l11-7z'); }
+  $('rpPlay').addEventListener('click', () => {
+    if (!replay) return;
+    if (!replay.playing && replay.t >= replay.t1) { replay.t = replay.t0; replay.hold = 0; }
+    replay.playing = !replay.playing; replay.hold = 0; setPlayIcon();
+  });
+  $('rpLive').addEventListener('click', () => stopReplay());
+  (function scrubber() {
+    const el = $('rpScrub');
+    let drag = false;
+    const seek = (ev) => {
+      if (!replay) return;
+      const b = el.getBoundingClientRect();
+      const x = Math.min(1, Math.max(0, (ev.clientX - b.left) / b.width));
+      replay.t = xToT(replay, x);
+      replay.hold = 0;
+    };
+    el.addEventListener('pointerdown', (ev) => { drag = true; el.setPointerCapture(ev.pointerId); if (replay) { replay.wasPlaying = replay.playing; replay.playing = false; } seek(ev); });
+    el.addEventListener('pointermove', (ev) => { if (drag) seek(ev); });
+    el.addEventListener('pointerup', () => { drag = false; if (replay) { replay.playing = !!replay.wasPlaying; setPlayIcon(); } });
+  })();
+  $('storyReplay').addEventListener('click', () => startReplay(lastSeq(), false));
+  $('evList').addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-replay]'); if (!b) return;
+    const s = seqs.find((x) => x.n === +b.dataset.replay);
+    if (s) { startReplay(s, false); $('mimic').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+  });
+
+  // auto play once, right after an incident's fault current is gone (or it locks out), unless someone is using the panel
+  function maybeAutoReplay(s) {
+    if (!s || s.autoPlayed || (!s.tripsBy.length && s.bf == null)) return;
+    s.autoPlayed = true;
+    const go = (tries) => {
+      if (replay || drawerOpen) return;
+      if (Date.now() - lastInput < 2500 && tries < 8) { setTimeout(() => go(tries + 1), 800); return; }
+      if (Date.now() - lastInput < 2500) return;
+      startReplay(s, true);
+    };
+    // give the relay time to write the record of the fault first
+    const t0 = Date.now();
+    const wait = () => { if ((s.recs && s.recs.length) || Date.now() - t0 > 2500) go(0); else setTimeout(wait, 200); };
+    setTimeout(wait, 200);
+  }
 
   /* ------------------------------------------------------------ start */
   if ('ResizeObserver' in window) {

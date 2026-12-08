@@ -431,3 +431,58 @@ input[type=range]::-moz-range-thumb { width: 12px; height: 20px; border-radius: 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* -------------------------------------------------------------- replay */
+.mimic { position: relative; }
+.rlamp { fill: var(--led-off-red); stroke: var(--lens-rim); stroke-width: 1; transition: fill .08s; }
+.rlamp.amber { fill: var(--led-amber); }
+.rlamp.red { fill: var(--led-red); filter: drop-shadow(0 0 5px var(--led-red)); }
+.wire.trip.pulse { stroke-dasharray: 10 8; animation: wirerun .35s linear infinite; }
+@keyframes wirerun { to { stroke-dashoffset: -18; } }
+.mimic.replaying #mimicSvg { filter: none; }
+.mimic.replaying::before {
+  content: ""; position: absolute; inset: 6px 14px; border: 1px solid var(--rule-hi); border-radius: 6px; pointer-events: none;
+}
+.replay {
+  position: absolute; left: 28px; right: 28px; bottom: 6px;
+  display: grid; grid-template-columns: auto auto minmax(120px, 1fr) auto auto auto; align-items: center; gap: 12px;
+  padding: 8px 12px; border: 1px solid var(--rule-hi); border-radius: 4px;
+  background: color-mix(in srgb, var(--plate) 92%, transparent);
+}
+.rp-tag { font: 700 14px "Barlow Condensed", sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--plate); background: var(--ink); padding: 3px 8px; border-radius: 2px; white-space: nowrap; }
+.rp-play, .rp-live { height: 28px; border: 1px solid var(--rule-hi); border-radius: 3px; background: transparent; color: var(--ink-2); cursor: pointer; }
+.rp-play { width: 32px; display: grid; place-items: center; }
+.rp-play svg { width: 14px; height: 14px; fill: currentColor; }
+.rp-live { padding: 0 10px; font: 600 13px "Barlow Condensed", sans-serif; letter-spacing: .08em; text-transform: uppercase; }
+.rp-live kbd { font: 400 11px "IBM Plex Mono", monospace; color: var(--ink-3); margin-left: 4px; }
+.rp-play:hover, .rp-live:hover { color: var(--ink); border-color: var(--ink-3); }
+.rp-scrub { position: relative; height: 30px; cursor: pointer; touch-action: none; }
+.rp-track { position: absolute; left: 0; right: 0; top: 14px; height: 2px; background: var(--rule-hi); }
+.rp-fill { position: absolute; left: 0; top: 14px; height: 2px; background: var(--ink); width: 0; transform-origin: 0 0; }
+.rp-head { position: absolute; top: 7px; left: 0; width: 3px; height: 16px; margin-left: -1px; background: var(--ink); border-radius: 1px; will-change: transform; }
+.rp-ticks { position: absolute; inset: 0; pointer-events: none; }
+.rp-tick { position: absolute; top: 9px; width: 2px; height: 12px; margin-left: -1px; background: var(--ink-3); }
+.rp-tick.k-trip, .rp-tick.k-lockout, .rp-tick.k-bf, .rp-tick.k-fault { background: var(--fault); }
+.rp-tick.k-pickup { background: var(--led-amber); }
+.rp-tick.k-ok { background: var(--led-green); }
+.rp-tick b { position: absolute; top: -9px; left: 50%; transform: translateX(-50%); font: 600 10px "Barlow Condensed", sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); white-space: nowrap; }
+.rp-tick.lo b { top: 21px; }
+.rp-time { font-size: 13px; color: var(--ink); min-width: 74px; text-align: right; }
+.rp-speed button { font-family: "IBM Plex Mono", monospace !important; font-size: 12px !important; }
+.rp-step { grid-column: 1 / -1; margin: 0; font-size: 15px; color: var(--ink); min-height: 1.3em; }
+.rp-step b { font: 600 13px "Barlow Condensed", sans-serif; letter-spacing: .08em; text-transform: uppercase; margin-right: 8px; color: var(--ink-3); }
+.rp-trace { position: absolute; top: 8px; right: 30px; width: 250px; height: 86px; border: 1px solid var(--rule); border-radius: 3px; background: var(--scope-bg); }
+.rp-trace canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.rp-trace-l { position: absolute; left: 8px; bottom: 4px; font: 600 10px "Barlow Condensed", sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
+.mimic.replaying { padding-bottom: 96px; }
+.rp-btn { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 8px; border: 1px solid var(--rule-hi); border-radius: 3px; background: transparent; color: var(--ink-2); cursor: pointer; font: 600 12.5px "Barlow Condensed", sans-serif; letter-spacing: .08em; text-transform: uppercase; }
+.rp-btn svg { width: 12px; height: 12px; fill: currentColor; }
+.rp-btn:hover { color: var(--ink); border-color: var(--ink-3); }
+.ev-sep { display: flex; justify-content: space-between; align-items: center; }
+.ev-sep .rp-btn { padding: 1px 7px 1px 5px; font-size: 11px; }
+.canvas-wrap canvas.overlay { pointer-events: none; }
+@media (max-width: 700px) {
+  .replay { grid-template-columns: auto auto 1fr; left: 8px; right: 8px; }
+  .rp-time, .rp-speed { display: none; }
+  .rp-trace { display: none; }
+}
