@@ -1,0 +1,32 @@
+# secrets and local config
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+id_*
+
+# build output
+/build/
+/out/
+/dist/
+*.o
+*.a
+*.so
+
+# fetched upstream source (pinned, fetched at build time)
+/third_party/libiec61850/
+
+# QNX images and VM disks
+/vm/
+*.img
+*.qcow2
+*.ifs
+
+# editor and OS
+.vscode/
+.DS_Store
+Thumbs.db
+
+# node (front panel)
+node_modules/
