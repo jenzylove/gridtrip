@@ -28,12 +28,7 @@
 
 #include <stdint.h>
 
-#ifndef GT_F0_HZ
-#define GT_F0_HZ        50.0        /* nominal frequency */
-#define GT_SPC          80          /* samples per cycle (IEC 61850-9-2LE protection) */
-#define GT_FS_HZ        4000.0      /* GT_F0_HZ * GT_SPC */
-#define GT_TS_NS        250000LL    /* sample period in ns */
-#endif
+#include "gt_const.h"
 
 typedef struct { float re, im; } gt_phasor_t;
 

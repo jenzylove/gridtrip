@@ -102,18 +102,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#ifndef GT_F0_HZ
-#define GT_F0_HZ 50.0
-#endif
-#ifndef GT_SPC
-#define GT_SPC 80
-#endif
-#ifndef GT_FS_HZ
-#define GT_FS_HZ 4000.0
-#endif
-#ifndef GT_TS_NS
-#define GT_TS_NS 250000LL
-#endif
+#include "gt_const.h"
 
 #define GT_GRID_RF_MIN_OHM   1e-3   /* bolted fault floor */
 #define GT_GRID_R_OPEN_OHM   1e6    /* interrupted breaker pole */
