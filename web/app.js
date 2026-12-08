@@ -7,11 +7,9 @@
 
   /* ------------------------------------------------------------ state */
   let S = null;              // last /api/state
-  const plantFaults = [];    // fault inception times the plant has reported
   let serverUp = true;
   let evStarted = false;
-  let lastFault = null;      // last fault this panel applied {type, loc, kind}
-  const trips = [];          // {i, op_s, el, key} for the curve
+  const trips = [];          // trips for the curve: {i, el, t, op_ms, tf, seq}
   let lastTripKey = '';
   const events = [];         // normalised events, oldest first
   const evKeys = new Set();
@@ -24,7 +22,7 @@
   const fmtA = (v) => (v == null || !isFinite(v)) ? 'n/a' : (Math.abs(v) < 10 ? v.toFixed(1) : Math.round(v).toLocaleString('en-US'));
   const fmtMs = (ns) => {
     const ms = ns / 1e6;
-    if (Math.abs(ms) < 1000) return (Math.abs(ms) < 100 ? ms.toFixed(1) : Math.round(ms)) + ' ms';
+    if (Math.abs(ms) < 1000) return (Math.abs(ms) < 100 ? +ms.toFixed(1) : Math.round(ms)) + ' ms';
     return (ms / 1000).toFixed(2) + ' s';
   };
   const fmtS1 = (ns) => Math.max(0, ns / 1e9).toFixed(1) + ' s';
@@ -44,6 +42,7 @@
     const d = Math.pow(m, a) - 1;
     return d > 0 ? tms * k / d : Infinity;
   }
+  const typeWords = { '3PH': 'Three phase fault', AG: 'Phase A to ground fault', BG: 'Phase B to ground fault', CG: 'Phase C to ground fault', AB: 'Phase A to B fault', BC: 'Phase B to C fault', CA: 'Phase C to A fault' };
 
   async function api(path, body) {
     try {
@@ -68,15 +67,7 @@
   /* --------------------------------------------------- state polling */
   async function poll() {
     const r = await api('/api/state');
-    if (r.ok && r.data) {
-      S = r.data; serverUp = true;
-      const P = S.plant;
-      for (const k of ['fault_t_ns', 'last_fault_t_ns']) {
-        const v = P ? num(P[k]) : null;
-        if (v != null && v >= 0 && !plantFaults.includes(v)) { plantFaults.push(v); if (plantFaults.length > 50) plantFaults.shift(); }
-      }
-    }
-    else { serverUp = false; }
+    if (r.ok && r.data) { S = r.data; serverUp = true; } else serverUp = false;
     render();
     if (!evStarted && S) { evStarted = true; connectEvents(); }
     setTimeout(poll, 100);
@@ -86,12 +77,14 @@
 
   function render() {
     renderProcs();
-    renderFace();
+    noteFault();
+    renderStrip();
     renderMimic();
     renderStatus();
     renderBench();
+    renderHappened();
     trackTrips();
-    if (drawerOpen) fillSettings();
+    if (drawerOpen) { fillSettings(); renderStats(); }
     if (Date.now() < freshUntil) renderEvents();
   }
 
@@ -115,52 +108,40 @@
   }
 
   /* -------------------------------------------------------- incidents */
-  function activeSeq() {
-    const s = seqs[seqs.length - 1];
-    if (!s) return null;
-    if (!s.ended) return s;
-    return null;
-  }
   function lastSeq() { return seqs[seqs.length - 1] || null; }
+  function activeSeq() { const s = lastSeq(); return s && !s.ended ? s : null; }
+  // zero of an incident: the fault start the relay reports with its first trip, else its first event
+  const seqRef = (s) => !s ? 0 : (s.tf != null ? s.tf : s.start);
+  // operate time of a trip in ms: the relay's own figure, else trip time minus its fault start
+  const tripOpMs = (tp) => tp.op_ms != null ? tp.op_ms : (tp.tf != null ? (tp.t - tp.tf) / 1e6 : null);
 
-  function seqRef(s) {
-    // zero of the incident: the fault inception the relay reports, if it belongs to it; else first pickup
-    const lt = S && S.relay && S.relay.last_trip;
-    if (s && s.tf != null) return s.tf;
-    if (!s) return 0;
-    // the plant's fault inception (model clock) is the true zero; the relay's own
-    // t_fault_ns is used when it is earlier than its trip
-    const ok = (tf) => tf != null && tf >= 0 && tf <= s.start + 1e6 && tf >= s.start - 2e9;
-    for (let k = plantFaults.length - 1; k >= 0; k--) if (ok(plantFaults[k])) { s.tf = plantFaults[k]; return s.tf; }
-    const tf = lt ? num(lt.t_fault_ns) : null, tt = lt ? num(lt.t_trip_ns) : null;
-    if (ok(tf) && tt != null && tf < tt) { s.tf = tf; return tf; }
-    return s.start;
+  // the plant describes a fault only while it is on the line; keep it for the incident's story
+  function noteFault() {
+    const P = partUp('plant') && S.plant ? S.plant : null;
+    if (!P || !P.fault || typeof P.fault !== 'object') return;
+    const s = activeSeq();
+    if (s && !s.fault) s.fault = P.fault;
+    lastPlantFault = P.fault;
   }
+  let lastPlantFault = null;
 
-  // zero for a trip: the fault start, or the breaker closing that put the line back on the fault
-  function tripZero(s, t) {
-    if (s && s.closedAgain != null && s.closedAgain < t) return s.closedAgain;
-    return seqRef(s);
-  }
-  const tripZ = (tp) => tp.re != null ? tp.re : seqRef(tp.seq);
-  const tripKnown = (tp) => tp.re != null || (tp.seq && (seqRef(tp.seq), tp.seq.tf != null)) || (elName(tp.el) === '51' && !!tp.seq);
-
-  /* ------------------------------------------------------- faceplate */
+  /* ------------------------------------------------- relay LED strip */
+  const ledState = {};
   function setLed(name, on, flash) {
     const el = document.querySelector('[data-led="' + name + '"]');
     if (!el) return;
-    el.classList.toggle('on', !!on);
-    el.classList.toggle('flash', !!on && !!flash);
+    const was = !!ledState[name];
+    on = !!on;
+    if (on && !was) { el.classList.remove('just'); void el.offsetWidth; el.classList.add('just'); }
+    if (!on) el.classList.remove('just');
+    ledState[name] = on;
+    el.classList.toggle('on', on);
+    el.classList.toggle('flash', on && !!flash);
   }
 
-  function renderFace() {
+  function renderStrip() {
     const R = partUp('relay') && S.relay ? S.relay : null;
     $('plate').classList.toggle('relay-down', !R);
-    const i = R && Array.isArray(R.i_rms) ? R.i_rms : null;
-    $('mA').textContent = i ? fmtA(num(i[0])) : 'n/a';
-    $('mB').textContent = i ? fmtA(num(i[1])) : 'n/a';
-    $('mC').textContent = i ? fmtA(num(i[2])) : 'n/a';
-
     const seq = activeSeq() || (R && R.ar_state === 'LOCKOUT' ? lastSeq() : null);
     for (let p = 0; p < 3; p++) {
       const p50 = R ? bit(R.picked50, p) : false, p51 = R ? bit(R.picked51, p) : false;
@@ -174,52 +155,24 @@
     const tripNow = !!(R && R.trip) || Date.now() < tripFlashUntil;
     setLed('trip', tripNow || !!(seq && seq.tripsBy.length));
     setLed('bf', !!(R && R.bf_trip) || !!(seq && seq.bf != null));
-    setLed('svc', !!R && R.ar_state !== 'LOCKOUT' && !R.bf_trip);
     for (const k of ['READY', 'DEAD', 'RECLAIM', 'LOCKOUT']) setLed('ar_' + k, !!R && R.ar_state === k, k === 'DEAD');
-
     const st = R && R.settings;
     const shots = st ? num(st.shots) : null;
     $('shot').textContent = R && st && num(st.en79) === 0 ? 'off' : (R && shots != null ? 'shot ' + (num(R.shot) || 0) + ' of ' + shots : '');
     $('resetBtn').classList.toggle('armed', !!R && (R.ar_state === 'LOCKOUT' || !!R.bf_trip));
     $('resetBtn').disabled = !R;
+  }
 
+  function renderStats() {
+    const R = partUp('relay') && S.relay ? S.relay : null;
     $('stTrips').textContent = R && num(R.trips) != null ? String(R.trips) : 'n/a';
     const lt = R && R.last_trip;
-    const op = lt && num(lt.t_trip_ns) != null && num(lt.t_fault_ns) != null && lt.t_trip_ns >= 0 && lt.t_fault_ns >= 0 ? lt.t_trip_ns - lt.t_fault_ns : null;
-    const lastT = trips[trips.length - 1];
-    $('stOp').textContent = lastT && tripKnown(lastT) && lastT.t > tripZ(lastT) ? fmtMs(lastT.t - tripZ(lastT)) + ' by ' + elName(lastT.el)
-      : (op != null && op > 0 ? fmtMs(op) + ' by ' + elName(lt.element) : (lt && lt.element ? 'by ' + elName(lt.element) : 'none'));
-    renderSummary(st);
+    const op = lt ? num(lt.operate_ms) : null;
+    $('stOp').textContent = lt ? (op != null ? fmtMs(op * 1e6) + ' by ' + elName(lt.element) : 'by ' + elName(lt.element) + ', time not known') : 'none';
     const L = R && R.latency_us;
     $('stLat').textContent = L && num(L.n) > 0 && num(L.max) != null ? (num(L.p99) != null ? 'p99 ' + Math.round(L.p99) + ', max ' + Math.round(L.max) + ' µs' : 'max ' + Math.round(L.max) + ' µs') : 'not measured yet';
     const sv = R && R.sv;
     $('stSv').textContent = sv && num(sv.frames) != null ? Number(sv.frames).toLocaleString('en-US') + (num(sv.lost) ? ', ' + Number(sv.lost).toLocaleString('en-US') + ' lost' : ', none lost') : 'n/a';
-    $('relayHealth').textContent = R ? (R.ar_state === 'LOCKOUT' ? 'locked out' : 'protecting') : 'off line';
-  }
-
-  let sumSig = '';
-  function renderSummary(st) {
-    const sig = JSON.stringify(st || null);
-    if (sig === sumSig) return;
-    sumSig = sig;
-    const dl = $('summary');
-    if (!st) { dl.replaceChildren(); return; }
-    const sec = (ns) => { const v = num(ns); return v == null ? '?' : v >= 1e9 ? +(v / 1e9).toPrecision(3) + ' s' : +(v / 1e6).toPrecision(3) + ' ms'; };
-    const deadArr = Array.isArray(st.dead_ns) ? st.dead_ns : [st.dead0_ns, st.dead1_ns, st.dead2_ns, st.dead3_ns];
-    const shots = num(st.shots) || 0;
-    const rows = [
-      ['50', num(st.en50) !== 0, fmtA(num(st.pickup50_a)) + ' A, ' + (num(st.delay50_ns) ? sec(st.delay50_ns) : 'instant')],
-      ['51', num(st.en51) !== 0, fmtA(num(st.pickup51_a)) + ' A, ' + curveKey(st.curve) + ' ' + num(st.tms)],
-      ['Inrush', num(st.en_inrush) !== 0, 'block at ' + Math.round((num(st.h2_ratio) || 0) * 100) + ' % second harmonic'],
-      ['50BF', num(st.en50bf) !== 0, fmtA(num(st.bf_current_a)) + ' A after ' + sec(st.bf_time_ns)],
-      ['79', num(st.en79) !== 0, shots + ' shot' + (shots === 1 ? '' : 's') + (shots ? ', ' + deadArr.slice(0, shots).map(sec).join(' then ') : '')],
-    ];
-    dl.replaceChildren(...rows.map(([k, on, v]) => {
-      const d = document.createElement('div');
-      const dt = document.createElement('dt'); dt.textContent = k;
-      const dd = document.createElement('dd'); dd.textContent = on ? v : 'off'; if (!on) dd.className = 'off';
-      d.append(dt, dd); return d;
-    }));
   }
 
   function elName(e) {
@@ -233,7 +186,6 @@
   /* ------------------------------------------------------------ mimic */
   const LX0 = 470, LX1 = 860;  // line 0 km .. 10 km
   (function buildScale() {
-    const g = $('scale');
     let h = '';
     for (let k = 0; k <= 10; k++) {
       const x = LX0 + (LX1 - LX0) * k / 10;
@@ -241,16 +193,19 @@
       if (k % 2 === 0) h += '<text x="' + x + '" y="214" text-anchor="middle">' + k + '</text>';
     }
     h += '<text x="' + (LX1 + 12) + '" y="214">km</text>';
-    g.innerHTML = h;
+    $('scale').innerHTML = h;
   })();
 
   function setLive(id, on) { $(id).classList.toggle('live', !!on); }
-  function setBrk(id, closed, jammed, deadIn, known) {
+  const brkState = {};
+  function setBrk(id, closed, jammed, known) {
     const g = $(id);
+    const key = known ? (closed ? 'c' : 'o') : 'u';
+    if (brkState[id] && brkState[id] !== key && known) { g.classList.remove('changed'); void g.getBBox(); g.classList.add('changed'); }
+    brkState[id] = key;
     g.classList.toggle('closed', known && closed);
     g.classList.toggle('open', known && !closed);
     g.classList.toggle('jammed', known && !!jammed);
-    g.classList.toggle('deadin', !!deadIn);
     g.classList.toggle('unknown', !known);
     g.querySelector('.brk-word').textContent = !known ? 'no data' : (closed ? (jammed ? 'jammed' : 'closed') : 'open');
   }
@@ -258,33 +213,28 @@
   function renderMimic() {
     const P = partUp('plant') && S.plant ? S.plant : null;
     const R = partUp('relay') && S.relay ? S.relay : null;
-    $('plate').querySelector('.mimic').classList.toggle('plant-down', !P);
+    $('plate').classList.toggle('plant-down', !P);
     const up = P ? !!num(P.up_closed) : false;
     const own = P ? !!num(P.own_closed) : false;
     const lineLive = up && own;
-    setLive('segSrc', !!P);
-    $('src').classList.toggle('live', !!P);
+    setLive('segSrc', !!P); $('src').classList.toggle('live', !!P);
     setLive('segUp', up); setLive('segBus', up); setLive('segFd', up);
     setLive('segLine', lineLive); setLive('segLoad', lineLive);
     $('load').classList.toggle('live', lineLive);
-    setBrk('brkUp', up, false, !P, !!P);
-    setBrk('brkOwn', own, P && !!num(P.jammed), !up, !!P);
+    setBrk('brkUp', up, false, !!P);
+    setBrk('brkOwn', own, P && !!num(P.jammed), !!P);
 
-    const pf = P && P.fault && typeof P.fault === 'object' ? P.fault : null;
-    const fActive = P ? !!num(P.fault_active) : false;
-    const loc = pf && num(pf.location) != null ? num(pf.location) : (lastFault ? lastFault.loc : null);
-    const ftype = pf && pf.type ? String(pf.type) : (lastFault ? lastFault.type : '');
-    const fkind = pf && pf.permanent != null ? (num(pf.permanent) ? 'perm' : 'temp') : (lastFault ? lastFault.kind : '');
+    const f = P && P.fault && typeof P.fault === 'object' ? P.fault : null;
     const fm = $('faultMark');
-    const showFault = fActive;
-    const fx = LX0 + (LX1 - LX0) * (loc != null ? Math.min(1, Math.max(0, loc)) : 0.5);
+    const loc = f && num(f.location) != null ? Math.min(1, Math.max(0, num(f.location))) : 0.5;
+    const fx = LX0 + (LX1 - LX0) * loc;
     fm.setAttribute('transform', 'translate(' + fx.toFixed(1) + ' 180)');
-    fm.setAttribute('opacity', showFault ? '1' : '0');
-    fm.classList.toggle('active', showFault && lineLive);
-    $('faultWord').textContent = ftype ? ftype + (fkind ? (fkind === 'perm' ? ' permanent' : ' temporary') : '') : 'Fault';
+    fm.setAttribute('opacity', f ? '1' : '0');
+    fm.classList.toggle('active', !!f && lineLive);
+    $('faultWord').textContent = f ? String(f.type || 'Fault') + (num(f.permanent) ? ' permanent' : ' temporary') : '';
     const fp = $('segFault');
     fp.setAttribute('d', 'M88 180 H150 M186 180 H246 M254 180 H402 M438 180 H' + fx.toFixed(1));
-    fp.classList.toggle('on', showFault && lineLive);
+    fp.classList.toggle('on', !!f && lineLive);
 
     const i = R && Array.isArray(R.i_rms) ? R.i_rms : (P && Array.isArray(P.i_rms) ? P.i_rms : null);
     $('fA').textContent = i ? fmtA(num(i[0])) : 'n/a';
@@ -296,83 +246,122 @@
     $('wireTrip').classList.toggle('on', tripping);
     $('relayBox').classList.toggle('tripping', tripping || !!(R && R.bf_trip));
     $('wireBf').classList.toggle('on', !!(R && R.bf_trip));
-    $('mimicHint').textContent = !P ? (serverUp ? 'The plant process is not running, so the feeder state is unknown.' : '') : '';
+    $('mimicHint').textContent = !P && serverUp ? 'The plant process is not running, so the feeder state is unknown.' : '';
   }
 
   /* ----------------------------------------------------------- status */
   let tripSince = 0;
   function renderStatus() {
     const R = partUp('relay') && S.relay ? S.relay : null;
-    if (R && R.trip) { if (!tripSince) tripSince = Date.now(); } else tripSince = 0;
     const P = partUp('plant') && S.plant ? S.plant : null;
+    if (R && R.trip) { if (!tripSince) tripSince = Date.now(); } else tripSince = 0;
     const st = R && R.settings ? R.settings : {};
-    const led = $('statusLed');
     let main = '', sub = '', tone = 'green', alarm = false;
     const now = R ? num(R.t_ns) : null;
     const seq = lastSeq();
-    const ref = seq ? seqRef(seq) : 0;
-    const tripTxt = (t) => 'Tripped by ' + elName(t.el) + (t.ph >= 0 ? ' on phase ' + PH[t.ph] : '') + (t.i != null ? ' at ' + fmtA(t.i) + ' A' : '') + ' in ' + fmtMs(t.t - tripZ(t)) + (t.re != null ? ' after the reclose.' : '.');
+    const ref = seqRef(seq);
+    const lastTrip = seq && seq.tripsBy.length ? seq.tripsBy[seq.tripsBy.length - 1] : null;
+    const tripIn = (t) => { const op = tripOpMs(t); return op != null ? ' in ' + fmtMs(op * 1e6) : ''; };
+    const tripTxt = (t) => 'Tripped by ' + elName(t.el) + tripIn(t) + (t.again ? ' after the reclose' : '') + '.';
+    const why = (t) => (t.ph >= 0 ? 'Phase ' + PH[t.ph] + ' at ' : '') + (t.i != null ? fmtA(t.i) + ' A, ' : '') + (t.el === '50' ? 'above the high set.' : 'timed on the ' + curveNames[curveKey(st.curve)] + ' curve.');
 
     if (!serverUp) { main = 'The panel has lost contact with the relay box.'; sub = 'Nothing on this page is live until it answers again.'; tone = 'red'; alarm = true; }
     else if (!R) { main = 'The relay is not running. The feeder has no protection.'; sub = P ? 'The plant is still reporting, so the diagram stays live.' : ''; tone = 'red'; alarm = true; }
     else if (R.bf_trip || (seq && !seq.ended && seq.bf != null)) {
-      main = 'The feeder breaker failed to open. 50BF tripped the upstream breaker' + (seq && seq.bf != null ? ' ' + fmtMs(seq.bf - ref) + ' after the fault.' : '.');
-      sub = P && !num(P.up_closed) ? 'The bus is dead. Free the breaker, reset the lockout, then close the upstream breaker.' : 'Reset the lockout once the breaker is free.';
+      main = 'The breaker would not open. The upstream breaker cleared the fault.';
+      sub = (seq && seq.bf != null ? '50BF tripped Q0 ' + fmtMs(seq.bf - ref) + ' after the fault. ' : '') + (P && !num(P.up_closed) ? 'The bus is dead. Free the breaker, reset the lockout, then close Q0.' : 'Reset the lockout once the breaker is free.');
       tone = 'red'; alarm = true;
     } else if (R.ar_state === 'LOCKOUT') {
       const n = seq ? seq.recloses : 0;
-      main = n ? 'Locked out. The fault was still there after ' + n + ' reclose' + (n > 1 ? 's' : '') + '.' : 'Locked out. The relay will not reclose.';
-      sub = 'Clear the fault on the bench, then press Reset lockout to close the breaker again.';
+      main = n ? 'The fault is still there after ' + n + ' tr' + (n > 1 ? 'ies' : 'y') + '. Locked out.' : 'Locked out. The relay will not try again.';
+      sub = 'Clear the fault on the bench, then press Reset lockout.';
       tone = 'red'; alarm = true;
     } else if (R.ar_state === 'DEAD') {
-      const deadArr = Array.isArray(st.dead_ns) ? st.dead_ns : [st.dead0_ns, st.dead1_ns, st.dead2_ns, st.dead3_ns];
-      const shot = num(R.shot) || 0;
-      const dead = num(deadArr[shot]);
+      const deadArr = Array.isArray(st.dead_ns) ? st.dead_ns : [];
+      const dead = num(deadArr[num(R.shot) || 0]);
+      const parts = ['Fault on the line.'];
+      if (lastTrip) parts.push(tripTxt(lastTrip).replace(' after the reclose', ''));
       if (seq && seq.cleared != null) {
         const from = Math.max(seq.cleared, seq.open != null ? seq.open : seq.cleared);
-        main = 'Fault cleared in ' + fmtMs(seq.cleared - ref) + '.' + (dead != null && now != null ? ' Reclosing in ' + fmtS1(dead - (now - from)) + '.' : ' Waiting to reclose.');
-      } else main = 'Breaker open. Waiting for the fault current to clear.';
-      sub = seq && seq.tripsBy.length ? tripTxt(seq.tripsBy[seq.tripsBy.length - 1]) : '';
+        const left = dead != null && now != null ? dead - (now - from) : null;
+        parts.push(left == null ? 'Waiting to try power again.' : left < 5e7 ? 'Trying power again now.' : 'Trying power again in ' + fmtS1(left) + '.');
+      } else parts.push('Waiting for the current to stop.');
+      main = parts.join(' ');
+      sub = lastTrip ? why(lastTrip) : '';
       tone = 'amber';
     } else if (R.ar_state === 'RECLAIM') {
       const rc = num(st.reclaim_ns);
-      main = 'Reclosed. The line is on trial' + (seq && seq.closedAgain != null && rc != null && now != null ? ' for ' + fmtS1(rc - (now - seq.closedAgain)) + ' more.' : '.');
-      sub = 'If the fault comes back the relay trips again' + (num(R.shot) >= num(st.shots) ? ' and locks out.' : ' and tries once more.');
+      main = 'Power is back on. Watching the line' + (seq && seq.closedAgain != null && rc != null && now != null ? ' for ' + fmtS1(rc - (now - seq.closedAgain)) + ' more.' : '.');
+      sub = 'If the fault is still there the relay trips again' + (num(R.shot) >= num(st.shots) ? ' and locks out.' : ' and tries once more.');
       tone = 'amber';
     } else if (R.trip) {
-      const t = seq && seq.tripsBy.length ? seq.tripsBy[seq.tripsBy.length - 1] : null;
       const stuck = tripSince && Date.now() - tripSince > 1500 && P && num(P.own_closed);
-      main = stuck ? 'The relay is tripping but the feeder breaker has not opened.' : t ? tripTxt(t) : 'Tripping.';
+      main = stuck ? 'The relay is tripping but the feeder breaker has not opened.' : 'Fault on the line. ' + (lastTrip ? tripTxt(lastTrip) : 'Tripping.');
       sub = stuck ? 'The trip is out on GOOSE. Check that the breaker process is receiving it.' : 'Waiting for the breaker to open.';
       tone = 'red'; alarm = true;
     } else if (anyBits(R.picked50) || anyBits(R.picked51)) {
-      const ph = words(phasesOf((Array.isArray(R.picked50) ? R.picked50.map((v, k) => v || bit(R.picked51, k)) : ((R.picked50 | 0) | (R.picked51 | 0)))));
-      main = 'Overcurrent on phase ' + ph + '.';
-      sub = anyBits(R.picked51) && !anyBits(R.picked50) ? '51 is timing on the ' + curveNames[curveKey(st.curve)] + ' curve.' : '50 picked up.';
+      const ph = words(phasesOf([0, 1, 2].map((k) => bit(R.picked50, k) || bit(R.picked51, k))));
+      main = 'Overcurrent on phase ' + ph + '. The relay is timing.';
+      sub = anyBits(R.picked51) && !anyBits(R.picked50) ? '51 follows the ' + curveNames[curveKey(st.curve)] + ' curve.' : '50 picked up.';
       tone = 'amber';
     } else if (anyBits(R.blocked)) {
-      main = 'Transformer inrush on phase ' + words(phasesOf(R.blocked)) + '. 51 is held back.';
-      sub = 'The second harmonic says this is magnetising current, not a fault.';
+      main = 'Transformer inrush, not a fault. The relay holds back.';
+      sub = 'The second harmonic on phase ' + words(phasesOf(R.blocked)) + ' says this is magnetising current.';
       tone = 'amber';
     } else if (P && !num(P.up_closed)) {
-      main = 'The upstream breaker is open. The bus is dead.'; sub = 'Close it from the bench when the feeder is safe.'; tone = 'red'; alarm = true;
+      main = 'The upstream breaker is open. The bus is dead.'; sub = 'Close Q0 from the bench when the feeder is safe.'; tone = 'red'; alarm = true;
     } else if (P && !num(P.own_closed)) {
-      main = 'The feeder breaker is open.'; sub = 'Nothing flows to the load. Close it from the bench when the line is safe.'; tone = 'amber';
+      main = 'The feeder breaker is open.'; sub = 'Nothing flows to the load. Close Q1 from the bench when the line is safe.'; tone = 'amber';
     } else if (seq && seq.ended && seq.reclaimOk != null && now != null && now - seq.reclaimOk < 30e9) {
-      main = 'Back in service. The fault was temporary and the reclose held.';
-      sub = seq.cleared != null ? 'Fault cleared in ' + fmtMs(seq.cleared - ref) + (seq.tripsBy.length ? ', ' + tripTxt(seq.tripsBy[0]).replace(/^T/, 't').replace(/\.$/, '') : '') + '.' : '';
+      main = 'Back in service. The fault was temporary.';
+      sub = seq.tripsBy.length ? tripTxt(seq.tripsBy[0]) + (seq.firstCleared != null ? ' Cleared in ' + fmtMs(seq.firstCleared - ref) + '.' : '') + ' Power came back and held.' : '';
     } else if (seq && seq.inrush && !seq.tripsBy.length && now != null && now - seq.end < 15e9) {
-      main = 'In service. The transformer energised without a trip.';
+      main = 'In service. The transformer came on without a trip.';
       sub = 'Inrush blocking held 51 back on phase ' + words(seq.inrushPh.slice().sort().map((p) => PH[p])) + '.';
     } else {
       const i = Array.isArray(R.i_rms) ? Math.max(...R.i_rms.map((v) => num(v) || 0)) : null;
-      main = 'In service. Load ' + (i != null ? fmtA(i) + ' A' : 'normal') + ', no fault on the line.';
-      sub = num(st.pickup51_a) != null ? '51 picks up at ' + fmtA(num(st.pickup51_a)) + ' A, 50 at ' + fmtA(num(st.pickup50_a)) + ' A.' : '';
+      main = 'In service. No fault on the line.';
+      sub = 'Load ' + (i != null ? fmtA(i) + ' A' : 'normal') + '. The relay trips above ' + fmtA(num(st.pickup51_a)) + ' A on a curve, and at once above ' + fmtA(num(st.pickup50_a)) + ' A.';
     }
     $('statusMain').textContent = main;
     $('statusSub').textContent = sub;
     $('status').classList.toggle('alarm', alarm);
-    led.className = 'led big on ' + (tone === 'green' ? 'green' : tone === 'amber' ? 'amber' : 'red');
+    const led = $('statusLed');
+    const cls = 'led big on ' + (tone === 'green' ? 'green' : tone === 'amber' ? 'amber' : 'red');
+    if (led.dataset.tone !== tone) { led.dataset.tone = tone; led.className = cls; void led.offsetWidth; led.classList.add('just'); }
+  }
+
+  /* ------------------------------------------------ what just happened */
+  let hapShown = false;
+  function renderHappened() {
+    const R = partUp('relay') && S.relay ? S.relay : null;
+    const show = seqs.some((s) => s.tripsBy.length) || (R && num(R.trips) > 0) || trips.length > 0;
+    if (show !== hapShown) {
+      hapShown = show;
+      $('hapBody').hidden = !show;
+      if (show) { requestAnimationFrame(() => { drawWave(); drawCurve(); }); renderEvents(); }
+    }
+    $('story').textContent = storyLine();
+  }
+  function storyLine() {
+    const s = lastSeq();
+    if (!s) return hapShown ? 'The last record the relay kept is below.' : 'Nothing has happened yet. Apply a fault and the relay\'s record, its time on the curve and every event land here.';
+    const ref = seqRef(s);
+    const bits = [];
+    const f = s.fault;
+    if (f) bits.push((typeWords[f.type] || 'Fault') + (num(f.location) != null ? ' at ' + (num(f.location) * 10).toFixed(1) + ' km' : '') + '.');
+    else if (s.tripsBy.length) bits.push('Fault on the line.');
+    else if (s.inrush) bits.push('Transformer energised.');
+    const t0 = s.tripsBy[0];
+    if (t0) { const op = tripOpMs(t0); bits.push('Tripped by ' + elName(t0.el) + (op != null ? ' in ' + fmtMs(op * 1e6) : '') + '.'); }
+    if (s.bf != null) bits.push('The breaker stuck and 50BF opened the upstream breaker in ' + fmtMs(s.bf - ref) + '.');
+    else if (s.firstCleared != null) bits.push('Cleared in ' + fmtMs(s.firstCleared - ref) + '.');
+    if (s.reclaimOk != null) bits.push(s.recloses ? 'Power came back and held.' : 'Back in service.');
+    else if (s.lockout != null) bits.push(s.recloses ? 'Tried power ' + s.recloses + (s.recloses > 1 ? ' times' : ' time') + ', the fault was still there. Locked out.' : 'Locked out.');
+    else if (s.recloses) bits.push('Trying power again.');
+    else if (!s.tripsBy.length && s.inrush) bits.push('Inrush block held 51 back, no trip.');
+    else if (!s.tripsBy.length) bits.push('No trip.');
+    return 'Incident ' + s.n + '. ' + bits.join(' ');
   }
 
   /* ----------------------------------------------------------- events */
@@ -383,10 +372,12 @@
     let ph = o.phase;
     if (typeof ph === 'string') ph = PH.indexOf(ph.toUpperCase());
     ph = num(ph); if (ph == null || ph < 0 || ph > 2) ph = -1;
-    const el = o.element != null ? String(o.element) : (o.el != null ? String(o.el) : '');
-    const t = num(o.t_ns != null ? o.t_ns : o.t);
+    const el = o.element != null ? String(o.element) : '';
+    const t = num(o.t_ns);
     if (t == null) return null;
-    return { t, type, el: el === '0' ? '' : el, ph, v: num(o.value_a != null ? o.value_a : (o.i_a != null ? o.i_a : o.value)), shot: num(o.shot),
+    const tf = num(o.t_fault_ns);
+    return { t, type, el: el === '0' ? '' : el, ph, v: num(o.i_a != null ? o.i_a : o.value_a), shot: num(o.shot),
+      tf: tf != null && tf >= 0 ? tf : null, op_ms: num(o.operate_ms),
       name: typeof o.name === 'string' ? o.name : '', text: typeof o.text === 'string' ? o.text : '', sq: num(o.seq) };
   }
 
@@ -394,40 +385,40 @@
     const key = e.t + '|' + e.type + '|' + e.ph + '|' + e.el + '|' + (e.sq != null ? e.sq : '') + '|' + e.name;
     if (evKeys.has(key)) return false;
     evKeys.add(key);
-    events.push(e);
     e.key = key;
+    events.push(e);
     if (events.length > 400) { const x = events.shift(); evKeys.delete(x.key); }
     if (!EVT[e.type] && !e.text && e.type !== 'RECORD') { e.seq = null; return true; }
-    // incident tracking
-    let s = seqs[seqs.length - 1];
+    let s = lastSeq();
     // an incident that went quiet with the relay back at ready is over
     if (s && !s.ended) {
       const ar = S && S.relay ? S.relay.ar_state : null;
       const reclaim = S && S.relay && S.relay.settings ? num(S.relay.settings.reclaim_ns) || 10e9 : 10e9;
-      if (e.t - s.end > reclaim + 1e9 || (ar === 'READY' && e.t - s.end > 2e9 && s.lockout == null)) { s.ended = true; s.quiet = false; }
+      if (e.t - s.end > reclaim + 1e9 || (ar === 'READY' && e.t - s.end > 2e9 && s.lockout == null)) s.ended = true;
     }
     const starts = e.type === 'PICKUP' || e.type === 'INRUSH_BLOCK' || e.type === 'TRIP' || e.type === 'BF_TRIP';
     if (starts && (!s || s.ended)) {
-      s = { start: e.t, end: e.t, ended: false, quiet: false, tripsBy: [], recloses: 0, open: null, cleared: null, closedAgain: null, reclaimOk: null, lockout: null, bf: null, inrush: false, inrushPh: [], n: seqs.length + 1 };
+      s = { start: e.t, end: e.t, ended: false, tf: null, tripsBy: [], recloses: 0, open: null, cleared: null, firstCleared: null, closedAgain: null, reclaimOk: null, lockout: null, bf: null, inrush: false, inrushPh: [], fault: null, n: (seqs.length ? seqs[seqs.length - 1].n : 0) + 1 };
       seqs.push(s);
       if (seqs.length > 50) seqs.shift();
     }
     e.seq = s && (!s.ended || e.type === 'RESET' || e.type === 'RECLAIM_OK') ? s : null;
+    // operator and settings notes belong to an incident only while it waits on the operator
+    if (e.text && !EVT[e.type] && e.seq && e.seq.lockout == null && e.seq.bf == null) e.seq = null;
     if (!s || !e.seq) return true;
-    s.end = e.t;
+    if (!e.text) s.end = e.t;
     switch (e.type) {
       case 'TRIP': {
-        // zero is the reclose that put the line back on the fault, else the fault start (known once the relay reports it)
-        const re = s.closedAgain != null && s.closedAgain < e.t ? s.closedAgain : null;
-        const tp = { el: e.el, ph: e.ph, i: e.v, t: e.t, re, seq: s };
+        const tp = { el: e.el, ph: e.ph, i: e.v, t: e.t, tf: e.tf, op_ms: e.op_ms, seq: s, again: s.closedAgain != null };
+        if (!s.tripsBy.length && e.tf != null) s.tf = e.tf;
         s.tripsBy.push(tp);
-        s.ended = false; s.quiet = false; tripFlashUntil = Date.now() + 400;
+        s.ended = false; tripFlashUntil = Date.now() + 400;
         if (e.v != null && e.v > 0) { trips.push(tp); if (trips.length > 40) trips.shift(); lastCurveSig = ''; }
         break;
       }
       case 'BREAKER_OPEN': s.open = e.t; break;
-      case 'FAULT_CLEARED': s.cleared = e.t; break;
-      case 'BF_TRIP': s.bf = e.t; break;
+      case 'FAULT_CLEARED': s.cleared = e.t; if (s.firstCleared == null) s.firstCleared = e.t; break;
+      case 'BF_TRIP': s.bf = e.t; if (s.tf == null && e.tf != null) s.tf = e.tf; break;
       case 'RECLOSE': s.recloses++; break;
       case 'BREAKER_CLOSED': s.closedAgain = e.t; break;
       case 'RECLAIM_OK': s.reclaimOk = e.t; s.ended = true; break;
@@ -442,15 +433,15 @@
   const EVT = {
     PICKUP: ['Pickup', 'warn', (e) => (e.el ? e.el + ' picked up' : 'Picked up')],
     DROPOUT: ['Dropout', '', (e) => (e.el ? e.el + ' dropped out' : 'Dropped out')],
-    TRIP: ['Trip', 'trip', (e) => 'Trip by ' + elName(e.el)],
+    TRIP: ['Trip', 'trip', (e) => 'Trip by ' + elName(e.el) + (e.op_ms != null ? ' in ' + fmtMs(e.op_ms * 1e6) : '')],
     INRUSH_BLOCK: ['Inrush', 'warn', () => 'Inrush block, 51 held back'],
     BREAKER_OPEN: ['Breaker', '', () => 'Feeder breaker open'],
     BREAKER_CLOSED: ['Breaker', '', () => 'Feeder breaker closed'],
     FAULT_CLEARED: ['Cleared', 'ok', () => 'Fault current gone'],
     BF_TRIP: ['50BF', 'trip', () => 'Breaker failure, upstream breaker tripped'],
-    RECLOSE: ['79', '', (e) => 'Reclose' + (e.shot ? ' shot ' + e.shot : '')],
-    RECLAIM_OK: ['79', 'ok', () => 'Reclaim complete, back to ready'],
-    LOCKOUT: ['Lockout', 'trip', () => 'Lockout, no more recloses'],
+    RECLOSE: ['79', '', (e) => 'Trying power again' + (e.shot ? ', shot ' + e.shot : '')],
+    RECLAIM_OK: ['79', 'ok', () => 'Reclose held, back to ready'],
+    LOCKOUT: ['Lockout', 'trip', () => 'Lockout, no more tries'],
     RESET: ['Reset', 'ok', () => 'Lockout reset by the operator'],
   };
 
@@ -458,59 +449,48 @@
     const ol = $('evList');
     $('evEmpty').hidden = events.length > 0;
     const frag = document.createDocumentFragment();
-    let lastSeqObj;
     const now = Date.now();
-    // one row per event, phases of the same event within 25 ms folded together
     const rows = [];
     for (const e of events) {
       const r = rows[rows.length - 1];
       if (r && e.ph >= 0 && r.ph.length && r.type === e.type && r.el === e.el && r.seq === e.seq && e.t - r.t < 25e6 && !r.ph.includes(e.ph)) {
         r.ph.push(e.ph); if (e.v != null && (r.v == null || e.v > r.v)) r.v = e.v; if (e.at > r.at) r.at = e.at; continue;
       }
-      rows.push({ t: e.t, type: e.type, el: e.el, ph: e.ph >= 0 ? [e.ph] : [], v: e.v, seq: e.seq, at: e.at, shot: e.shot, text: e.text, name: e.name });
+      rows.push({ t: e.t, type: e.type, el: e.el, ph: e.ph >= 0 ? [e.ph] : [], v: e.v, seq: e.seq, at: e.at, shot: e.shot, text: e.text, name: e.name, op_ms: e.op_ms });
     }
+    let lastSeqObj;
     for (let k = rows.length - 1; k >= 0; k--) {
       const e = rows[k];
       if (e.seq !== lastSeqObj && e.seq) {
-        const sep = document.createElement('li');
-        sep.className = 'ev-sep';
-        const s = e.seq;
-        const what = s.bf != null ? 'breaker failure' : s.lockout != null ? 'locked out' : s.reclaimOk != null ? 'reclosed' : s.tripsBy.length ? 'tripped' : s.inrush ? 'inrush, no trip' : 'pickup, no trip';
-        sep.textContent = 'Incident ' + s.n + ', ' + what;
+        const sep = document.createElement('li'); sep.className = 'ev-sep';
+        sep.textContent = 'Incident ' + e.seq.n;
         frag.appendChild(sep);
       } else if (!e.seq && lastSeqObj) {
-        const sep = document.createElement('li');
-        sep.className = 'ev-sep';
-        sep.textContent = 'Outside an incident';
+        const sep = document.createElement('li'); sep.className = 'ev-sep';
+        sep.textContent = 'Between incidents';
         frag.appendChild(sep);
       }
       lastSeqObj = e.seq;
       const d = EVT[e.type] || (e.type === 'RECORD' ? ['Record', '', () => 'Disturbance record saved'] :
         [e.type.charAt(0) + e.type.slice(1).replace(/_/g, ' ').toLowerCase(), '', () => e.text || e.type.replace(/_/g, ' ').toLowerCase()]);
       const li = document.createElement('li');
-      li.className = 'ev' + (d[1] ? ' sev-' + d[1] : '') + (e.at && now - e.at < 900 ? ' fresh' : '');
-      const t = document.createElement('span');
-      t.className = 'ev-t';
+      li.className = 'ev' + (d[1] ? ' sev-' + d[1] : '') + (e.at && now - e.at < 1200 ? ' fresh' : '');
+      const t = document.createElement('span'); t.className = 'ev-t';
       if (e.seq) { const dt = e.t - seqRef(e.seq); t.textContent = (dt >= 0 ? '+' : '') + fmtMs(dt); }
       else t.textContent = (e.t / 1e9).toFixed(2) + ' s';
-      const b = document.createElement('span');
-      b.className = 'ev-body';
-      const tag = document.createElement('span');
-      tag.className = 'ev-tag';
-      tag.textContent = d[0];
+      const b = document.createElement('span'); b.className = 'ev-body';
+      const tag = document.createElement('span'); tag.className = 'ev-tag'; tag.textContent = d[0];
       b.appendChild(tag);
       b.appendChild(document.createTextNode(d[2](e)));
       if (e.ph.length) {
         b.appendChild(document.createTextNode(e.ph.length > 1 ? ', phases ' : ', phase '));
         e.ph.sort().forEach((p, j) => {
-          const ph = document.createElement('span');
-          ph.className = 'ev-ph p' + p;
-          ph.textContent = PH[p];
+          const ph = document.createElement('span'); ph.className = 'ev-ph p' + p; ph.textContent = PH[p];
           if (j) b.appendChild(document.createTextNode(' '));
           b.appendChild(ph);
         });
       }
-      if (e.v != null && e.v > 0 && (e.type === 'PICKUP' || e.type === 'TRIP' || e.type === 'INRUSH_BLOCK' || e.type === 'BF_TRIP')) { b.appendChild(document.createTextNode(', ')); const v = document.createElement('span'); v.className = 'ev-v'; v.textContent = fmtA(e.v) + ' A'; b.appendChild(v); }
+      if (e.v != null && e.v > 0 && (e.type === 'TRIP' || e.type === 'BF_TRIP')) { b.appendChild(document.createTextNode(', ')); const v = document.createElement('span'); v.className = 'ev-v'; v.textContent = fmtA(e.v) + ' A'; b.appendChild(v); }
       li.appendChild(t); li.appendChild(b);
       frag.appendChild(li);
     }
@@ -527,7 +507,7 @@
       if (!e) return;
       e.at = Date.now();
       if (addEvent(e)) {
-        freshUntil = Date.now() + 1000;
+        freshUntil = Date.now() + 1200;
         if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; renderEvents(); }); }
         if (e.type === 'RECORD' && e.name) { recPinned = false; pollRecords().then(() => { if (!recPinned) loadRecord(e.name); }); }
         else if (e.type === 'FAULT_CLEARED' || e.type === 'LOCKOUT' || e.type === 'BF_TRIP' || e.type === 'RECLAIM_OK') setTimeout(pollRecords, 900);
@@ -560,11 +540,10 @@
     return r.ok;
   }
 
-  $('applyFault').addEventListener('click', async () => {
+  $('applyFault').addEventListener('click', () => {
     const type = getType(), kind = getKind(), rf = getRf(), x = loc.value / 100;
-    const ok = await send('plant', 'fault ' + type + ' ' + x.toFixed(2) + ' ' + rf + ' 0 ' + kind,
+    send('plant', 'fault ' + type + ' ' + x.toFixed(2) + ' ' + rf + ' 0 ' + kind,
       typeHelp[type] + ' at ' + (x * 10).toFixed(1) + ' km, ' + (kind === 'perm' ? 'permanent.' : 'temporary.'));
-    if (ok) lastFault = { type, loc: x, kind };
   });
   $('clearFault').addEventListener('click', () => send('plant', 'clear', 'Fault removed from the line.'));
   $('inrush').addEventListener('click', () => send('plant', 'inrush 3000 0.3 0.35', 'Transformer energised. Watch the inrush block.'));
@@ -581,7 +560,7 @@
     if (P && !num(P.up_closed)) send('breaker', 'close_upstream', 'Closing the upstream breaker Q0.');
     else send('breaker', 'close_own', 'Closing the feeder breaker Q1.');
   });
-  $('resetPlant').addEventListener('click', async () => { if (await send('plant', 'reset', 'Plant model reset to normal load.')) lastFault = null; });
+  $('resetPlant').addEventListener('click', () => send('plant', 'reset', 'Plant model reset to normal load.'));
   $('resetBtn').addEventListener('click', async () => {
     const r = await api('/api/relay', { cmd: 'reset_lockout' });
     benchMsg(r.ok ? 'Lockout reset.' : r.message, !r.ok);
@@ -590,17 +569,15 @@
   function renderBench() {
     const P = partUp('plant') && S.plant ? S.plant : null;
     const R0 = partUp('relay') && S.relay ? S.relay : null;
-    for (const id of ['applyFault', 'clearFault', 'inrush', 'loadStep', 'jam', 'resetPlant']) $(id).disabled = !P;
+    for (const id of ['applyFault', 'inrush', 'loadStep', 'jam', 'resetPlant']) $(id).disabled = !P;
     const upOpen = P && !num(P.up_closed), ownOpen = P && !num(P.own_closed);
     $('closeBrk').disabled = !partUp('breaker') || !P || (!upOpen && !ownOpen) || (R0 && R0.ar_state !== 'READY' && !upOpen);
-    $('closeBrk').querySelector('b').textContent = upOpen ? 'Close Q0' : 'Close Q1';
-    $('closeBrkSub').textContent = !P ? 'no plant' : upOpen ? 'upstream breaker' : ownOpen ? (R0 && R0.ar_state === 'LOCKOUT' ? 'reset lockout first' : R0 && R0.ar_state !== 'READY' ? 'relay recloses it' : 'feeder breaker') : 'both are closed';
+    $('closeBrk').textContent = upOpen ? 'Close Q0' : 'Close Q1';
     const j = P && !!num(P.jammed);
     $('jam').classList.toggle('on', j);
-    $('jam').querySelector('b').textContent = j ? 'Free breaker' : 'Jam breaker';
-    $('jamSub').textContent = j ? 'Q1 is jammed now' : 'Q1 will not open';
+    $('jam').textContent = j ? 'Free breaker' : 'Jam breaker';
     const hi = P && num(P.load_mva) >= 8;
-    $('loadStepSub').textContent = hi ? '9 back to 5 MVA' : '5 to 9 MVA';
+    $('loadStepSub').textContent = hi ? 'back to 5 MVA' : 'to 9 MVA';
     $('clearFault').disabled = !P || !num(P.fault_active);
   }
 
@@ -752,12 +729,12 @@
     const R = partUp('relay') && S.relay ? S.relay : null;
     const lt = R && R.last_trip;
     if (!lt || partUp('events')) return;
-    const tf = num(lt.t_fault_ns), tt = num(lt.t_trip_ns), i = num(lt.i_a);
-    if (tf == null || tt == null || i == null || tf < 0 || tt < tf || i <= 0) return;
-    const key = tf + '|' + tt;
+    const tt = num(lt.t_trip_ns), i = num(lt.i_a), op = num(lt.operate_ms);
+    if (tt == null || i == null || i <= 0) return;
+    const key = String(tt);
     if (key === lastTripKey) return;
     lastTripKey = key;
-    trips.push({ i, t: tt, re: tf, el: lt.element, key });
+    trips.push({ i, t: tt, op_ms: op, tf: null, el: lt.element });
     if (trips.length > 40) trips.shift();
     drawCurve();
   }
@@ -826,11 +803,10 @@
 
     // measured trips
     const fault = css('--fault');
-    const pts = trips.filter(tripKnown).map((tp) => ({ i: tp.i, op_s: (tp.t - tripZ(tp)) / 1e9, el: elName(tp.el) })).filter((p) => p.op_s > 0);
+    const pts = trips.map((tp) => ({ i: tp.i, op_s: (tripOpMs(tp) || 0) / 1000, el: elName(tp.el) })).filter((p) => p.op_s > 0);
     pts.forEach((tp, k) => {
-      const trips = pts;
       const x = X(Math.min(Math.max(tp.i, 100), 30000)), y = Y(Math.min(Math.max(tp.op_s, 0.01), 100));
-      const last = k === trips.length - 1;
+      const last = k === pts.length - 1;
       c.beginPath(); c.arc(x, y, last ? 6 : 4, 0, Math.PI * 2);
       c.fillStyle = last ? fault : bg; c.fill(); c.lineWidth = 2; c.strokeStyle = fault; c.stroke();
       if (last) {
@@ -851,7 +827,7 @@
   }
   function curveTick() {
     const st = S && S.relay && S.relay.settings;
-    const sig = JSON.stringify(st || null) + root.dataset.theme + trips.map((t) => t.t - tripZ(t)).join();
+    const sig = JSON.stringify(st || null) + root.dataset.theme + trips.map((t) => tripOpMs(t)).join();
     if (sig !== lastCurveSig) { lastCurveSig = sig; drawCurve(); }
   }
 
