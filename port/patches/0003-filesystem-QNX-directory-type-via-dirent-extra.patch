@@ -1,0 +1,40 @@
+diff --git a/hal/filesystem/linux/file_provider_linux.c b/hal/filesystem/linux/file_provider_linux.c
+index d37a7db..ddb9f4a 100644
+--- a/hal/filesystem/linux/file_provider_linux.c
++++ b/hal/filesystem/linux/file_provider_linux.c
+@@ -110,6 +110,12 @@ FileSystem_openDirectory(char* directoryName)
+ {
+     DIR* dirHandle = opendir(directoryName);
+ 
++#if defined(__QNX__)
++    /* ask the QNX filesystem to attach a stat record to every entry */
++    if (dirHandle)
++        dircntl(dirHandle, D_SETFLAG, dircntl(dirHandle, D_GETFLAG) | D_FLAG_STAT);
++#endif
++
+     DirectoryHandle handle = NULL;
+ 
+     if (dirHandle != NULL) {
+@@ -132,10 +138,22 @@ FileSystem_readDirectory(DirectoryHandle directory, bool* isDirectory)
+             return FileSystem_readDirectory(directory, isDirectory);
+         else {
+             if (isDirectory != NULL) {
++#if defined(__QNX__)
++                /* QNX dirent has no d_type: read the attached stat record */
++                struct dirent_extra* extra;
++                *isDirectory = false;
++                for (extra = _DEXTRA_FIRST(dir); _DEXTRA_VALID(extra, dir); extra = _DEXTRA_NEXT(extra)) {
++                    if (extra->d_type == _DTYPE_STAT || extra->d_type == _DTYPE_LSTAT) {
++                        *isDirectory = S_ISDIR(((struct dirent_extra_stat*) extra)->d_stat.st_mode) ? true : false;
++                        break;
++                    }
++                }
++#else
+                 if (dir->d_type == DT_DIR)
+                     *isDirectory = true;
+                 else
+                     *isDirectory = false;
++#endif
+             }
+ 
+             return dir->d_name;
