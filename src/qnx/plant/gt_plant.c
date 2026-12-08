@@ -50,7 +50,8 @@
 
 /* ---------------- configuration ---------------- */
 static const char *ifname;
-static int  opt_cpu = -1, opt_prio = 60, opt_tick_timer = 0, opt_catchup = GT_SPC;
+static int  opt_cpu = -1, opt_prio = 60, opt_tick_timer = 0, opt_catchup = GT_SPC, opt_spin = 0;
+static atomic_int spin_quit;
 static uint32_t opt_seed = 1;
 
 /* ---------------- model, under glock ---------------- */
@@ -147,33 +148,47 @@ static void *sample_thread(void *arg)
     int64_t max_late = 0;
     int own_prev = 1, up_prev = 1, jam_prev = 0;
 
-    struct sigevent ev;
-    SIGEV_PULSE_INIT(&ev, coid_tick, opt_prio, PC_TICK, 0);
-    if (timer_create(CLOCK_MONOTONIC, &ev, &tick_timer) == -1) { GT_LOGE("timer_create: %s", strerror(errno)); exit(1); }
-    if (!opt_tick_timer) {
-        /* high resolution timer: a tolerance below the tick, set before arming
-         * (needs PROCMGR_AID_HIGH_RESOLUTION_TIMER, which root has) */
-        struct itimerspec tol;
-        memset(&tol, 0, sizeof tol);
-        tol.it_value.tv_nsec = 1;
-        if (timer_settime(tick_timer, TIMER_TOLERANCE, &tol, NULL) == -1) {
-            GT_LOGE("high resolution timer refused (%s); falling back to the %u ns system tick", strerror(errno), gt_clock_period_ns());
-            opt_tick_timer = 1;
+    if (opt_spin) {
+        /* spin pacing: this thread owns its CPU (runmask) and busy waits on
+         * ClockCycles for each sample's absolute release instant; no timer,
+         * no interrupt, no wakeup in the sample path */
+        c0 = (int64_t)ClockCycles() + gt_ns_to_cyc(GT_TS_NS);
+        GT_LOGI("spin pacing on cpu %d: 250 us period from ClockCycles, priority %d", opt_cpu, opt_prio);
+    } else {
+        struct sigevent ev;
+        SIGEV_PULSE_INIT(&ev, coid_tick, opt_prio, PC_TICK, 0);
+        if (timer_create(CLOCK_MONOTONIC, &ev, &tick_timer) == -1) { GT_LOGE("timer_create: %s", strerror(errno)); exit(1); }
+        if (!opt_tick_timer) {
+            /* high resolution timer: a tolerance below the tick, set before arming
+             * (needs PROCMGR_AID_HIGH_RESOLUTION_TIMER, which root has) */
+            struct itimerspec tol;
+            memset(&tol, 0, sizeof tol);
+            tol.it_value.tv_nsec = 1;
+            if (timer_settime(tick_timer, TIMER_TOLERANCE, &tol, NULL) == -1) {
+                GT_LOGE("high resolution timer refused (%s); falling back to the %u ns system tick", strerror(errno), gt_clock_period_ns());
+                opt_tick_timer = 1;
+            }
         }
+        struct itimerspec it = { .it_value = { 0, GT_TS_NS }, .it_interval = { 0, GT_TS_NS } };
+        c0 = (int64_t)ClockCycles() + gt_ns_to_cyc(GT_TS_NS);
+        if (timer_settime(tick_timer, 0, &it, NULL) == -1) {
+            GT_LOGE("timer_settime: %s", strerror(errno)); exit(1);
+        }
+        GT_LOGI("sample timer armed: 250 us period, %s, pulse priority %d",
+                opt_tick_timer ? "system tick timer" : "high resolution timer", opt_prio);
     }
-    struct itimerspec it = { .it_value = { 0, GT_TS_NS }, .it_interval = { 0, GT_TS_NS } };
-    c0 = (int64_t)ClockCycles() + gt_ns_to_cyc(GT_TS_NS);
-    if (timer_settime(tick_timer, 0, &it, NULL) == -1) {
-        GT_LOGE("timer_settime: %s", strerror(errno)); exit(1);
-    }
-    GT_LOGI("sample timer armed: 250 us period, %s, pulse priority %d",
-            opt_tick_timer ? "system tick timer" : "high resolution timer", opt_prio);
 
     for (;;) {
-        struct _pulse pl;
-        if (MsgReceivePulse(chid_tick, &pl, sizeof pl, NULL) == -1) continue;
-        if (pl.code == PC_QUIT) break;
-        if (pl.code != PC_TICK) continue;
+        if (opt_spin) {
+            if (atomic_load_explicit(&spin_quit, memory_order_relaxed)) break;
+            int64_t due = release_cyc(n);
+            while ((int64_t)ClockCycles() < due) ;    /* pace: no system call */
+        } else {
+            struct _pulse pl;
+            if (MsgReceivePulse(chid_tick, &pl, sizeof pl, NULL) == -1) continue;
+            if (pl.code == PC_QUIT) break;
+            if (pl.code != PC_TICK) continue;
+        }
 
         if (atomic_exchange(&stats_reset_req, 0)) {
             gt_hist_reset(&late_hist); gt_hist_reset(&wake_hist); gt_hist_reset(&step_hist); gt_hist_reset(&pub_hist);
@@ -264,7 +279,7 @@ static void *sample_thread(void *arg)
             gt_seq_write_end(&snap.seq);
         }
     }
-    timer_delete(tick_timer);
+    if (!opt_spin) timer_delete(tick_timer);
     return NULL;
 }
 
@@ -506,7 +521,7 @@ static void usage(void)
 int main(int argc, char **argv)
 {
     int c;
-    while ((c = getopt(argc, argv, "i:c:p:Ta:b:s:v")) != -1) {
+    while ((c = getopt(argc, argv, "i:c:p:sTa:b:R:v")) != -1) {
         switch (c) {
         case 'i': ifname = optarg; break;
         case 'c': opt_cpu = atoi(optarg); break;
@@ -514,7 +529,8 @@ int main(int argc, char **argv)
         case 'T': opt_tick_timer = 1; break;
         case 'a': opt_asdu = atoi(optarg); if (opt_asdu < 1 || opt_asdu > MAX_ASDU) usage(); break;
         case 'b': opt_catchup = atoi(optarg); if (opt_catchup < 1) opt_catchup = 1; break;
-        case 's': opt_seed = (uint32_t)strtoul(optarg, NULL, 0); break;
+        case 's': opt_spin = 1; break;
+        case 'R': opt_seed = (uint32_t)strtoul(optarg, NULL, 0); break;
         case 'v': gt_log_stderr = 1; break;
         default: usage();
         }
@@ -523,6 +539,7 @@ int main(int argc, char **argv)
     gt_rt_init();
     gt_log_init("gt-plant");
     gt_signals_block();
+    GT_LOGI("housekeeping threads on cpu mask 0x%x", gt_housekeeping_cpus());
     if (opt_cpu < 0) opt_cpu = gt_num_cpus() >= 2 ? gt_num_cpus() - 2 : 0;
 
     GT_LOGI("system tick %u ns (set at boot by procnto -C; QNX 8.0 cannot change it at run time)", gt_clock_period_ns());
@@ -557,6 +574,7 @@ int main(int argc, char **argv)
     gt_rm_run(rm);
 
     GT_LOGI("gt-plant stopping");
+    atomic_store(&spin_quit, 1);
     MsgSendPulse(coid_tick, -1, PC_QUIT, 0);
     pthread_join(ts, NULL);
     SVPublisher_destroy(svp);

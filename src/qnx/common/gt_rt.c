@@ -56,10 +56,23 @@ typedef struct { void *(*fn)(void *); void *arg; int cpu; char name[16]; } tramp
 static tramp_t tramps[16];
 static atomic_int ntramp;
 
+static unsigned house_mask;
+
+unsigned gt_housekeeping_cpus(void)
+{
+    int n = gt_num_cpus();
+    if (n > 32) n = 32;
+    unsigned all = n >= 32 ? 0xffffffffu : (1u << n) - 1u;
+    house_mask = n >= 4 ? all & ~((1u << (n - 1)) | (1u << (n - 2))) : all;
+    ThreadCtl(_NTO_TCTL_RUNMASK, (void *)(uintptr_t)house_mask);
+    return house_mask;
+}
+
 static void *trampoline(void *p)
 {
     tramp_t *t = p;
     if (t->cpu >= 0) gt_thread_pin_self(t->cpu);
+    else if (house_mask) ThreadCtl(_NTO_TCTL_RUNMASK, (void *)(uintptr_t)house_mask);
     pthread_setname_np(pthread_self(), t->name);
     return t->fn(t->arg);
 }

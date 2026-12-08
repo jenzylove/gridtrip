@@ -97,7 +97,7 @@ typedef struct {
     gt_seq_t seq;
     int64_t t_ns;
     gt_status_t st;
-    uint64_t frames, lost, late, dup;
+    uint64_t frames, lost, late, dup, gaps, gaps_unfilled, dft_holes;
     int64_t gap_max_ns;
     unsigned trips, bf_trips;
     int has_trip;
@@ -120,6 +120,10 @@ static gt_status_t prev_st;
 static int cur_element;
 static int64_t seq_start_ns = -1;                    /* first pickup of the present disturbance */
 static unsigned trips, bf_trips;
+static int opt_fill = 4;                             /* bridge smpCnt gaps up to this many samples, 0: never */
+static float last_i[3];
+static int have_last_i;
+static uint64_t gaps, gaps_unfilled, dft_holes;
 
 static void ev_push(const gt_event_t *e, float goose_us)
 {
@@ -140,36 +144,10 @@ static void rec_arm(void)
     rec_active = -1;
 }
 
-static void sv_listener(SVSubscriber sub, void *arg, SVSubscriber_ASDU a)
+/* One relay sample: step, GOOSE on change, COMTRADE, events, statistics.
+ * t_ns holds the sample time; rx the ClockCycles when its frame was read. */
+static void process_sample(const float i[3], uint64_t rx)
 {
-    (void)sub; (void)arg;
-    uint64_t rx = rx_cyc;
-    if (SVSubscriber_ASDU_getDataSize(a) < GT_SV_NVAL * 8) return;
-    const char *id = SVSubscriber_ASDU_getSvId(a);
-    if (!id || strcmp(id, GT_SV_ID) != 0) return;
-
-    uint16_t cnt = SVSubscriber_ASDU_getSmpCnt(a);
-    if (!have_t) {
-        /* start on the merging unit's own second: relay time and plant time
-         * then differ by whole seconds only */
-        have_t = 1; t_ns = (int64_t)cnt * GT_TS_NS;
-        atomic_store(&unix_at_t0, gt_real_ns() - t_ns);
-    } else {
-        int d = ((int)cnt - (int)last_cnt + GT_SV_SMPCNT_WRAP) % GT_SV_SMPCNT_WRAP;
-        if (d == 0) { dups++; return; }
-        if (d > 1) lost += (uint64_t)(d - 1);
-        t_ns += (int64_t)d * GT_TS_NS;
-        int64_t gap = gt_cyc_to_ns((int64_t)(rx - prev_rx));
-        if (gap > gap_max) gap_max = gap;
-        if (gap > SV_LATE_NS) late++;
-    }
-    last_cnt = cnt;
-    prev_rx = rx;
-    frames++;
-
-    float i[3];
-    for (int k = 0; k < 3; k++) i[k] = (float)(SVSubscriber_ASDU_getINT32(a, GT_SV_OFF(k)) / GT_SV_I_SCALE);
-
     gt_status_t st;
     gt_event_t ev[EV_PER_STEP];
     pthread_mutex_lock(&rlock);
@@ -232,6 +210,7 @@ static void sv_listener(SVSubscriber sub, void *arg, SVSubscriber_ASDU a)
     gt_seq_write_begin(&snap.seq);
     snap.t_ns = t_ns; snap.st = st;
     snap.frames = frames; snap.lost = lost; snap.late = late; snap.dup = dups; snap.gap_max_ns = gap_max;
+    snap.gaps = gaps; snap.gaps_unfilled = gaps_unfilled; snap.dft_holes = dft_holes;
     snap.trips = trips; snap.bf_trips = bf_trips;
     if (trip_ev >= 0) {
         snap.has_trip = 1;
@@ -243,6 +222,59 @@ static void sv_listener(SVSubscriber sub, void *arg, SVSubscriber_ASDU a)
     /* a disturbance ends when nothing is picked up and no command is active */
     if (!st.picked50 && !st.picked51 && !st.cmd.trip && !st.cmd.bf_trip) seq_start_ns = -1;
     prev_st = st;
+}
+
+static void sv_listener(SVSubscriber sub, void *arg, SVSubscriber_ASDU a)
+{
+    (void)sub; (void)arg;
+    uint64_t rx = rx_cyc;
+    if (SVSubscriber_ASDU_getDataSize(a) < GT_SV_NVAL * 8) return;
+    const char *id = SVSubscriber_ASDU_getSvId(a);
+    if (!id || strcmp(id, GT_SV_ID) != 0) return;
+
+    uint16_t cnt = SVSubscriber_ASDU_getSmpCnt(a);
+    float i[3];
+    for (int k = 0; k < 3; k++) i[k] = (float)(SVSubscriber_ASDU_getINT32(a, GT_SV_OFF(k)) / GT_SV_I_SCALE);
+    int d = 1;
+    if (!have_t) {
+        /* start on the merging unit's own second: relay time and plant time
+         * then differ by whole seconds only */
+        have_t = 1; t_ns = (int64_t)cnt * GT_TS_NS - GT_TS_NS;
+        atomic_store(&unix_at_t0, gt_real_ns() - t_ns - GT_TS_NS);
+    } else {
+        d = ((int)cnt - (int)last_cnt + GT_SV_SMPCNT_WRAP) % GT_SV_SMPCNT_WRAP;
+        if (d == 0) { dups++; return; }
+        if (d > 1) { lost += (uint64_t)(d - 1); gaps++; }
+        int64_t gap = gt_cyc_to_ns((int64_t)(rx - prev_rx));
+        if (gap > gap_max) gap_max = gap;
+        if (gap > SV_LATE_NS) late++;
+    }
+    last_cnt = cnt;
+    prev_rx = rx;
+    frames++;
+
+    /* Missing samples (a gap in smpCnt). The one cycle DFT assumes one sample
+     * every 250 us; feeding the next real sample straight after a gap would
+     * corrupt the phasor for a whole cycle. Gaps of up to opt_fill samples are
+     * bridged by linear interpolation between the last real sample and this
+     * one, and every bridged sample is counted in dft_holes (they are also in
+     * sv.lost). Longer gaps are not bridged (gaps_unfilled). -f 0 disables it. */
+    int64_t t_prev = t_ns;
+    if (d > 1) {
+        if (d - 1 <= opt_fill && have_last_i) {
+            for (int j = 1; j < d; j++) {
+                float fi[3];
+                for (int k = 0; k < 3; k++) fi[k] = last_i[k] + (i[k] - last_i[k]) * (float)j / (float)d;
+                t_ns = t_prev + (int64_t)j * GT_TS_NS;
+                dft_holes++;
+                process_sample(fi, rx);
+            }
+        } else gaps_unfilled++;
+    }
+    t_ns = t_prev + (int64_t)d * GT_TS_NS;
+    process_sample(i, rx);
+    for (int k = 0; k < 3; k++) last_i[k] = i[k];
+    have_last_i = 1;
 }
 
 static void *sv_thread(void *arg)
@@ -548,6 +580,7 @@ static int render(void *ctx, char *buf, int cap)
     gt_json_key(&j, "sv"); gt_json_obj(&j);
     GJ_UINT(&j, "frames", s.frames); GJ_UINT(&j, "lost", s.lost); GJ_UINT(&j, "late", s.late);
     GJ_UINT(&j, "dup", s.dup); GJ_NUM(&j, "gap_max_us", s.gap_max_ns / 1000.0, 1);
+    GJ_UINT(&j, "gaps", s.gaps); GJ_UINT(&j, "gaps_unfilled", s.gaps_unfilled); GJ_UINT(&j, "dft_holes", s.dft_holes);
     GJ_UINT(&j, "bpf_received", atomic_load(&sv_bpf_recv)); GJ_UINT(&j, "bpf_dropped", atomic_load(&sv_bpf_drop));
     gt_json_end(&j);
     int64_t age = atomic_load(&brk_valid) ? (gt_mono_ns() - atomic_load(&brk_last_mono)) : -1;
@@ -671,10 +704,11 @@ static int command(void *ctx, const char *line, char *why, int wl)
 static void usage(void)
 {
     fprintf(stderr,
-        "usage: gt-relay -i <ifname> [-c cpu] [-p prio] [-r record_dir] [-v]\n"
+        "usage: gt-relay -i <ifname> [-c cpu] [-p prio] [-f max_fill] [-r record_dir] [-v]\n"
         "  -i  network interface for SV in and GOOSE in and out (vtnet0 on QEMU)\n"
         "  -c  CPU for the SV thread runmask (default: last CPU)\n"
         "  -p  SV thread priority, SCHED_FIFO (default 63)\n"
+        "  -f  bridge smpCnt gaps of up to this many samples by interpolation (default 4, 0 = never)\n"
         "  -r  COMTRADE directory (default /data/gridtrip/records)\n"
         "  -v  also log to stderr\n");
     exit(2);
@@ -683,12 +717,13 @@ static void usage(void)
 int main(int argc, char **argv)
 {
     int c;
-    while ((c = getopt(argc, argv, "i:c:p:r:v")) != -1) {
+    while ((c = getopt(argc, argv, "i:c:p:f:r:v")) != -1) {
         switch (c) {
         case 'i': ifname = optarg; break;
         case 'c': opt_cpu = atoi(optarg); break;
         case 'p': opt_prio = atoi(optarg); break;
         case 'r': rec_dir = optarg; break;
+        case 'f': opt_fill = atoi(optarg); if (opt_fill < 0) opt_fill = 0; break;
         case 'v': gt_log_stderr = 1; break;
         default: usage();
         }
@@ -697,6 +732,7 @@ int main(int argc, char **argv)
     gt_rt_init();
     gt_log_init("gt-relay");
     gt_signals_block();
+    GT_LOGI("housekeeping threads on cpu mask 0x%x", gt_housekeeping_cpus());
     if (opt_cpu < 0) opt_cpu = gt_num_cpus() - 1;
 
     gt_settings_t s;

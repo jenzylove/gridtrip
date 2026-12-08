@@ -35,6 +35,10 @@ uint32_t gt_clock_period_ns(void);
 /* cpu < 0: no runmask. prio 0: inherit the creator's scheduling. */
 int  gt_thread_start(pthread_t *t, const char *name, int prio, int cpu, void *(*fn)(void *), void *arg);
 int  gt_thread_pin_self(int cpu);              /* runmask with one bit */
+/* Keeps the calling thread, and every later thread started with cpu < 0, off
+ * the CPUs given to the sample threads: on 4 or more CPUs the last two (relay
+ * SV thread, plant sample thread) are left to them. Returns the mask used. */
+unsigned gt_housekeeping_cpus(void);
 void gt_mutex_init_pi(pthread_mutex_t *m);     /* PTHREAD_PRIO_INHERIT */
 
 /* ---- logging (slog2) ---- */

@@ -374,6 +374,7 @@ int main(int argc, char **argv)
     gt_rt_init();
     gt_log_init("gt-breaker");
     gt_signals_block();
+    GT_LOGI("housekeeping threads on cpu mask 0x%x", gt_housekeeping_cpus());
     gt_mutex_init_pi(&block);
     gt_hist_reset(&op_hist);
     if (gpio_own >= 0 && gpio_init() != 0) return 1;

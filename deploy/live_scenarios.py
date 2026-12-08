@@ -350,6 +350,7 @@ def main():
     print(f"SV: {r['sv']['frames']} frames, {r['sv']['lost']} lost, {r['sv']['late']} late; plant sent {p['sv_frames']}, skipped {p['skipped']}")
     print(f"Plant sample lateness{lab}: p50 {p['p50_late_us']} us, p99 {p['p99_late_us']} us, max {p['max_late_us']} us, over 250 us {p['late_samples']} of {p['samples']} samples ({p['sv_frames']} frames)")
     print(f"Relay sample in to GOOSE out{lab}: n {r['latency_us']['n']}, p50 {r['latency_us']['p50']} us, p99 {r['latency_us']['p99']} us, max {r['latency_us']['max']} us")
+    print(f"At rest: relay i_rms {r['i_rms']} A, plant i_rms {p['i_rms']} A; SV gaps {r['sv'].get('gaps')}, bridged samples {r['sv'].get('dft_holes')}, unbridged gaps {r['sv'].get('gaps_unfilled')}")
     print(f"Relay per sample processing{lab}: p99 {r['proc_us']['p99']} us, max {r['proc_us']['max']} us over {r['proc_us']['n']} samples")
 
     doc = {
@@ -363,6 +364,7 @@ def main():
                     "total": len(results)},
         "scenarios": results,
         "end_state": {
+            "at_rest_i_rms": {"relay": r["i_rms"], "plant": p["i_rms"]},
             "relay_sv": r["sv"], "relay_latency_us_emulated": r["latency_us"], "relay_proc_us_emulated": r["proc_us"],
             "relay_goose": r["goose"], "relay_records": r["records"],
             "plant_timing_emulated": {k: p[k] for k in ("samples", "late_samples", "max_late_us", "p50_late_us",
