@@ -3,6 +3,8 @@
  * Writes a record, then parses the .cfg and .dat back and checks them
  * against IEEE C37.111-1999 ASCII layout and the samples that went in.
  */
+#define _POSIX_C_SOURCE 200809L   /* mkdtemp, rmdir */
+
 #include "comtrade.h"
 #include "phasor.h"
 
@@ -10,6 +12,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 static int g_run, g_fail;
 
@@ -240,16 +243,49 @@ static void record(const char *base, int pre, int post, int64_t n_push, int64_t 
     free(r);
 }
 
+/* Files go to a fresh directory under $TMPDIR (or /tmp), removed on success. */
+static char g_dir[512];
+
+static const char *out_path(char *buf, size_t len, const char *name)
+{
+    snprintf(buf, len, "%s/%s", g_dir, name);
+    return buf;
+}
+
+static void remove_record(const char *name)
+{
+    char p[600];
+    snprintf(p, sizeof p, "%s/%s.cfg", g_dir, name);
+    remove(p);
+    snprintf(p, sizeof p, "%s/%s.dat", g_dir, name);
+    remove(p);
+}
+
 int main(void)
 {
     printf("test_comtrade\n");
+    const char *tmp = getenv("TMPDIR");
+    snprintf(g_dir, sizeof g_dir, "%s/gt_comtrade_XXXXXX", (tmp && *tmp) ? tmp : "/tmp");
+    if (!mkdtemp(g_dir)) {
+        printf("test_comtrade: cannot create a temp directory under %s\n", (tmp && *tmp) ? tmp : "/tmp");
+        return 1;
+    }
+    char p[600];
+    const char *names[3] = { "test_comtrade_full", "test_comtrade_early", "test_comtrade_partial" };
     test_time_format();
     /* normal: ring wrapped many times before the trigger, post window complete, extra pushes ignored */
-    record("test_comtrade_full", 400, 800, 6000, 1000);
+    record(out_path(p, sizeof p, names[0]), 400, 800, 6000, 1000);
     /* early trigger: fewer pre samples than asked for */
-    record("test_comtrade_early", 400, 800, 3000, 100);
+    record(out_path(p, sizeof p, names[1]), 400, 800, 3000, 100);
     /* written before the post window is complete */
-    record("test_comtrade_partial", 400, 800, 1300, 1000);
+    record(out_path(p, sizeof p, names[2]), 400, 800, 1300, 1000);
+    if (g_fail == 0) {
+        for (int i = 0; i < 3; i++)
+            remove_record(names[i]);
+        rmdir(g_dir);
+    } else {
+        printf("test_comtrade: files kept in %s\n", g_dir);
+    }
     printf("test_comtrade: %d checks, %d failed\n", g_run, g_fail);
     return g_fail ? 1 : 0;
 }
