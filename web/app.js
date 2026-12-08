@@ -1094,6 +1094,12 @@
     if (r.playing) {
       rate = rateAt(r, r.t, evs);
       r.t += dt * 1e6 * rate;
+      // a long wait with nothing happening (dead time, a lockout waiting for the operator) is skipped
+      if (rate > r.speed) {
+        const next = evs.find((e) => e.t > r.t);
+        const gapEnd = next ? next.t : r.t1;
+        if (gapEnd - r.t > 1.2e9) r.t = gapEnd - 200e6;
+      }
       // never run ahead of the incident while it is still going on
       const liveEnd = S && S.relay ? num(S.relay.t_ns) : null;
       if (!r.s.ended && liveEnd != null && r.t > liveEnd) r.t = liveEnd;
@@ -1127,14 +1133,15 @@
     const s = r.s, t = r.t, ref = r.ref;
     // breaker and fault state from the events up to t
     let own = true, up = true, pick = false, trip = false, bf = false, last = null, cleared = null, bfSeen = false;
+    const evI = [null, null, null];   // the current the relay reported with its pickups and trips, per phase
     for (const e of evs) {
       if (e.t > t) break;
       last = e;
       switch (e.type) {
-        case 'PICKUP': case 'INRUSH_BLOCK': pick = true; break;
-        case 'TRIP': trip = true; break;
+        case 'PICKUP': case 'INRUSH_BLOCK': pick = true; if (e.ph >= 0 && e.v != null) evI[e.ph] = e.v; break;
+        case 'TRIP': trip = true; if (e.ph >= 0 && e.v != null) evI[e.ph] = e.v; break;
         case 'BREAKER_OPEN': own = false; trip = false; pick = false; break;
-        case 'BREAKER_CLOSED': own = true; break;
+        case 'BREAKER_CLOSED': own = true; evI.fill(null); break;
         case 'BF_TRIP': bf = true; bfSeen = true; break;
         case 'FAULT_CLEARED': if (cleared == null) cleared = e.t; if (bfSeen) { up = false; bf = false; trip = false; } pick = false; break;
         case 'DROPOUT': break;
@@ -1179,6 +1186,7 @@
       if (at) v = at.rec.rms[p][at.i];
       else if (!live) v = 0;
       else if (first && (t < first.anchor || !faultOn)) v = first.pre[p];
+      else if (faultOn && evI[p] != null) v = evI[p];
       setTxt(r, ['fA', 'fB', 'fC'][p], v == null ? 'n/a' : fmtA(v));
     }
 
