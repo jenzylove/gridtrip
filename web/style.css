@@ -174,7 +174,7 @@ button, input, select { font: inherit; color: inherit; }
   min-height: 0;
   display: grid;
   grid-template-columns: 284px minmax(0, 1.4fr) minmax(0, 1fr) 372px;
-  grid-template-rows: minmax(0, 1.04fr) minmax(0, 1fr);
+  grid-template-rows: minmax(408px, 1.04fr) minmax(0, 1fr);
   grid-template-areas:
     "face mimic mimic bench"
     "face scope curve events";
@@ -478,9 +478,11 @@ input[type=range]::-moz-range-thumb { width: 12px; height: 20px; border-radius: 
     grid-template-rows: none;
     grid-template-areas: "mimic" "face" "bench" "scope" "curve" "events";
   }
-  .mimic .svgwrap { height: 300px; flex: none; }
+  .mimic .svgwrap { height: auto; flex: none; padding: 8px 4px; }
+  #mimicSvg { height: auto; }
   .scope .canvas-wrap, .curve .canvas-wrap { height: 300px; flex: none; }
-  .evlist { max-height: 420px; }
+  .evlist { max-height: 420px; margin: 0 -16px; }
+  .ev, .ev-sep { padding-left: 16px; padding-right: 16px; }
   .head { height: auto; flex-wrap: wrap; padding: 10px 16px; gap: 10px 18px; }
   .procs { margin-left: 0; order: 3; width: 100%; }
   .head-right { margin-left: auto; }

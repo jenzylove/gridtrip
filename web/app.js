@@ -7,7 +7,9 @@
 
   /* ------------------------------------------------------------ state */
   let S = null;              // last /api/state
+  const plantFaults = [];    // fault inception times the plant has reported
   let serverUp = true;
+  let evStarted = false;
   let lastFault = null;      // last fault this panel applied {type, loc, kind}
   const trips = [];          // {i, op_s, el, key} for the curve
   let lastTripKey = '';
@@ -66,9 +68,17 @@
   /* --------------------------------------------------- state polling */
   async function poll() {
     const r = await api('/api/state');
-    if (r.ok && r.data) { S = r.data; serverUp = true; }
+    if (r.ok && r.data) {
+      S = r.data; serverUp = true;
+      const P = S.plant;
+      for (const k of ['fault_t_ns', 'last_fault_t_ns']) {
+        const v = P ? num(P[k]) : null;
+        if (v != null && v >= 0 && !plantFaults.includes(v)) { plantFaults.push(v); if (plantFaults.length > 50) plantFaults.shift(); }
+      }
+    }
     else { serverUp = false; }
     render();
+    if (!evStarted && S) { evStarted = true; connectEvents(); }
     setTimeout(poll, 100);
   }
 
@@ -117,11 +127,14 @@
     // zero of the incident: the fault inception the relay reports, if it belongs to it; else first pickup
     const lt = S && S.relay && S.relay.last_trip;
     if (s && s.tf != null) return s.tf;
-    const pf = S && S.plant ? num(S.plant.fault_t_ns) : null;
-    for (const tf of [lt ? num(lt.t_fault_ns) : null, pf]) {
-      if (s && tf != null && tf >= 0 && tf <= s.start + 1e6 && tf >= s.start - 2e9) { s.tf = tf; return tf; }
-    }
-    return s ? s.start : 0;
+    if (!s) return 0;
+    // the plant's fault inception (model clock) is the true zero; the relay's own
+    // t_fault_ns is used when it is earlier than its trip
+    const ok = (tf) => tf != null && tf >= 0 && tf <= s.start + 1e6 && tf >= s.start - 2e9;
+    for (let k = plantFaults.length - 1; k >= 0; k--) if (ok(plantFaults[k])) { s.tf = plantFaults[k]; return s.tf; }
+    const tf = lt ? num(lt.t_fault_ns) : null, tt = lt ? num(lt.t_trip_ns) : null;
+    if (ok(tf) && tt != null && tf < tt) { s.tf = tf; return tf; }
+    return s.start;
   }
 
   // zero for a trip: the fault start, or the breaker closing that put the line back on the fault
@@ -130,7 +143,7 @@
     return seqRef(s);
   }
   const tripZ = (tp) => tp.re != null ? tp.re : seqRef(tp.seq);
-  const tripKnown = (tp) => tp.re != null || (tp.seq && (seqRef(tp.seq), tp.seq.tf != null));
+  const tripKnown = (tp) => tp.re != null || (tp.seq && (seqRef(tp.seq), tp.seq.tf != null)) || (elName(tp.el) === '51' && !!tp.seq);
 
   /* ------------------------------------------------------- faceplate */
   function setLed(name, on, flash) {
@@ -174,12 +187,13 @@
     const lt = R && R.last_trip;
     const op = lt && num(lt.t_trip_ns) != null && num(lt.t_fault_ns) != null && lt.t_trip_ns >= 0 && lt.t_fault_ns >= 0 ? lt.t_trip_ns - lt.t_fault_ns : null;
     const lastT = trips[trips.length - 1];
-    $('stOp').textContent = lastT && tripKnown(lastT) ? fmtMs(lastT.t - tripZ(lastT)) + ' by ' + elName(lastT.el) : (op != null ? fmtMs(op) + ' by ' + elName(lt.element) : 'none');
+    $('stOp').textContent = lastT && tripKnown(lastT) && lastT.t > tripZ(lastT) ? fmtMs(lastT.t - tripZ(lastT)) + ' by ' + elName(lastT.el)
+      : (op != null && op > 0 ? fmtMs(op) + ' by ' + elName(lt.element) : (lt && lt.element ? 'by ' + elName(lt.element) : 'none'));
     renderSummary(st);
     const L = R && R.latency_us;
-    $('stLat').textContent = L && num(L.n) > 0 && num(L.max) != null ? (num(L.p99) != null ? 'p99 ' + Math.round(L.p99) + ' µs, max ' + Math.round(L.max) + ' µs' : 'max ' + Math.round(L.max) + ' µs') : 'not measured yet';
+    $('stLat').textContent = L && num(L.n) > 0 && num(L.max) != null ? (num(L.p99) != null ? 'p99 ' + Math.round(L.p99) + ', max ' + Math.round(L.max) + ' µs' : 'max ' + Math.round(L.max) + ' µs') : 'not measured yet';
     const sv = R && R.sv;
-    $('stSv').textContent = sv && num(sv.frames) != null ? Number(sv.frames).toLocaleString('en-US') + ' in, ' + (num(sv.lost) || 0) + ' lost' : 'n/a';
+    $('stSv').textContent = sv && num(sv.frames) != null ? Number(sv.frames).toLocaleString('en-US') + (num(sv.lost) ? ', ' + Number(sv.lost).toLocaleString('en-US') + ' lost' : ', none lost') : 'n/a';
     $('relayHealth').textContent = R ? (R.ar_state === 'LOCKOUT' ? 'locked out' : 'protecting') : 'off line';
   }
 
@@ -286,8 +300,10 @@
   }
 
   /* ----------------------------------------------------------- status */
+  let tripSince = 0;
   function renderStatus() {
     const R = partUp('relay') && S.relay ? S.relay : null;
+    if (R && R.trip) { if (!tripSince) tripSince = Date.now(); } else tripSince = 0;
     const P = partUp('plant') && S.plant ? S.plant : null;
     const st = R && R.settings ? R.settings : {};
     const led = $('statusLed');
@@ -325,8 +341,9 @@
       tone = 'amber';
     } else if (R.trip) {
       const t = seq && seq.tripsBy.length ? seq.tripsBy[seq.tripsBy.length - 1] : null;
-      main = t ? tripTxt(t) : 'Tripping.';
-      sub = 'Waiting for the breaker to open.';
+      const stuck = tripSince && Date.now() - tripSince > 1500 && P && num(P.own_closed);
+      main = stuck ? 'The relay is tripping but the feeder breaker has not opened.' : t ? tripTxt(t) : 'Tripping.';
+      sub = stuck ? 'The trip is out on GOOSE. Check that the breaker process is receiving it.' : 'Waiting for the breaker to open.';
       tone = 'red'; alarm = true;
     } else if (anyBits(R.picked50) || anyBits(R.picked51)) {
       const ph = words(phasesOf((Array.isArray(R.picked50) ? R.picked50.map((v, k) => v || bit(R.picked51, k)) : ((R.picked50 | 0) | (R.picked51 | 0)))));
@@ -344,9 +361,9 @@
     } else if (seq && seq.ended && seq.reclaimOk != null && now != null && now - seq.reclaimOk < 30e9) {
       main = 'Back in service. The fault was temporary and the reclose held.';
       sub = seq.cleared != null ? 'Fault cleared in ' + fmtMs(seq.cleared - ref) + (seq.tripsBy.length ? ', ' + tripTxt(seq.tripsBy[0]).replace(/^T/, 't').replace(/\.$/, '') : '') + '.' : '';
-    } else if (seq && seq.ended && seq.inrush && !seq.tripsBy.length && now != null && now - seq.end < 15e9) {
+    } else if (seq && seq.inrush && !seq.tripsBy.length && now != null && now - seq.end < 15e9) {
       main = 'In service. The transformer energised without a trip.';
-      sub = 'Inrush blocking held 51 back on phase ' + words(seq.inrushPh.map((p) => PH[p])) + '.';
+      sub = 'Inrush blocking held 51 back on phase ' + words(seq.inrushPh.slice().sort().map((p) => PH[p])) + '.';
     } else {
       const i = Array.isArray(R.i_rms) ? Math.max(...R.i_rms.map((v) => num(v) || 0)) : null;
       main = 'In service. Load ' + (i != null ? fmtA(i) + ' A' : 'normal') + ', no fault on the line.';
@@ -390,11 +407,11 @@
       if (e.t - s.end > reclaim + 1e9 || (ar === 'READY' && e.t - s.end > 2e9 && s.lockout == null)) { s.ended = true; s.quiet = false; }
     }
     const starts = e.type === 'PICKUP' || e.type === 'INRUSH_BLOCK' || e.type === 'TRIP' || e.type === 'BF_TRIP';
-    if (starts && (!s || (s.ended && !(s.quiet && e.t - s.end < 1e9)))) {
+    if (starts && (!s || s.ended)) {
       s = { start: e.t, end: e.t, ended: false, quiet: false, tripsBy: [], recloses: 0, open: null, cleared: null, closedAgain: null, reclaimOk: null, lockout: null, bf: null, inrush: false, inrushPh: [], n: seqs.length + 1 };
       seqs.push(s);
       if (seqs.length > 50) seqs.shift();
-    } else if (starts && s && s.ended && s.quiet) { s.ended = false; s.quiet = false; }
+    }
     e.seq = s && (!s.ended || e.type === 'RESET' || e.type === 'RECLAIM_OK') ? s : null;
     if (!s || !e.seq) return true;
     s.end = e.t;
@@ -417,7 +434,6 @@
       case 'LOCKOUT': s.lockout = e.t; break;
       case 'RESET': s.ended = true; break;
       case 'INRUSH_BLOCK': s.inrush = true; if (e.ph >= 0 && !s.inrushPh.includes(e.ph)) s.inrushPh.push(e.ph); break;
-      case 'DROPOUT': if (!s.tripsBy.length && s.bf == null) { s.ended = true; s.quiet = true; } break;
       default: break;
     }
     return true;
@@ -984,7 +1000,7 @@
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { drawWave(); drawCurve(); });
   renderEvents();
   poll();
-  connectEvents();
+  setTimeout(() => { if (!evStarted) { evStarted = true; connectEvents(); } }, 3000);
   pollRecords();
   setInterval(pollRecords, 2500);
   setInterval(curveTick, 250);
