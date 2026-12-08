@@ -18,13 +18,17 @@
  * Default settings (gt_settings_default), an 11 kV radial overhead feeder
  * with about 200 A load and a 600/1 CT:
  *
- *   50    enabled, pickup 2000 A, delay 0 (instantaneous)
+ *   50    enabled, pickup 3000 A, delay 0 (instantaneous). High set placed
+ *         above maximum transformer inrush, so it needs no harmonic
+ *         restraint: the largest inrush fundamental in the scenario suite
+ *         is 2361 A, about 27 % margin.
  *   51    enabled, pickup 400 A, IEC standard inverse (SI), TMS 0.10
  *         (5 x pickup = 2000 A operates in 0.428 s)
  *   inrush enabled, block when |I2|/|I1| >= 0.15; blocks 51 only
  *         (inrush_blocks_50 = 0: 50 is a high set stage, set above the
  *         largest inrush fundamental, and is never blocked, as on real
- *         feeder relays)
+ *         feeder relays; if 50 is set below the inrush level, set
+ *         inrush_blocks_50 = 1 and accept a one cycle 50)
  *   50BF  enabled, current check 120 A, time 150 ms after the trip
  *   79    enabled, 2 shots, dead times 500 ms then 5 s, reclaim 10 s
  *

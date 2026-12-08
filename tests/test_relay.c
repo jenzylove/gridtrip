@@ -250,7 +250,7 @@ static void test_settings_validate(void)
     gt_relay_t *r = malloc(gt_relay_size());
     s = d; s.pickup50_a = -1.0f;
     gt_relay_init(r, &s);
-    CHECK(gt_relay_settings(r)->pickup50_a == 2000.0f, "bad init settings did not fall back to defaults");
+    CHECK(gt_relay_settings(r)->pickup50_a == 3000.0f, "bad init settings did not fall back to defaults");
     s = d; s.pickup51_a = 600.0f;
     CHECK(gt_relay_apply_settings(r, &s) == 0, "valid live change rejected");
     CHECK(gt_relay_settings(r)->pickup51_a == 600.0f, "live change not applied");
@@ -265,7 +265,7 @@ static void test_defaults_documented(void)
 {
     gt_settings_t s;
     gt_settings_default(&s);
-    CHECK(s.en50 && s.pickup50_a == 2000.0f && s.delay50_ns == 0, "50 defaults");
+    CHECK(s.en50 && s.pickup50_a == 3000.0f && s.delay50_ns == 0, "50 defaults");
     CHECK(s.en51 && s.pickup51_a == 400.0f && s.curve == GT_CURVE_SI && fabsf(s.tms - 0.1f) < 1e-6f, "51 defaults");
     CHECK(s.en_inrush && fabsf(s.h2_ratio - 0.15f) < 1e-6f, "inrush defaults");
     CHECK(s.en50bf && s.bf_current_a == 120.0f && s.bf_time_ns == 150 * MS, "50BF defaults");
@@ -296,7 +296,7 @@ static void test_50_fast(void)
             b->angle = deg * PI / 180.0;
             if (variant == 2 || variant == 4) b->dc_tau = 0.030;    /* X/R about 9.4, fully offset */
             run_for(b, 300 * MS + (int64_t)(deg) * 13 * TS);
-            fault_start(b, 10000.0, 1);
+            fault_start(b, 5.0 * s.pickup50_a, 1);
             const gt_event_t *e = run_until(b, GT_EV_TRIP, 200 * MS);
             CHECK(e != NULL, "50: no trip on 10 kA fault (variant %d, %d deg)", variant, deg);
             if (e) {
@@ -309,7 +309,7 @@ static void test_50_fast(void)
             }
             bench_free(b);
         }
-        printf("  50 at 5x pickup, %s: trip %.2f to %.2f ms after inception\n", names[variant], best, worst);
+        printf("  50 at 5 x pickup, %s: trip %.2f to %.2f ms after inception\n", names[variant], best, worst);
     }
 }
 
@@ -462,7 +462,7 @@ static void test_51_reset(void)
  */
 static void test_inrush_block(void)
 {
-    const double amps[2] = { 1000.0, 3000.0 };          /* 51 range, 50 range */
+    const double amps[2] = { 1000.0, 4500.0 };          /* 51 range, 50 range */
     const double loads[2] = { 200.0, 0.0 };
     int cases = 0;
     for (int a = 0; a < 2; a++) {
@@ -509,7 +509,7 @@ static void test_inrush_block(void)
     }
     printf("  inrush: %d cases, 25 %% second harmonic blocked, pure fundamental tripped\n", cases);
 
-    /* default: 50 is a high set stage and is not blocked, so a 3000 A
+    /* default: 50 is a high set stage and is not blocked, so a 4500 A
      * "inrush" above the 50 pickup trips 50 at once (by design) */
     {
         gt_settings_t s;
@@ -518,7 +518,7 @@ static void test_inrush_block(void)
         bench_t *b = bench_new(&s);
         run_for(b, 200 * MS);
         b->h2_frac = 0.25;
-        fault_start(b, 3000.0, 1);
+        fault_start(b, 4500.0, 1);
         const gt_event_t *e = run_until(b, GT_EV_TRIP, 1 * SEC);
         CHECK(e && e->element == GT_EL_50 && ms_between(b->fault_t, e->t_ns) <= (double)CYCLE_NS / 1e6,
               "50 exempt from inrush block did not trip within one cycle");

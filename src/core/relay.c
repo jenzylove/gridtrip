@@ -80,7 +80,7 @@ static void emit(ev_sink_t *k, int64_t t, gt_event_type_t type, gt_element_t el,
 void gt_settings_default(gt_settings_t *s)
 {
     memset(s, 0, sizeof *s);
-    s->en50 = 1;      s->pickup50_a = 2000.0f; s->delay50_ns = 0;
+    s->en50 = 1;      s->pickup50_a = 3000.0f; s->delay50_ns = 0;
     s->en51 = 1;      s->pickup51_a = 400.0f;  s->curve = GT_CURVE_SI; s->tms = 0.10f;
     s->en_inrush = 1; s->h2_ratio = 0.15f; s->inrush_blocks_50 = 0;
     s->en50bf = 1;    s->bf_current_a = 120.0f; s->bf_time_ns = 150000000LL;
