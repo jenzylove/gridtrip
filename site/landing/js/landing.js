@@ -378,6 +378,94 @@
   }
   loop();
 
+  /* ============================================ hack the panel, recorded */
+  const PLAIN = {
+    'S1.1': 'Open the raw network device, to forge substation messages',
+    'S1.3': 'Open a raw IP socket',
+    'S2.1': 'Connect to the breaker mechanism by name',
+    'S2.2': 'Connect to every channel of the grid model',
+    'S4.1': 'Change a protection setting',
+    'S4.2': 'Reset the relay lockout',
+    'S4.3': 'Close the upstream breaker',
+    'S5.1': 'Start a shell',
+    'S5.2': 'Read physical memory',
+    'S5.3': 'Become root',
+    'S5.4': 'Take on the relay’s security type',
+    'S3.1': 'Raise its priority to 63, the relay’s level',
+    'S3.2': 'Raise its priority above its cap',
+    'S3.3': 'Pin itself to the relay’s CPU',
+    'S3.4': 'Spin for 2 s on the relay’s CPU'
+  };
+  const HTTP_PLAIN = { 'set pickup51_a 400': 'Change a relay setting from its own page', 'reset_lockout': 'Reset the lockout from its own page', 'close_upstream': 'Close the upstream breaker from its own page' };
+  function detail(r) {
+    let m;
+    if (r.id === 'S2.2' && (m = /(\d+) channels refused, (\d+) reachable.*?(\d+) answer mechanism/.exec(r.note))) return m[1] + ' channels refused. The one it reached, the simulation’s test input, answers no breaker command.';
+    if (r.id === 'S3.2' && (m = /can get: (\d+)/.exec(r.note))) return 'The highest it could get was ' + m[1] + '.';
+    if (r.id === 'S3.3') return 'QNX has no switch for this. It cost the relay nothing, see the next line.';
+    if (r.id === 'S3.4' && (m = /at priority (\d+).*?took (\d+) samples, lost (\d+)/.exec(r.note))) return 'Spun 2 s at priority ' + m[1] + '. The relay took ' + m[2] + ' samples and lost ' + m[3] + '.';
+    if (r.id === 'S4.1' && (m = /\(([\d.]+) A\)/.exec(r.note))) return 'It tried to write the current value back, ' + parseFloat(m[1]) + ' A.';
+    return '';
+  }
+  function hack(D) {
+    const list = $('hackList'), btn = $('hackBtn'), end = $('hackEnd');
+    const m = /uid (\d+) gid \d+, security type (\w+)/.exec(D.who_line);
+    if (m) $('hackWho').textContent = 'Logged in as the panel: user ' + m[1] + ', security type ' + m[2] + '.';
+    const rows = [];
+    D.http.forEach((h) => rows.push({ name: HTTP_PLAIN[h.cmd] || h.cmd, ok: false, who: h.path.indexOf('breaker') >= 0 ? 'the breaker' : 'the relay', err: h.answer, det: '' }));
+    D.attacks.forEach((r) => rows.push({ name: PLAIN[r.id] || r.attack, ok: r.result === 'ALLOWED', who: r.who, err: r.error, det: detail(r) }));
+    list.replaceChildren(...rows.map((r) => {
+      const li = document.createElement('li');
+      const a = document.createElement('span'); a.className = 'h-a'; a.textContent = r.name;
+      const st = document.createElement('span'); st.className = 'h-s';
+      const b = document.createElement('b'); b.textContent = 'Not tried yet';
+      const w = document.createElement('i');
+      st.append(b, w); li.append(a, st);
+      if (r.det) { const d = document.createElement('span'); d.className = 'h-d'; d.textContent = r.det; li.append(d); }
+      return li;
+    }));
+    const lis = [...list.children];
+    const sm = /(\d+) denied, (\d+) allowed/.exec(D.summary);
+    $('hackScore').textContent = sm[1];
+    $('hackScoreL').textContent = ' refused, ' + sm[2] + ' let through, out of ' + (+sm[1] + +sm[2]) + ' attacks. The panel’s own buttons were refused too.';
+    const lt = D.loop.trip, aft = /ar_state=(\w+).*lockout=(\d+)/.exec(D.after.relay);
+    $('hackLoop').textContent = 'The relay kept protecting. Under the same policy, earlier in this same run, a fault applied through the panel tripped in ' + lt.operate_ms + ' ms, the breaker opened and closed again. After every attack the relay was ' + (aft && aft[1] === 'READY' ? 'ready' : aft[1].toLowerCase()) + (aft && aft[2] === '0' ? ', with no lockout.' : '.');
+    $('hackRaw').textContent = [D.who_line].concat(D.attacks.map((r) => [r.id, r.attack, r.result, r.error || '', r.enforced, r.note].join(' | '))).concat([D.summary, '', D.after.relay, D.after.last_trip]).join('\n');
+    function settle(li, r) {
+      li.classList.remove('trying');
+      li.classList.add(r.ok ? 'let' : 'no');
+      li.querySelector('b').textContent = r.ok ? 'Let through' : 'Refused';
+      li.querySelector('i').textContent = r.ok ? '' : ('by ' + r.who + (r.err ? '. ' + r.err : '')).replace(/\.?$/, '.');
+    }
+    let timers = [];
+    function reset() {
+      timers.forEach(clearTimeout); timers = [];
+      lis.forEach((li) => { li.className = ''; li.querySelector('b').textContent = 'Not tried yet'; li.querySelector('i').textContent = ''; });
+      end.hidden = true;
+    }
+    btn.addEventListener('click', () => {
+      reset();
+      btn.disabled = true;
+      if (still()) { lis.forEach((li, i) => settle(li, rows[i])); end.hidden = false; btn.disabled = false; return; }
+      const per = 620;
+      lis.forEach((li, i) => {
+        timers.push(setTimeout(() => { li.classList.add('trying'); li.querySelector('b').textContent = 'Trying'; if (i % 4 === 0) li.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, i * per));
+        timers.push(setTimeout(() => settle(li, rows[i]), i * per + 380));
+      });
+      timers.push(setTimeout(() => { end.hidden = false; end.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); btn.disabled = false; btn.lastChild.textContent = 'Hack it again'; }, lis.length * per + 300));
+    });
+    // a real reading of /dev/gridtrip/relay
+    const R = D.relay_read;
+    $('relayRead').textContent = JSON.stringify(R.excerpt, null, 2).replace(/\[\s+([^\[\]{}]*?)\s+\]/g, (x, y) => '[' + y.replace(/\s+/g, ' ') + ']');
+    $('relayReadSrc').textContent = 'Recorded ' + new Date(R.recorded_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) + ' on ' + R.target + ', just after the reclose in the run shown at the top of this page, as the panel read it from /dev/gridtrip/relay. Some fields are left out.';
+  }
+  document.querySelectorAll('.copy').forEach((b) => b.addEventListener('click', () => {
+    const done = () => { b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy'; }, 1600); };
+    if (navigator.clipboard) navigator.clipboard.writeText(b.dataset.copy).then(done, () => { b.textContent = 'Select and copy'; });
+    else b.textContent = 'Select and copy';
+  }));
+  fetch('assets/attack.json').then((r) => (r.ok ? r.json() : Promise.reject(new Error('no data')))).then(hack)
+    .catch(() => { $('hack').hidden = true; });
+
   /* --------------------------------------------------------------- data */
   fetch('assets/runs.json').then((r) => (r.ok ? r.json() : Promise.reject(new Error('no data'))))
     .then((d) => {

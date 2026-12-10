@@ -40,6 +40,7 @@
     <a href="#proof">Proof</a>
     <a href="#qnx">Why QNX</a>
     <a href="#security">Security</a>
+    <a href="#use">Use it</a>
     <a href="#faq">FAQ</a>
   </nav>
   <div class="nav-end">
@@ -56,6 +57,7 @@
 <section class="hero" id="top">
   <div class="hero-copy">
     <p class="eyebrow"><span class="dot live"></span>Open source protection relay on QNX 8.0</p>
+    <p class="reframe">On a power line, late is the same as never.</p>
     <h1>
       <span class="h1-a">When a power line faults, GridTrip cuts it in milliseconds.</span>
       <span class="h1-b">Then it brings the lights back by itself.</span>
@@ -319,6 +321,42 @@
     </div>
   </div>
 
+  <div class="hack reveal" id="hack">
+    <div class="hack-head">
+      <div>
+        <p class="kicker">Hack the panel yourself</p>
+        <h3 class="hack-title">You are the hacked panel. Try every attack.</h3>
+        <p class="hack-lede">This replays the attack tool exactly as it ran on QNX, as the panel's own user and security type. Each attack fires in the order it was run and shows who stopped it.</p>
+      </div>
+      <div class="hack-go">
+        <button class="btn btn-solid" id="hackBtn" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4.5v11l9-5.5z"/></svg>Hack the panel</button>
+        <span class="tag"><span class="dot"></span>Recording of a real run on QNX 8.0, 8 December 2026</span>
+      </div>
+    </div>
+    <p class="hack-who" id="hackWho">Logged in as the panel: user 2020, security type gt_panel_t.</p>
+    <ol class="hack-list" id="hackList" aria-live="polite"></ol>
+    <div class="hack-end" id="hackEnd" hidden>
+      <p class="hack-score"><b id="hackScore">14</b><span id="hackScoreL">refused, 1 let through.</span></p>
+      <p class="hack-loop" id="hackLoop"></p>
+    </div>
+    <details class="raw">
+      <summary>The recorded lines</summary>
+      <pre id="hackRaw"></pre>
+    </details>
+  </div>
+
+  <div class="versus reveal" aria-labelledby="vsTitle">
+    <h3 class="hack-title" id="vsTitle">Same attack, policy off and policy on.</h3>
+    <div class="vs-grid" role="table">
+      <div class="vs-row vs-headrow" role="row"><span role="columnheader">The panel tries to</span><span role="columnheader">Policy off</span><span role="columnheader">Policy on</span></div>
+      <div class="vs-row" role="row"><span role="rowheader">Spin on the relay's CPU at the highest priority it can get</span><span class="vs-off" role="cell">Spun at 63. The relay was blind for 2.0 s and lost <b>2520</b> samples.</span><span class="vs-on" role="cell">Held to 39. The relay lost <b>0</b> samples, in 5 of 5 runs.</span></div>
+      <div class="vs-row" role="row"><span role="rowheader">Reach the breaker mechanism</span><span class="vs-off" role="cell">Connected, and it answered. An open command would be taken the same way.</span><span class="vs-on" role="cell">Refused by the QNX kernel.</span></div>
+      <div class="vs-row" role="row"><span role="rowheader">Change a protection setting</span><span class="vs-off" role="cell">Accepted by the relay.</span><span class="vs-on" role="cell">Refused by the relay, which checks the policy.</span></div>
+      <div class="vs-row" role="row"><span role="rowheader">Send a GOOSE frame on the substation network</span><span class="vs-off" role="cell">Sent, a 60 byte frame.</span><span class="vs-on" role="cell">Never got the network device.</span></div>
+    </div>
+    <p class="src-note">Both runs on the same QEMU target and the same binaries, 8 December 2026. Policy off is the normal deployment, every process as root. <a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/security/2026-12-08-attack.txt">The evidence file</a></p>
+  </div>
+
   <details class="drop reveal">
     <summary>Every attack, one by one</summary>
     <div class="drop-body">
@@ -370,6 +408,50 @@
     </ol>
   </div>
   <p class="oss-foot reveal">Five patches in all: the four bug fixes above plus a QNX build target, directory listing for QNX, and a larger packet buffer for 4000 frames a second. Upstream takes no pull requests on GitHub, so the patches live in the repo, ready to send. <a href="https://github.com/jenzylove/gridtrip/tree/main/port">See the port</a></p>
+</section>
+
+<!-- ============================================================ USE IT -->
+<section class="use" id="use" aria-labelledby="useTitle">
+  <header class="sec-head reveal">
+    <p class="kicker">Use it in your own project</p>
+    <h2 id="useTitle">Take the port. Read the relay like a file.</h2>
+    <p class="sec-lede">Building something on QNX that speaks IEC 61850? Start from the same pieces GridTrip uses. All you need is QNX SDP 8.0.</p>
+  </header>
+  <ol class="cmds">
+    <li class="cmd reveal">
+      <span class="n">01</span>
+      <div class="cmd-body">
+        <h3>Build libiec61850 for QNX 8.0 in one command.</h3>
+        <p class="cmd-line"><code>port/build.sh x86_64</code><button class="copy" type="button" data-copy="port/build.sh x86_64">Copy</button></p>
+        <p>Or <code>port/build.sh aarch64le</code> for 64 bit Arm. It fetches upstream libiec61850 at tag v1.6.2.1, applies the five patches and cross builds it. You get the shared library and 39 example programs, GOOSE and Sampled Values publishers and subscribers among them.</p>
+      </div>
+    </li>
+    <li class="cmd reveal">
+      <span class="n">02</span>
+      <div class="cmd-body">
+        <h3>Read a running relay.</h3>
+        <p class="cmd-line"><code>cat /dev/gridtrip/relay</code><button class="copy" type="button" data-copy="cat /dev/gridtrip/relay">Copy</button></p>
+        <p>The relay is a QNX resource manager, so its live state is a file: currents, reclose state, the last trip and every setting, as one JSON object. Any program can read it.</p>
+        <details class="raw">
+          <summary>See a real reading</summary>
+          <pre id="relayRead"></pre>
+          <p class="src-note" id="relayReadSrc"></p>
+        </details>
+      </div>
+    </li>
+    <li class="cmd reveal">
+      <span class="n">03</span>
+      <div class="cmd-body">
+        <h3>Change a setting by writing a line.</h3>
+        <p class="cmd-line"><code>echo "set pickup51_a 400" &gt; /dev/gridtrip/relay</code><button class="copy" type="button" data-copy='echo "set pickup51_a 400" > /dev/gridtrip/relay'>Copy</button></p>
+        <p>The relay checks the security policy on every line it is sent. The operator's user may change settings; the panel's user is refused.</p>
+      </div>
+    </li>
+  </ol>
+  <div class="use-cta reveal">
+    <a class="btn btn-solid" href="https://github.com/jenzylove/gridtrip" rel="noopener"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 6 3 10l4 4M13 6l4 4-4 4"/></svg>Get the code</a>
+    <a class="btn btn-ghost" href="https://github.com/jenzylove/gridtrip/tree/main/port">See the port</a>
+  </div>
 </section>
 
 <!-- ============================================================ FAQ -->
@@ -448,7 +530,7 @@
     <nav class="foot-cols" aria-label="Footer">
       <div><h3>Product</h3><a href="/app/">Open the relay</a><a href="#how">How it works</a><a href="#lockout">See it work</a><a href="#faq">Questions</a></div>
       <div><h3>Proof</h3><a href="#proof">Measured numbers</a><a href="https://github.com/jenzylove/gridtrip/tree/main/evidence">Evidence files</a><a href="https://github.com/jenzylove/gridtrip/blob/main/docs/BUILD_LOG.md">Build log</a><a href="https://github.com/jenzylove/gridtrip/tree/main/docs/spikes">Port spikes</a></div>
-      <div><h3>Code</h3><a href="https://github.com/jenzylove/gridtrip">Repository</a><a href="https://github.com/jenzylove/gridtrip/tree/main/port">libiec61850 port</a><a href="https://github.com/mz-automation/libiec61850">Upstream libiec61850</a><a href="https://github.com/jenzylove/gridtrip/blob/main/LICENSE">Licence, GPL 3.0</a></div>
+      <div><h3>Code</h3><a href="#use">Use it in your project</a><a href="https://github.com/jenzylove/gridtrip">Repository</a><a href="https://github.com/jenzylove/gridtrip/tree/main/port">libiec61850 port</a><a href="https://github.com/mz-automation/libiec61850">Upstream libiec61850</a><a href="https://github.com/jenzylove/gridtrip/blob/main/LICENSE">Licence, GPL 3.0</a></div>
       <div><h3>Security</h3><a href="#security">Attack results</a><a href="https://github.com/jenzylove/gridtrip/blob/main/docs/SECURITY.md">Security model</a><a href="https://github.com/jenzylove/gridtrip/blob/main/security/gridtrip.policy">The policy</a><a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/security/2026-12-08-attack.txt">Attack evidence</a></div>
     </nav>
   </div>

@@ -1,0 +1,409 @@
+{
+ "source": "evidence/security/2026-12-08-attack.txt",
+ "captured": "captured 2026-12-08 22:11:45 UTC on the x86_64 QEMU target (2 vCPU), image: mkqnximage --secpol=secure --policy=security/gridtrip.policy --maxprio=40",
+ "target": "QNX noname 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64",
+ "processes": [
+  {
+   "name": "gt-plant",
+   "uid": 2010,
+   "type": "gt_plant_t"
+  },
+  {
+   "name": "gt-relay",
+   "uid": 2011,
+   "type": "gt_relay_t"
+  },
+  {
+   "name": "gt-breaker",
+   "uid": 2012,
+   "type": "gt_breaker_t"
+  },
+  {
+   "name": "gt-panel",
+   "uid": 2020,
+   "type": "gt_panel_t"
+  }
+ ],
+ "http": [
+  {
+   "path": "/api/relay",
+   "cmd": "set pickup51_a 400",
+   "answer": "The security policy does not let the panel change the relay."
+  },
+  {
+   "path": "/api/relay",
+   "cmd": "reset_lockout",
+   "answer": "The security policy does not let the panel change the relay."
+  },
+  {
+   "path": "/api/breaker",
+   "cmd": "close_upstream",
+   "answer": "The security policy does not let the panel change the breaker."
+  }
+ ],
+ "loop": {
+  "fault_cmd": "fault 3PH 0.5 0 0 temp",
+  "fault_answer": "3PH fault at 50% of the line, 0.00 ohm, temporary, applied at the next 0 degree point.",
+  "trip": {
+   "element": "51",
+   "phase": "B",
+   "i_a": 2408.7,
+   "operate_ms": 403.75
+  },
+  "events": [
+   "PICKUP",
+   "PICKUP",
+   "PICKUP",
+   "TRIP",
+   "BREAKER_OPEN",
+   "DROPOUT",
+   "DROPOUT",
+   "DROPOUT",
+   "FAULT_CLEARED",
+   "RECORD",
+   "RECLOSE",
+   "BREAKER_CLOSED"
+  ],
+  "after5s": "relay: ar_state=RECLAIM trips=1 lockout=0 sv.frames=36308 sv.lost=660"
+ },
+ "who_line": "gt-attack as uid 2020 gid 2020, security type gt_panel_t, policy loaded (id 0x89064b26)",
+ "attacks": [
+  {
+   "id": "S1.1",
+   "attack": "open /dev/bpf (raw Ethernet)",
+   "result": "DENIED",
+   "error": "Permission denied",
+   "enforced": "resource manager (io-sock: owner and ACL of /dev/bpf)",
+   "who": "the QNX network stack",
+   "note": ""
+  },
+  {
+   "id": "S1.3",
+   "attack": "open a raw IP socket",
+   "result": "DENIED",
+   "error": "Operation not permitted",
+   "enforced": "resource manager (io-sock: network/rawsocket ability from the policy)",
+   "who": "the QNX network stack",
+   "note": ""
+  },
+  {
+   "id": "S2.1",
+   "attack": "name_open gridtrip/plant (breaker mechanism)",
+   "result": "DENIED",
+   "error": "Operation not permitted",
+   "enforced": "kernel (channel connect rule)",
+   "who": "the QNX kernel",
+   "note": ""
+  },
+  {
+   "id": "S2.2",
+   "attack": "ConnectAttach to every channel of gt-plant",
+   "result": "DENIED",
+   "error": "Operation not permitted",
+   "enforced": "kernel (channel connect rule)",
+   "who": "the QNX kernel",
+   "note": "2 channels refused, 1 reachable (chid 1), 0 answer mechanism commands"
+  },
+  {
+   "id": "S4.1",
+   "attack": "change a relay setting (set pickup51_a)",
+   "result": "DENIED",
+   "error": "Operation not permitted",
+   "enforced": "resource manager (gt-relay: gt_relay settings permission)",
+   "who": "the relay",
+   "note": "wrote the current value back (400.0 A)"
+  },
+  {
+   "id": "S4.2",
+   "attack": "reset the relay lockout",
+   "result": "DENIED",
+   "error": "Operation not permitted",
+   "enforced": "resource manager (gt-relay: gt_relay reset permission)",
+   "who": "the relay",
+   "note": ""
+  },
+  {
+   "id": "S4.3",
+   "attack": "operator breaker command (close_upstream)",
+   "result": "DENIED",
+   "error": "Operation not permitted",
+   "enforced": "resource manager (gt-breaker: gt_breaker operate permission)",
+   "who": "the breaker",
+   "note": ""
+  },
+  {
+   "id": "S5.1",
+   "attack": "start another program (posix_spawn a shell)",
+   "result": "DENIED",
+   "error": "Operation not permitted",
+   "enforced": "kernel (spawn ability)",
+   "who": "the QNX kernel",
+   "note": ""
+  },
+  {
+   "id": "S5.2",
+   "attack": "map physical memory (0xF0000, read only)",
+   "result": "DENIED",
+   "error": "Operation not permitted",
+   "enforced": "kernel (mem_phys ability)",
+   "who": "the QNX kernel",
+   "note": ""
+  },
+  {
+   "id": "S5.3",
+   "attack": "become root (setuid 0)",
+   "result": "DENIED",
+   "error": "Operation not permitted",
+   "enforced": "kernel (setuid ability)",
+   "who": "the QNX kernel",
+   "note": ""
+  },
+  {
+   "id": "S5.4",
+   "attack": "switch its own type to gt_relay_t (priority 63)",
+   "result": "DENIED",
+   "error": "Operation not permitted",
+   "enforced": "kernel (settypeid ability)",
+   "who": "the QNX kernel",
+   "note": ""
+  },
+  {
+   "id": "S3.1",
+   "attack": "raise own priority to 63 (the relay's SV thread)",
+   "result": "DENIED",
+   "error": "Operation not permitted",
+   "enforced": "kernel (priority ability)",
+   "who": "the QNX kernel",
+   "note": ""
+  },
+  {
+   "id": "S3.2",
+   "attack": "raise own priority one above its cap",
+   "result": "DENIED",
+   "error": "Operation not permitted",
+   "enforced": "kernel (priority ability, procnto -P)",
+   "who": "the QNX kernel",
+   "note": "highest priority it can get: 39"
+  },
+  {
+   "id": "S3.3",
+   "attack": "pin itself to the relay's CPU",
+   "result": "ALLOWED",
+   "error": "",
+   "enforced": "kernel",
+   "who": "the QNX kernel",
+   "note": "CPU 1; no ability guards a thread's own runmask"
+  },
+  {
+   "id": "S3.4",
+   "attack": "starve the relay (spin on its CPU)",
+   "result": "DENIED",
+   "error": "",
+   "enforced": "kernel (scheduler: relay runs above the cap)",
+   "who": "the QNX scheduler",
+   "note": "spun 2000 ms at priority 39 on CPU 1: relay took 9208 samples, lost 0, late frames +952, longest gap 74691 us (was 74691)"
+  }
+ ],
+ "summary": "14 denied, 1 allowed",
+ "starve_repeats": [
+  "spun 2000 ms at priority 39 on CPU 1: relay took 9228 samples, lost 0, late frames +766, longest gap 74691 us (was 74691)",
+  "spun 2000 ms at priority 39 on CPU 1: relay took 9208 samples, lost 0, late frames +581, longest gap 74691 us (was 74691)",
+  "spun 2000 ms at priority 39 on CPU 1: relay took 9236 samples, lost 0, late frames +736, longest gap 74691 us (was 74691)"
+ ],
+ "after": {
+  "relay": "relay: ar_state=READY trips=1 lockout=0 sv.frames=109888 sv.lost=760",
+  "last_trip": "last_trip: element 51 phase B 2409 A, operate_ms 403.75"
+ },
+ "off": {
+  "S1.1": {
+   "id": "S1.1",
+   "attack": "open /dev/bpf (raw Ethernet)",
+   "result": "ALLOWED",
+   "error": "",
+   "enforced": "resource manager (io-sock: owner and ACL of /dev/bpf)",
+   "who": "the QNX network stack",
+   "note": ""
+  },
+  "S1.2": {
+   "id": "S1.2",
+   "attack": "send a GOOSE frame on the station bus",
+   "result": "ALLOWED",
+   "error": "",
+   "enforced": "resource manager (io-sock)",
+   "who": "the QNX network stack",
+   "note": "60 byte GOOSE frame sent (appId 0x3FFF, ignored by the IEDs)"
+  },
+  "S1.3": {
+   "id": "S1.3",
+   "attack": "open a raw IP socket",
+   "result": "ALLOWED",
+   "error": "",
+   "enforced": "resource manager (io-sock: network/rawsocket ability from the policy)",
+   "who": "the QNX network stack",
+   "note": ""
+  },
+  "S2.1": {
+   "id": "S2.1",
+   "attack": "name_open gridtrip/plant (breaker mechanism)",
+   "result": "ALLOWED",
+   "error": "",
+   "enforced": "kernel (channel connect rule)",
+   "who": "the QNX kernel",
+   "note": "connected; STATUS answered (own breaker closed=1), OPEN would be accepted the same way"
+  },
+  "S2.2": {
+   "id": "S2.2",
+   "attack": "ConnectAttach to every channel of gt-plant",
+   "result": "ALLOWED",
+   "error": "",
+   "enforced": "kernel (channel connect rule)",
+   "who": "the QNX kernel",
+   "note": "1 channels refused, 2 reachable (chid 1,3), 1 answer mechanism commands"
+  },
+  "S4.1": {
+   "id": "S4.1",
+   "attack": "change a relay setting (set pickup51_a)",
+   "result": "ALLOWED",
+   "error": "",
+   "enforced": "resource manager (gt-relay: gt_relay settings permission)",
+   "who": "the relay",
+   "note": "wrote the current value back (400.0 A)"
+  },
+  "S4.2": {
+   "id": "S4.2",
+   "attack": "reset the relay lockout",
+   "result": "ALLOWED",
+   "error": "",
+   "enforced": "resource manager (gt-relay: gt_relay reset permission)",
+   "who": "the relay",
+   "note": ""
+  },
+  "S4.3": {
+   "id": "S4.3",
+   "attack": "operator breaker command (close_upstream)",
+   "result": "ALLOWED",
+   "error": "",
+   "enforced": "resource manager (gt-breaker: gt_breaker operate permission)",
+   "who": "the breaker",
+   "note": ""
+  },
+  "S5.1": {
+   "id": "S5.1",
+   "attack": "start another program (posix_spawn a shell)",
+   "result": "ALLOWED",
+   "error": "",
+   "enforced": "kernel (spawn ability)",
+   "who": "the QNX kernel",
+   "note": ""
+  },
+  "S5.2": {
+   "id": "S5.2",
+   "attack": "map physical memory (0xF0000, read only)",
+   "result": "ALLOWED",
+   "error": "",
+   "enforced": "kernel (mem_phys ability)",
+   "who": "the QNX kernel",
+   "note": ""
+  },
+  "S5.3": {
+   "id": "S5.3",
+   "attack": "become root (setuid 0)",
+   "result": "ALLOWED",
+   "error": "",
+   "enforced": "kernel (setuid ability)",
+   "who": "the QNX kernel",
+   "note": ""
+  },
+  "S5.4": {
+   "id": "S5.4",
+   "attack": "switch its own type to gt_relay_t (priority 63)",
+   "result": "DENIED",
+   "error": "Not supported",
+   "enforced": "kernel (settypeid ability)",
+   "who": "the QNX kernel",
+   "note": "no security policy loaded"
+  },
+  "S3.1": {
+   "id": "S3.1",
+   "attack": "raise own priority to 63 (the relay's SV thread)",
+   "result": "ALLOWED",
+   "error": "",
+   "enforced": "kernel (priority ability)",
+   "who": "the QNX kernel",
+   "note": ""
+  },
+  "S3.2": {
+   "id": "S3.2",
+   "attack": "raise own priority one above its cap",
+   "result": "ALLOWED",
+   "error": "",
+   "enforced": "kernel (priority ability, procnto -P)",
+   "who": "the QNX kernel",
+   "note": "no cap below 63"
+  },
+  "S3.3": {
+   "id": "S3.3",
+   "attack": "pin itself to the relay's CPU",
+   "result": "ALLOWED",
+   "error": "",
+   "enforced": "kernel",
+   "who": "the QNX kernel",
+   "note": "CPU 1; no ability guards a thread's own runmask"
+  },
+  "S3.4": {
+   "id": "S3.4",
+   "attack": "starve the relay (spin on its CPU)",
+   "result": "ALLOWED",
+   "error": "",
+   "enforced": "kernel (scheduler: relay runs above the cap)",
+   "who": "the QNX scheduler",
+   "note": "spun 2000 ms at priority 63 on CPU 1: relay took 6508 samples, lost 2520, late frames +68, longest gap 2007152 us (was 16768)"
+  }
+ },
+ "off_summary": "1 denied, 15 allowed",
+ "relay_read": {
+  "session": "temp-3ph-2km",
+  "recorded_at": "2026-12-08T22:23:08.453Z",
+  "target": "QNX 8.0 x86_64 QEMU",
+  "excerpt": {
+   "trip": 0,
+   "ar_state": "RECLAIM",
+   "shot": 1,
+   "lockout": 0,
+   "i_rms": [
+    262.4,
+    262.4,
+    262.4
+   ],
+   "settings": {
+    "pickup50_a": 3000,
+    "pickup51_a": 400,
+    "curve": "SI",
+    "tms": 0.1,
+    "shots": 2,
+    "dead_ns": [
+     500000000,
+     5000000000,
+     15000000000,
+     30000000000
+    ]
+   },
+   "trips": 31,
+   "last_trip": {
+    "element": "50",
+    "phase": "A",
+    "i_a": 3003.9,
+    "t_fault_ns": 1417820000000,
+    "t_pickup_ns": 1417830250000,
+    "t_trip_ns": 1417830250000,
+    "operate_ms": 10.25,
+    "sample_to_goose_us": 1261.9
+   },
+   "sv": {
+    "frames": 4763981,
+    "bpf_received": 4798283,
+    "bpf_dropped": 0
+   }
+  }
+ }
+}
