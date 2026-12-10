@@ -1451,7 +1451,8 @@
     buildPicker(runs);
     if (runs[0]) $('pbDate').textContent = new Date(runs[0].recorded_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
     const want = q.get('s');
-    const run = runs.find((r) => r.id === want);
+    /* with no run named, start the first run at once so the first thing a visitor sees is the loop moving */
+    const run = want ? runs.find((r) => r.id === want) : runs[0];
     if (!run) { openPicker(true); $('pbTitle').textContent = runs.length ? 'Pick a recorded run' : 'No recorded runs are published here.'; return true; }
     let s = null;
     try { s = await (await fetch('sessions/' + run.file, { cache: 'no-store' })).json(); } catch (e) { s = null; }
