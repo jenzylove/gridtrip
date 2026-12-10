@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GridTrip: an open source protection relay for the power grid, on QNX</title>
+<meta name="description" content="GridTrip sees a fault on a power line, opens the breaker in milliseconds, tries the power again and locks out if the fault stays. Open source, on QNX 8.0.">
+<meta name="theme-color" content="#0b0e10">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/big-shoulders-display-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/overpass-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/landing.css">
+<script>
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem('gt-theme'); } catch (e) {}
+    if (t !== 'light' && t !== 'dark') t = window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    document.documentElement.dataset.theme = t;
+    document.documentElement.classList.add('js');
+  })();
+</script>
+</head>
+<body>
+
+<a class="skip" href="#main">Skip to the page</a>
+
+<header class="nav" id="nav">
+  <a class="brand" href="#top" aria-label="GridTrip, back to the top">
+    <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+      <path class="mark-line" d="M2 21h8.5M21.5 21H30"/>
+      <circle class="mark-pivot" cx="10.5" cy="21" r="2.1"/>
+      <path class="mark-blade" d="M10.5 21 21 10.5"/>
+      <path class="mark-contact" d="M21.5 17.5v7"/>
+    </svg>
+    <span class="wordmark">GridTrip</span>
+  </a>
+  <nav class="nav-links" aria-label="Sections">
+    <a href="#how">How it works</a>
+    <a href="#lockout">See it work</a>
+    <a href="#proof">Proof</a>
+    <a href="#qnx">Why QNX</a>
+    <a href="#security">Security</a>
+    <a href="#faq">FAQ</a>
+  </nav>
+  <div class="nav-end">
+    <button class="theme" id="themeBtn" type="button" aria-label="Switch between dark and light">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><path d="M12 4.5a7.5 7.5 0 0 1 0 15z"/></svg>
+    </button>
+    <a class="btn btn-solid btn-sm" href="/app/">Open the relay</a>
+  </div>
+</header>
+
+<main id="main">
+
+<!-- ============================================================ HERO -->
+<section class="hero" id="top">
+  <div class="hero-copy">
+    <p class="eyebrow"><span class="dot live"></span>Open source protection relay on QNX 8.0</p>
+    <h1>
+      <span class="h1-a">When a power line faults, GridTrip cuts it in milliseconds.</span>
+      <span class="h1-b">Then it brings the lights back by itself.</span>
+    </h1>
+    <p class="lede">
+      A relay for grid and substation engineers and the power labs that train them.
+      It watches the current on a line, and when a branch or a broken insulator shorts it, it opens the breaker in
+      <b class="num-trip">10.25&nbsp;ms</b>, waits half a second and tries the power again.
+      If the fault is still there, it locks out and calls a crew.
+    </p>
+    <div class="ctas">
+      <a class="btn btn-solid" href="/app/">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4.5v11l9-5.5z"/></svg>Watch a fault
+      </a>
+      <a class="btn btn-ghost" href="https://github.com/jenzylove/gridtrip" rel="noopener">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 6 3 10l4 4M13 6l4 4-4 4"/></svg>Read the code
+      </a>
+    </div>
+  </div>
+
+  <figure class="scene" id="scene" aria-label="A recorded fault on QNX: the relay trips, the breaker opens, waits, recloses and the power comes back">
+    <div class="scene-head">
+      <span class="tag"><span class="dot rec"></span>Recorded on QNX 8.0</span>
+      <span class="scene-clock" aria-hidden="true"><span id="sClockLabel">Normal load</span><b id="sClock">262&nbsp;A</b></span>
+    </div>
+
+    <svg class="sld" id="sld" viewBox="0 0 640 214" role="img" aria-labelledby="sldTitle">
+      <title id="sldTitle">One line diagram: source, breaker Q1 with its relay, a 10 km line, and the load at the far end</title>
+      <!-- km scale -->
+      <g class="km" aria-hidden="true">
+        <path d="M220 166h360"/>
+        <g id="kmTicks"></g>
+      </g>
+      <!-- source and bus -->
+      <g class="src">
+        <circle cx="38" cy="120" r="19"/>
+        <path d="M27 120c3.5-9 7.5-9 11 0s7.5 9 11 0"/>
+        <text x="38" y="160" text-anchor="middle">Source</text>
+      </g>
+      <path class="bus" d="M84 84v72"/>
+      <path class="wire live-always" d="M57 120h27M84 120h56"/>
+      <!-- breaker -->
+      <g class="brk" id="brk">
+        <rect x="140" y="106" width="28" height="28" rx="2"/>
+        <path class="brk-blade" d="M147 127 161 113"/>
+        <text class="brk-label" x="154" y="152" text-anchor="middle" id="brkLabel">Q1 closed</text>
+      </g>
+      <!-- line, current transformer -->
+      <path class="wire feeder" id="feeder" d="M168 120h432"/>
+      <path class="wire fault-path" id="faultPath" d="M168 120h124"/>
+      <circle class="ct" cx="196" cy="120" r="7"/>
+      <!-- relay -->
+      <g class="relay" id="relay">
+        <rect x="166" y="16" width="112" height="44" rx="4"/>
+        <text class="relay-name" x="180" y="36">Relay</text>
+        <text class="relay-sub" x="180" y="51">on QNX</text>
+        <circle class="lamp" id="relayLamp" cx="258" cy="38" r="7"/>
+      </g>
+      <path class="sig" id="sigSv" d="M196 113V60"/>
+      <path class="sig" id="sigGoose" d="M166 38h-12v68"/>
+      <text class="sig-label" x="204" y="92">samples</text>
+      <text class="sig-label" x="104" y="74" id="gooseLabel">trip</text>
+      <!-- fault -->
+      <g class="fault" id="fault">
+        <path class="bolt" d="M296 96l-10 16h9l-8 17 17-22h-9l8-11z"/>
+        <path class="gnd" d="M292 132v12M282 144h20M286 149h12M290 154h4"/>
+        <text x="292" y="86" text-anchor="middle">Fault, 2 km</text>
+      </g>
+      <!-- load -->
+      <g class="load" id="load">
+        <path class="wire load-drop" id="loadDrop" d="M600 120v18"/>
+        <circle class="bulb" id="bulb" cx="600" cy="150" r="12"/>
+        <path class="bulb-glow" d="M600 128v-6M617 133l5-4M583 133l-5-4" id="bulbRays"/>
+        <text x="604" y="108" text-anchor="end">Load</text>
+      </g>
+    </svg>
+
+    <div class="scope">
+      <canvas id="scope" aria-hidden="true"></canvas>
+      <div class="scope-legend" aria-hidden="true">
+        <span class="ph a">A</span><span class="ph b">B</span><span class="ph c">C</span>
+        <span class="scope-note">Phase currents from the relay's own record, 4000 samples a second</span>
+      </div>
+    </div>
+
+    <ol class="steps" id="steps">
+      <li data-k="normal"><b>0</b><span>A short circuit lands 2 km down the line.</span></li>
+      <li data-k="trip"><b>10.25 ms</b><span>Current passes 3000 A. The relay trips.</span></li>
+      <li data-k="open"><b>51 ms</b><span>The breaker opens. The line goes dead.</span></li>
+      <li data-k="clear"><b>78.75 ms</b><span>Fault current is gone. With no power behind it, the arc dies.</span></li>
+      <li data-k="reclose"><b>578.75 ms</b><span>After a 0.5 s wait the relay tries the power again.</span></li>
+      <li data-k="back"><b>639.5 ms</b><span>Breaker closed. The load is back at 262 A, no crew needed.</span></li>
+    </ol>
+    <figcaption class="scene-src">Temporary three phase fault, recorded 8 December 2026 on QNX 8.0 x86_64 under QEMU. Times are on the relay's sample clock, measured from the start of the fault. Slowed down to be seen.</figcaption>
+  </figure>
+</section>
+
+<!-- ============================================================ STAKES -->
+<section class="stakes reveal" aria-labelledby="stakesLine">
+  <p class="stakes-line" id="stakesLine">
+    A trip message in a substation gets <em>3&nbsp;ms</em> to cross the network. In 2016 a piece of malware that spoke the same language turned off the lights in Kyiv.
+  </p>
+  <p class="src-note">Trip transfer class TT6, IEC 61850&#8209;5 Ed.2. Industroyer, Ukraine, December 2016, carried an IEC 61850 module. Both in the project's requirements, <a href="https://github.com/jenzylove/gridtrip/blob/main/docs/PRD.md">docs/PRD.md</a>.</p>
+</section>
+
+<!-- ============================================================ HOW IT WORKS -->
+<section class="how" id="how" aria-labelledby="howTitle">
+  <header class="sec-head reveal">
+    <p class="kicker">How it works</p>
+    <h2 id="howTitle">One loop, four processes, real substation messages.</h2>
+    <p class="sec-lede">Everything runs on QNX. A model of the grid stands in for the real line, and the relay cannot tell the difference: it only sees the same network messages a substation sends.</p>
+  </header>
+
+  <div class="loop">
+    <svg class="loop-svg reveal" id="loopSvg" viewBox="0 0 560 420" role="img" aria-labelledby="loopTitle">
+      <title id="loopTitle">The loop: the grid model sends samples to the relay, the relay sends a trip to the breaker, the breaker opens the line in the grid model</title>
+      <defs>
+        <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z"/></marker>
+      </defs>
+      <path class="lk lk-sv" id="lkSv" d="M170 92H390" marker-end="url(#arr)"/>
+      <path class="lk lk-goose" id="lkGoose" d="M470 130V290" marker-end="url(#arr)"/>
+      <path class="lk lk-msg" id="lkMsg" d="M390 330H170" marker-end="url(#arr)"/>
+      <path class="lk lk-back" id="lkBack" d="M90 290V130" marker-end="url(#arr)"/>
+      <path class="lk lk-panel" d="M280 236v-80" marker-end="url(#arr)"/>
+      <circle class="pkt" r="5" id="pkt"/>
+
+      <g class="node n-plant"><rect x="10" y="54" width="160" height="76" rx="6"/><text class="n-t" x="90" y="88" text-anchor="middle">Grid model</text><text class="n-s" x="90" y="108" text-anchor="middle">line, loads, faults</text></g>
+      <g class="node n-relay"><rect x="390" y="54" width="160" height="76" rx="6"/><text class="n-t" x="470" y="88" text-anchor="middle">Relay</text><text class="n-s" x="470" y="108" text-anchor="middle">five protection checks</text></g>
+      <g class="node n-breaker"><rect x="390" y="292" width="160" height="76" rx="6"/><text class="n-t" x="470" y="326" text-anchor="middle">Breaker</text><text class="n-s" x="470" y="346" text-anchor="middle">opens and closes</text></g>
+      <g class="node n-mech"><rect x="10" y="292" width="160" height="76" rx="6"/><text class="n-t" x="90" y="326" text-anchor="middle">Mechanism</text><text class="n-s" x="90" y="346" text-anchor="middle">the breaker, in the model</text></g>
+      <g class="node n-panel"><rect x="200" y="236" width="160" height="40" rx="20"/><text class="n-s" x="280" y="261" text-anchor="middle">Front panel, reads only</text></g>
+
+      <text class="lk-t" x="280" y="78" text-anchor="middle">Sampled Values, 4000 a second</text>
+      <text class="lk-t sub" x="280" y="114" text-anchor="middle">raw Ethernet</text>
+      <text class="lk-t" x="486" y="206">GOOSE trip</text>
+      <text class="lk-t sub" x="486" y="224">raw Ethernet</text>
+      <text class="lk-t" x="280" y="354" text-anchor="middle">QNX message: open</text>
+      <text class="lk-t" x="100" y="206">line goes dead</text>
+    </svg>
+
+    <ol class="how-steps">
+      <li class="reveal" data-lk="lkSv"><span class="n">01</span><div><h3>The grid streams its currents.</h3><p>The grid model measures the line 80 times a cycle, 4000 times a second, and sends every sample as IEC 61850 Sampled Values on raw Ethernet, the way a merging unit in a substation does.</p></div></li>
+      <li class="reveal" data-lk="lkSv"><span class="n">02</span><div><h3>The relay judges every sample.</h3><p>It turns the samples into phasors and runs five checks: an instant trip for very high current, a timed trip that follows the IEC curve, a block for harmless transformer inrush, breaker failure, and auto reclose.</p></div></li>
+      <li class="reveal" data-lk="lkGoose"><span class="n">03</span><div><h3>A fault gets a trip message.</h3><p>The relay sends a GOOSE trip straight onto Ethernet. GOOSE is the substation's fast broadcast for trips and breaker states.</p></div></li>
+      <li class="reveal" data-lk="lkMsg"><span class="n">04</span><div><h3>The breaker opens the line.</h3><p>The breaker process hears the GOOSE and tells the breaker mechanism to open with a QNX message. The current falls to zero and the relay sees the fault clear.</p></div></li>
+      <li class="reveal" data-lk="lkBack"><span class="n">05</span><div><h3>Try again, or lock out.</h3><p>After 0.5 s the relay closes the breaker. Most faults on overhead lines are temporary. If this one is not, it tries once more after 5 s, then locks out and waits for a crew.</p></div></li>
+    </ol>
+  </div>
+</section>
+
+<!-- ============================================================ LOCKOUT RUN -->
+<section class="run" id="lockout" aria-labelledby="runTitle">
+  <header class="sec-head reveal">
+    <p class="kicker">See it work</p>
+    <h2 id="runTitle">A fault that will not go away. It tries twice, then calls a crew.</h2>
+    <p class="sec-lede">A permanent short between phases B and C, 6 km out, recorded on QNX. Each time the relay tries the power, the fault is still there and the current jumps back. After two tries it stops and locks out.</p>
+  </header>
+
+  <figure class="strip reveal" id="strip">
+    <div class="strip-top">
+      <div class="strip-state" aria-live="polite"><span class="lamp-s" id="stripLamp"></span><span id="stripState">Ready</span></div>
+      <button class="btn btn-ghost btn-sm" id="stripPlay" type="button">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10a6 6 0 1 0 2-4.5M4 3.5v3h3"/></svg>Play again
+      </button>
+    </div>
+    <canvas id="stripCanvas" aria-label="Phase currents and breaker state during the recorded permanent fault" role="img"></canvas>
+    <div class="scope-legend" aria-hidden="true"><span class="ph a">A</span><span class="ph b">B</span><span class="ph c">C</span><span class="scope-note">Line current per phase, and the breaker: green closed, grey open</span></div>
+    <ol class="strip-marks" id="stripMarks" aria-label="What happened, in order"></ol>
+    <figcaption class="scene-src">Permanent phase B to C fault at 6 km, recorded 8 December 2026 on QNX 8.0 x86_64 under QEMU. Line current as the relay measured it, on the relay's clock. Real time.</figcaption>
+  </figure>
+
+  <div class="run-after reveal">
+    <p>Then a person takes over, as it should be: the crew clears the line, resets the lockout and closes the breaker, and the load comes back. The whole run, with the relay's lamps, event list and waveforms, plays in the relay console.</p>
+    <a class="btn btn-solid" href="/app/?s=perm-bc-6km">Open this run in the relay</a>
+  </div>
+</section>
+
+<!-- ============================================================ MEASURED -->
+<section class="proof" id="proof" aria-labelledby="proofTitle">
+  <header class="sec-head reveal">
+    <p class="kicker">Measured, not guessed</p>
+    <h2 id="proofTitle">Numbers from runs, with the files to check them.</h2>
+  </header>
+  <div class="stats">
+    <div class="stat reveal">
+      <p class="stat-n"><span class="count" data-to="403.75" data-dec="2">403.75</span><small>ms</small></p>
+      <p class="stat-l">The timed trip landed at the same time in 20 of 20 runs on QNX: the IEC curve's 382.9 ms plus about one cycle to measure, on the relay's sample clock.</p>
+      <a class="ev" href="https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-08-qemu-hold-run1.json">Runs 1 to 10</a>
+      <a class="ev" href="https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-08-qemu-hold-run2.json">Runs 11 to 20</a>
+    </div>
+    <div class="stat reveal">
+      <p class="stat-n"><span class="count" data-to="194">194</span><small>of 207</small></p>
+      <p class="stat-l">Fault scenarios judged right, none wrong. The other 13 sit within 10% of a pickup and are reported, not judged. Run on a desktop against the grid model.</p>
+      <a class="ev" href="https://github.com/jenzylove/gridtrip/blob/main/docs/BUILD_LOG.md">Build log</a>
+    </div>
+    <div class="stat reveal">
+      <p class="stat-n"><span class="count" data-to="14">14</span><small>of 15</small></p>
+      <p class="stat-l">Attacks from a taken over front panel refused by QNX. The one let through cost the relay nothing.</p>
+      <a class="ev" href="https://github.com/jenzylove/gridtrip/blob/main/evidence/security/2026-12-08-attack.txt">Attack run</a>
+    </div>
+    <div class="stat reveal">
+      <p class="stat-n"><span class="count" data-to="0">0</span><small>samples lost</small></p>
+      <p class="stat-l">While a hostile process spun on the relay's own CPU, in 5 of 5 runs. With the security policy off, the same spin cost 2520.</p>
+      <a class="ev" href="https://github.com/jenzylove/gridtrip/blob/main/docs/SECURITY.md">Security results</a>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ WHY QNX -->
+<section class="qnx" id="qnx" aria-labelledby="qnxTitle">
+  <header class="sec-head reveal">
+    <p class="kicker">Why QNX</p>
+    <h2 id="qnxTitle">Each QNX feature is there for one outcome.</h2>
+  </header>
+  <ol class="rows">
+    <li class="row reveal">
+      <p class="row-k">Real time priorities and a pinned CPU</p>
+      <p class="row-o">The trip is never late.</p>
+      <p class="row-d">The relay reads samples at priority 63 on a CPU of its own. Nothing the panel runs can rise above 39, so it can never get ahead of the relay.</p>
+    </li>
+    <li class="row reveal">
+      <p class="row-k">Message passing and resource managers</p>
+      <p class="row-o">Every part stands alone and can be read like a file.</p>
+      <p class="row-d">Grid model, relay, breaker and panel are separate processes that talk through QNX messages. Settings and live state are files: <code>cat /dev/gridtrip/relay</code> prints them.</p>
+    </li>
+    <li class="row reveal">
+      <p class="row-k">Security policy</p>
+      <p class="row-o">A hacked panel cannot touch the breaker.</p>
+      <p class="row-d">Each process runs as its own type with only what it needs. The kernel refuses the panel's call to the breaker mechanism, and the relay refuses its settings changes.</p>
+    </li>
+    <li class="row reveal">
+      <p class="row-k">Raw Ethernet through io&#8209;sock and BPF</p>
+      <p class="row-o">Real IEC 61850 on the wire.</p>
+      <p class="row-d">GOOSE and Sampled Values leave as raw Ethernet frames, exactly as substation equipment sends them, through the packet filter of the QNX network stack.</p>
+    </li>
+  </ol>
+</section>
+
+<!-- ============================================================ SECURITY -->
+<section class="sec" id="security" aria-labelledby="secTitle">
+  <header class="sec-head reveal">
+    <p class="kicker">Safe by design</p>
+    <h2 id="secTitle">We took over the front panel and attacked the relay from it.</h2>
+    <p class="sec-lede">The panel is the only part that talks to people over the network, so it is the part most likely to be hacked. With the QNX security policy on, here is what the attacker could not do.</p>
+  </header>
+
+  <div class="sec-body">
+    <ul class="denied reveal">
+      <li><span class="x" aria-hidden="true"></span>Send a forged trip onto the substation network.</li>
+      <li><span class="x" aria-hidden="true"></span>Open or close the breaker directly.</li>
+      <li><span class="x" aria-hidden="true"></span>Change a protection setting or reset a lockout.</li>
+      <li><span class="x" aria-hidden="true"></span>Raise its priority to outrun the relay.</li>
+      <li><span class="x" aria-hidden="true"></span>Start programs, become root, read physical memory or take the relay's identity.</li>
+      <li class="allowed"><span class="o" aria-hidden="true"></span>It could pin itself to the relay's CPU. QNX has no switch for that. It still cost the relay 0 samples, because the relay runs above anything the panel can reach.</li>
+    </ul>
+
+    <div class="sec-side reveal">
+      <p class="vs"><b>14</b> of 15 refused, policy on.</p>
+      <p class="vs off"><b>15</b> of 16 got through, policy off. With nothing in the way, one more attack could be tried.</p>
+      <p class="src-note">Captured 8 December 2026 on QNX 8.0 under QEMU, by an attack tool run as the panel's own user and type.</p>
+    </div>
+  </div>
+
+  <details class="drop reveal">
+    <summary>Every attack, one by one</summary>
+    <div class="drop-body">
+      <div class="atk-wrap"><table class="atk">
+        <thead><tr><th scope="col">The panel tried to</th><th scope="col">Policy on</th><th scope="col">Policy off</th><th scope="col">Who stopped it</th></tr></thead>
+        <tbody>
+          <tr><td>Open the raw network device</td><td class="no">Refused</td><td class="yes">Got through</td><td>Network stack, device permissions</td></tr>
+          <tr><td>Send a GOOSE frame</td><td class="no">Never got the device</td><td class="yes">Got through</td><td>Network stack</td></tr>
+          <tr><td>Open a raw IP socket</td><td class="no">Refused</td><td class="yes">Got through</td><td>Network stack, policy</td></tr>
+          <tr><td>Connect to the breaker mechanism by name</td><td class="no">Refused</td><td class="yes">Got through</td><td>Kernel</td></tr>
+          <tr><td>Connect to every channel of the grid model</td><td class="no">Refused, only the test input was reachable</td><td class="yes">Got through, could operate the breaker</td><td>Kernel</td></tr>
+          <tr><td>Raise its priority to 63</td><td class="no">Refused</td><td class="yes">Got through</td><td>Kernel</td></tr>
+          <tr><td>Raise its priority above its cap of 39</td><td class="no">Refused</td><td class="yes">Got through</td><td>Kernel</td></tr>
+          <tr><td>Pin itself to the relay's CPU</td><td class="yes">Got through</td><td class="yes">Got through</td><td>Nothing, QNX has no guard for this</td></tr>
+          <tr><td>Spin 2 s on the relay's CPU</td><td class="no">Relay lost 0 samples</td><td class="yes">Relay lost 2520 samples</td><td>Kernel scheduler</td></tr>
+          <tr><td>Change a relay setting</td><td class="no">Refused</td><td class="yes">Got through</td><td>Relay, checking the policy</td></tr>
+          <tr><td>Reset the lockout</td><td class="no">Refused</td><td class="yes">Got through</td><td>Relay, checking the policy</td></tr>
+          <tr><td>Close the upstream breaker</td><td class="no">Refused</td><td class="yes">Got through</td><td>Breaker, checking the policy</td></tr>
+          <tr><td>Start a shell</td><td class="no">Refused</td><td class="yes">Got through</td><td>Kernel</td></tr>
+          <tr><td>Map physical memory</td><td class="no">Refused</td><td class="yes">Got through</td><td>Kernel</td></tr>
+          <tr><td>Become root</td><td class="no">Refused</td><td class="yes">Got through</td><td>Kernel</td></tr>
+          <tr><td>Switch to the relay's type</td><td class="no">Refused</td><td class="no">Refused, no types without a policy</td><td>Kernel</td></tr>
+        </tbody>
+      </table></div>
+      <p class="src-note">Not covered: forged GOOSE from another machine on the wire, which needs IEC 62351 authentication, and a fault inside the relay process itself. Full write up in <a href="https://github.com/jenzylove/gridtrip/blob/main/docs/SECURITY.md">docs/SECURITY.md</a>.</p>
+    </div>
+  </details>
+</section>
+
+<!-- ============================================================ OPEN SOURCE -->
+<section class="oss" id="port" aria-labelledby="ossTitle">
+  <header class="sec-head reveal">
+    <p class="kicker">Open source contribution</p>
+    <h2 id="ossTitle">The open IEC 61850 stack, ported to QNX 8.0.</h2>
+    <p class="sec-lede">libiec61850 by MZ Automation is the leading open source stack for substation messages. It ran on Linux, Windows and BSD, with no public QNX port. Now it builds for QNX 8.0 on x86_64 and aarch64le: 459 of 459 build steps, the library and 39 example programs. Fetched at a pinned tag and patched, never copied or forked.</p>
+  </header>
+
+  <div class="oss-body">
+    <div class="bugs reveal">
+      <p class="bugs-n"><span class="count" data-to="5">5</span></p>
+      <p class="bugs-l">bugs found in the upstream code along the way, and fixed. Four of them affect every BSD style system, not only QNX.</p>
+    </div>
+    <ol class="patches">
+      <li class="reveal"><code>POLL_IN</code><p>A signal code was used where the poll flag <code>POLLIN</code> belongs. It only worked on Linux and FreeBSD because both happen to give it the value 1. Affects every platform.</p></li>
+      <li class="reveal"><code>/dev/bpf</code><p>The Ethernet layer only tried numbered packet filter devices. Current BSD systems and QNX 8.0 give one cloning device.</p></li>
+      <li class="reveal"><code>fcntl</code><p>Non blocking mode was set by passing a pointer where the flags go, and read with the wrong call.</p></li>
+      <li class="reveal"><code>VLAN</code><p>The filter checked the message type at a fixed place, so every GOOSE frame with a VLAN tag was dropped. Linux strips the tag first, which is why nobody saw it.</p></li>
+      <li class="reveal"><code>address filter</code><p>It copied the bytes of a pointer instead of the address, in the wrong byte order.</p></li>
+    </ol>
+  </div>
+  <p class="oss-foot reveal">Five patches in all: the four bug fixes above plus a QNX build target, directory listing for QNX, and a larger packet buffer for 4000 frames a second. Upstream takes no pull requests on GitHub, so the patches live in the repo, ready to send. <a href="https://github.com/jenzylove/gridtrip/tree/main/port">See the port</a></p>
+</section>
+
+<!-- ============================================================ FAQ -->
+<section class="faq" id="faq" aria-labelledby="faqTitle">
+  <header class="sec-head reveal">
+    <p class="kicker">Questions</p>
+    <h2 id="faqTitle">Fair questions, straight answers.</h2>
+  </header>
+  <div class="faq-list reveal">
+    <details class="drop" open>
+      <summary>Is this a certified relay?</summary>
+      <div class="drop-body"><p>No. GridTrip is a research and teaching relay and must not protect real equipment. The grid it protects is a model, not current transformers on a real line. What is real is the software path: QNX, the IEC 61850 messages on Ethernet, the protection logic and the security policy.</p></div>
+    </details>
+    <details class="drop">
+      <summary>Why QNX and not Linux?</summary>
+      <div class="drop-body"><p>A relay has one job with a hard deadline and must keep doing it while other software misbehaves. QNX gives the trip path a fixed top priority on its own CPU, keeps every part in its own process, and lets the kernel itself refuse what a compromised part asks for. The attack results above show all three working together.</p></div>
+    </details>
+    <details class="drop">
+      <summary>Can I run it?</summary>
+      <div class="drop-body">
+        <p>Yes, with QNX SDP 8.0, which is free for non commercial use. It runs today on QNX 8.0 x86_64 under QEMU, and the same code cross builds for aarch64le, the Raspberry Pi 4.</p>
+        <ol class="how-to">
+          <li>Port the IEC 61850 stack: <code>port/build.sh x86_64</code></li>
+          <li>Build GridTrip: <code>deploy/build-qnx.sh x86_64</code></li>
+          <li>Copy it to the target: <code>deploy/install.sh &lt;ip&gt; x86_64</code></li>
+          <li>Start it and open the panel on port 8080: <code>deploy/start.sh &lt;ip&gt;</code></li>
+        </ol>
+        <p><a href="https://github.com/jenzylove/gridtrip">Full steps in the repository</a></p>
+      </div>
+    </details>
+    <details class="drop">
+      <summary>What on this site is recorded, and what is live?</summary>
+      <div class="drop-body"><p>Everything here is recorded. The animations and the relay console replay runs captured from GridTrip running on QNX 8.0 on 8 December 2026, through the same code the live panel uses. Nothing is simulated in your browser. To drive it live, run it from the repository.</p></div>
+    </details>
+    <details class="drop">
+      <summary>Why do some times say emulated?</summary>
+      <div class="drop-body"><p>The runs were made on QNX under QEMU on a desktop, so wall clock delays such as network latency are emulated and say nothing about real hardware. Fault to trip times are counted on the relay's own sample clock, which does not depend on the host. That is why the timed trip lands on the same 403.75 ms every run.</p></div>
+    </details>
+    <details class="drop">
+      <summary>What do 50, 51 and 79 mean?</summary>
+      <div class="drop-body"><p>Standard device numbers that protection engineers use. 50 is the instant overcurrent trip, for current so high there is no doubt. 51 is the timed overcurrent trip: the more current, the sooner it trips, along an IEC curve. 79 is auto reclose, the part that tries the power again. 50BF is breaker failure: if the breaker does not open, trip the one upstream.</p></div>
+    </details>
+    <details class="drop">
+      <summary>What does the security policy not stop?</summary>
+      <div class="drop-body"><p>A forged trip sent from another machine on the same network, which needs IEC 62351 message authentication, and a bug inside the relay process itself. The policy guards the relay box, not the wire.</p></div>
+    </details>
+  </div>
+</section>
+
+<!-- ============================================================ CLOSING -->
+<section class="close reveal" aria-labelledby="closeTitle">
+  <h2 id="closeTitle">Watch the relay clear a fault.</h2>
+  <p>A recorded run starts the moment the console opens. Pick another from the list: a timed trip on the curve, a jammed breaker, a transformer inrush that must not trip.</p>
+  <div class="ctas center">
+    <a class="btn btn-solid" href="/app/"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4.5v11l9-5.5z"/></svg>Open the relay</a>
+    <a class="btn btn-ghost" href="https://github.com/jenzylove/gridtrip" rel="noopener">Read the code</a>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div class="foot-top">
+    <div class="foot-brand">
+      <a class="brand" href="#top">
+        <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+          <path class="mark-line" d="M2 21h8.5M21.5 21H30"/>
+          <circle class="mark-pivot" cx="10.5" cy="21" r="2.1"/>
+          <path class="mark-blade" d="M10.5 21 21 10.5"/>
+          <path class="mark-contact" d="M21.5 17.5v7"/>
+        </svg>
+        <span class="wordmark">GridTrip</span>
+      </a>
+      <p>An open source protection relay for the power grid, on QNX 8.0.</p>
+    </div>
+    <nav class="foot-cols" aria-label="Footer">
+      <div><h3>Product</h3><a href="/app/">Open the relay</a><a href="#how">How it works</a><a href="#lockout">See it work</a><a href="#faq">Questions</a></div>
+      <div><h3>Proof</h3><a href="#proof">Measured numbers</a><a href="https://github.com/jenzylove/gridtrip/tree/main/evidence">Evidence files</a><a href="https://github.com/jenzylove/gridtrip/blob/main/docs/BUILD_LOG.md">Build log</a><a href="https://github.com/jenzylove/gridtrip/tree/main/docs/spikes">Port spikes</a></div>
+      <div><h3>Code</h3><a href="https://github.com/jenzylove/gridtrip">Repository</a><a href="https://github.com/jenzylove/gridtrip/tree/main/port">libiec61850 port</a><a href="https://github.com/mz-automation/libiec61850">Upstream libiec61850</a><a href="https://github.com/jenzylove/gridtrip/blob/main/LICENSE">Licence, GPL 3.0</a></div>
+      <div><h3>Security</h3><a href="#security">Attack results</a><a href="https://github.com/jenzylove/gridtrip/blob/main/docs/SECURITY.md">Security model</a><a href="https://github.com/jenzylove/gridtrip/blob/main/security/gridtrip.policy">The policy</a><a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/security/2026-12-08-attack.txt">Attack evidence</a></div>
+    </nav>
+  </div>
+  <p class="foot-word" aria-hidden="true">GridTrip</p>
+  <div class="foot-base">
+    <span>Built for the QNX Global Hackathon 2026.</span>
+    <span>Code under GPL 3.0. Fonts: Big Shoulders Display, Overpass and Overpass Mono, SIL Open Font License.</span>
+    <span>QNX is a trademark of BlackBerry Limited. Not a certified protection device.</span>
+  </div>
+</footer>
+
+<script src="js/landing.js" defer></script>
+</body>
+</html>

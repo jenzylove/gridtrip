@@ -1,0 +1,392 @@
+/* GridTrip landing. Every animated value comes from assets/runs.json, which
+   site/landing/extract_runs.py cuts from runs recorded on QNX 8.0. */
+(function () {
+  'use strict';
+  const root = document.documentElement;
+  const $ = (id) => document.getElementById(id);
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const still = () => reduce.matches;
+  const css = (name) => getComputedStyle(root).getPropertyValue(name).trim();
+  const redraws = [];
+
+  /* ---------------------------------------------------------------- theme */
+  $('themeBtn').addEventListener('click', () => {
+    root.dataset.theme = root.dataset.theme === 'light' ? 'dark' : 'light';
+    try { localStorage.setItem('gt-theme', root.dataset.theme); } catch (e) { /* no storage */ }
+    document.querySelector('meta[name="theme-color"]').setAttribute('content', css('--bg'));
+    redraws.forEach((f) => f());
+  });
+
+  /* ------------------------------------------------------------------ nav */
+  const nav = $('nav');
+  const onScroll = () => nav.classList.toggle('scrolled', window.scrollY > 12);
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+  const links = [...document.querySelectorAll('.nav-links a')];
+  if ('IntersectionObserver' in window) {
+    const io = new IntersectionObserver((es) => {
+      es.forEach((e) => {
+        if (!e.isIntersecting) return;
+        links.forEach((a) => a.classList.toggle('on', a.getAttribute('href') === '#' + e.target.id));
+      });
+    }, { rootMargin: '-45% 0px -50% 0px' });
+    ['how', 'lockout', 'proof', 'qnx', 'security', 'faq'].forEach((id) => $(id) && io.observe($(id)));
+  }
+
+  /* --------------------------------------------------------- reveal, count */
+  const counted = new WeakSet();
+  function countUp(el) {
+    if (counted.has(el)) return;
+    counted.add(el);
+    const to = parseFloat(el.dataset.to), dec = +(el.dataset.dec || 0);
+    const fmt = (v) => v.toFixed(dec);
+    if (still() || to === 0) { el.textContent = fmt(to); return; }
+    const t0 = performance.now(), dur = 1400;
+    const step = (now) => {
+      const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 4);
+      el.textContent = fmt(to * e);
+      if (k < 1) requestAnimationFrame(step); else el.textContent = fmt(to);
+    };
+    el.textContent = fmt(0);
+    requestAnimationFrame(step);
+  }
+  const reveals = [...document.querySelectorAll('.reveal')];
+  // siblings that arrive together come in one after another
+  reveals.forEach((el) => {
+    const sib = [...el.parentElement.children].filter((c) => c.classList.contains('reveal'));
+    const i = sib.indexOf(el);
+    if (sib.length > 1 && i > 0) el.style.setProperty('--d', Math.min(i, 6) * 0.08 + 's');
+  });
+  function show(el) { el.classList.add('in'); el.querySelectorAll('.count').forEach(countUp); }
+  if ('IntersectionObserver' in window && !still()) {
+    const io = new IntersectionObserver((es) => {
+      es.forEach((e) => { if (e.isIntersecting) { show(e.target); io.unobserve(e.target); } });
+    }, { rootMargin: '0px 0px -12% 0px', threshold: 0.08 });
+    reveals.forEach((el) => io.observe(el));
+  } else reveals.forEach(show);
+
+  /* -------------------------------------------------------- canvas helper */
+  function fit(cv) {
+    const r = cv.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(1, Math.round(r.width)), h = Math.max(1, Math.round(r.height));
+    if (cv.width !== w * dpr || cv.height !== h * dpr) { cv.width = w * dpr; cv.height = h * dpr; }
+    const g = cv.getContext('2d');
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { g, w, h };
+  }
+  const monoFont = (px) => '600 ' + px + 'px "Overpass Mono", ui-monospace, monospace';
+
+  // run a frame loop only while the element is on screen and the tab is visible
+  function onScreen(el, cb) {
+    let vis = false;
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver((es) => { vis = es[0].isIntersecting; cb(vis && !document.hidden); }, { threshold: 0.01 }).observe(el);
+    } else { vis = true; cb(true); }
+    document.addEventListener('visibilitychange', () => cb(vis && !document.hidden));
+  }
+
+  /* ================================================================ HERO */
+  function hero(H) {
+    const scene = $('scene'), sld = $('sld'), cv = $('scope');
+    const W = H.wave, fs = W.fs, F = W.fault_at_ms, M = H.marks_ms;
+    const recEnd = W.ia.length / fs * 1000;          // 200 ms of the relay's record
+    const steps = [...$('steps').children];
+    const after = Math.round(H.load_after_a.reduce((a, b) => a + b, 0) / 3 * 10) / 10;
+
+    // km ticks on the line: 0 to 10 km between x 220 and 580
+    const ticks = $('kmTicks'), ns = 'http://www.w3.org/2000/svg';
+    for (let k = 0; k <= 10; k += 2) {
+      const x = 220 + k * 36;
+      const l = document.createElementNS(ns, 'line');
+      l.setAttribute('x1', x); l.setAttribute('x2', x); l.setAttribute('y1', 162); l.setAttribute('y2', 170);
+      const t = document.createElementNS(ns, 'text');
+      t.setAttribute('x', x); t.setAttribute('y', 184); t.setAttribute('text-anchor', 'middle');
+      t.textContent = k + (k === 10 ? ' km' : '');
+      ticks.append(l, t);
+    }
+
+    // display time (s) -> fault time (ms). Slowed so the milliseconds can be seen.
+    const SEG = [
+      [0.0, 2.4, -F, 0],                                  // load current before the fault
+      [2.4, 3.6, 0, M.TRIP],                              // fault to trip
+      [3.6, 5.2, M.TRIP, M.BREAKER_OPEN],                 // trip to breaker open
+      [5.2, 6.2, M.BREAKER_OPEN, M.FAULT_CLEARED],        // arc dies
+      [6.2, 6.9, M.FAULT_CLEARED, recEnd - F],            // end of the record window
+      [6.9, 9.4, recEnd - F, M.RECLOSE],                  // the 0.5 s wait
+      [9.4, 10.6, M.RECLOSE, M.BREAKER_CLOSED],           // reclose to closed
+      [10.6, 14.6, M.BREAKER_CLOSED, M.BREAKER_CLOSED]    // power back, hold
+    ];
+    const LOOP = 15.2;
+    const faultTime = (d) => {
+      for (const [a, b, x, y] of SEG) if (d < b) return x + (y - x) * Math.max(0, (d - a) / (b - a));
+      return M.BREAKER_CLOSED;
+    };
+    // one cycle rms (80 samples) ending at record time r, as the relay measures it
+    const rms = (r) => {
+      const i = Math.min(W.ia.length, Math.floor(r / 1000 * fs)), n = fs / 50, j0 = Math.max(0, i - n);
+      if (i - j0 < n / 2) return null;
+      let best = 0;
+      for (const ph of [W.ia, W.ib, W.ic]) { let s = 0; for (let j = j0; j < i; j++) s += ph[j] * ph[j]; best = Math.max(best, Math.sqrt(s / (i - j0))); }
+      return best;
+    };
+    const fmtMs = (v) => (Math.abs(v) < 100 ? v.toFixed(2) : v.toFixed(1)).replace(/\.?0+$/, '') + ' ms';
+
+    let ft = M.BREAKER_CLOSED;
+    function setState(t) {
+      ft = t;
+      const r = t + F;
+      const faulted = t >= 0 && t < M.BREAKER_OPEN;
+      const open = t >= M.BREAKER_OPEN && t < M.BREAKER_CLOSED;
+      sld.classList.toggle('faulted', faulted);
+      sld.classList.toggle('arc', t >= 0 && t < M.FAULT_CLEARED);
+      sld.classList.toggle('open', open);
+      sld.classList.toggle('dead', open);
+      sld.classList.toggle('tripped', t >= M.TRIP && t < M.BREAKER_OPEN + 60);
+      sld.classList.toggle('closing', t >= M.RECLOSE && t < M.BREAKER_CLOSED + 120);
+      $('brkLabel').textContent = open ? 'Q1 open' : 'Q1 closed';
+      $('gooseLabel').textContent = t >= M.RECLOSE ? 'close' : 'trip';
+      let k = -1, phase = 'normal';
+      if (t >= 0) { k = 0; phase = 'fault'; }
+      if (t >= M.TRIP) { k = 1; phase = 'trip'; }
+      if (t >= M.BREAKER_OPEN) { k = 2; phase = 'open'; }
+      if (t >= M.FAULT_CLEARED) { k = 3; phase = 'dead'; }
+      if (t >= M.RECLOSE) { k = 4; phase = 'reclose'; }
+      if (t >= M.BREAKER_CLOSED) { k = 5; phase = 'back'; }
+      scene.dataset.phase = phase;
+      steps.forEach((li, i) => {
+        li.classList.toggle('on', i === k || (k < 0 && i === 0));
+        li.classList.toggle('done', i < k);
+        li.classList.toggle('bad', i <= 2);
+      });
+      // readout: current before the fault and after the reclose, time from the fault in between
+      const lab = $('sClockLabel'), val = $('sClock');
+      if (t < 0) { const a = rms(r); lab.textContent = 'Line current'; val.textContent = (a == null ? Math.round(H.load_before_a[0]) : Math.round(a)) + ' A'; }
+      else if (t < M.BREAKER_CLOSED) {
+        if (t >= M.FAULT_CLEARED && t < M.RECLOSE) { lab.textContent = 'Line dead, waiting'; val.textContent = fmtMs(t); }
+        else { lab.textContent = 'Since the fault'; val.textContent = fmtMs(t); }
+      } else { lab.textContent = 'Back in service'; val.textContent = Math.round(after) + ' A'; }
+    }
+
+    function drawScope() {
+      const { g, w, h } = fit(cv);
+      const c = { a: css('--pa'), b: css('--pb'), c: css('--pc'), rule: css('--rule'), ink3: css('--ink-3'), ink4: css('--ink-4'), fault: css('--fault'), live: css('--live') };
+      g.clearRect(0, 0, w, h);
+      const top = 16, bot = h - 4, mid = (top + bot) / 2, amp = (bot - top) / 2, A = 9000;
+      const X = (ms) => (ms / recEnd) * w, Y = (a) => mid - (a / A) * amp;
+      g.strokeStyle = c.rule; g.lineWidth = 1;
+      g.beginPath();
+      for (let ms = 0; ms <= recEnd; ms += 20) { g.moveTo(Math.round(X(ms)) + .5, top); g.lineTo(Math.round(X(ms)) + .5, bot); }
+      for (const a of [-8000, -4000, 0, 4000, 8000]) { g.moveTo(0, Math.round(Y(a)) + .5); g.lineTo(w, Math.round(Y(a)) + .5); }
+      g.stroke();
+      g.fillStyle = c.ink4; g.font = monoFont(9.5); g.textBaseline = 'middle';
+      g.fillText('+8 kA', 4, Y(8000) - 7); g.fillText('−8 kA', 4, Y(-8000) + 8);
+      const r = Math.min(recEnd, ft + F);
+      const n = Math.max(0, Math.min(W.ia.length, Math.floor(r / 1000 * fs)));
+      // markers that have been reached
+      const mk = [[F, 'fault', c.fault], [F + M.TRIP, 'trip ' + M.TRIP + ' ms', c.fault], [F + M.BREAKER_OPEN, 'open ' + M.BREAKER_OPEN + ' ms', c.ink3]];
+      g.setLineDash([3, 4]); g.lineWidth = 1.2;
+      mk.forEach(([ms, label, col], i) => {
+        if (r < ms) return;
+        const x = Math.round(X(ms)) + .5;
+        g.strokeStyle = col; g.beginPath(); g.moveTo(x, top - 6); g.lineTo(x, bot); g.stroke();
+        g.fillStyle = col; g.font = monoFont(10); g.textBaseline = 'top';
+        g.fillText(label, x + 4, i === 2 ? top - 8 + 2 : top - 8 + (i === 1 ? 12 : 0) + 2);
+      });
+      g.setLineDash([]);
+      g.lineJoin = 'round'; g.lineWidth = 1.7;
+      [[W.ic, c.c], [W.ib, c.b], [W.ia, c.a]].forEach(([arr, col]) => {
+        g.strokeStyle = col; g.beginPath();
+        for (let i = 0; i < n; i++) { const x = X(i * 1000 / fs), y = Y(arr[i]); if (i) g.lineTo(x, y); else g.moveTo(x, y); }
+        g.stroke();
+      });
+      if (r < recEnd && n > 0) {   // the write head
+        const x = X(r);
+        g.fillStyle = c.live; g.globalAlpha = .9; g.fillRect(x - 1, top, 2, bot - top); g.globalAlpha = 1;
+      }
+    }
+    redraws.push(drawScope);
+
+    let raf = 0, t0 = 0, running = false;
+    function frame(now) {
+      if (!t0) t0 = now;
+      const d = ((now - t0) / 1000) % LOOP;
+      setState(faultTime(d));
+      drawScope();
+      raf = requestAnimationFrame(frame);
+    }
+    function endState() { setState(M.BREAKER_CLOSED); drawScopeFull(); }
+    function drawScopeFull() { const keep = ft; ft = recEnd; drawScope(); ft = keep; }
+    function run(on) {
+      if (still()) { cancelAnimationFrame(raf); running = false; endState(); return; }
+      if (on && !running) { running = true; t0 = 0; raf = requestAnimationFrame(frame); }
+      else if (!on && running) { running = false; cancelAnimationFrame(raf); }
+    }
+    onScreen(scene, run);
+    window.addEventListener('resize', () => { if (!running) still() ? endState() : drawScope(); });
+    if (still()) endState(); else { setState(-F); drawScope(); }
+    reduce.addEventListener && reduce.addEventListener('change', () => run(true));
+  }
+
+  /* ================================================== LOCKOUT, recorded strip */
+  function strip(L) {
+    const fig = $('strip'), cv = $('stripCanvas'), stateEl = $('stripState'), ol = $('stripMarks');
+    const P = L.points, X0 = -1000, X1 = 8600;
+    const dead = L.dead_ns.map((v) => v / 1e9);
+    const trips = L.marks.filter((m) => m.type === 'TRIP');
+    const recl = L.marks.filter((m) => m.type === 'RECLOSE');
+    const lock = L.marks.find((m) => m.type === 'LOCKOUT');
+    const sec = (ms) => (ms / 1000).toFixed(2).replace(/0$/, '') + ' s';
+    const items = [
+      { t: trips[0].t, cls: 't', when: sec(trips[0].t), text: 'Timed trip. The breaker opens.' },
+      { t: recl[0].t, cls: 'r', when: sec(recl[0].t), text: 'After ' + dead[0] + ' s, it tries the power. The fault is still there.' },
+      { t: trips[1].t, cls: 't', when: sec(trips[1].t), text: 'Trips again.' },
+      { t: recl[1].t, cls: 'r', when: sec(recl[1].t), text: 'After ' + dead[1] + ' s, a second try. Still there.' },
+      { t: lock.t, cls: 't', when: sec(lock.t), text: 'Third trip. Locked out, a crew is called.' }
+    ];
+    ol.replaceChildren(...items.map((it) => {
+      const li = document.createElement('li'); li.className = it.cls;
+      const b = document.createElement('b'); b.textContent = it.when;
+      li.append(b, document.createTextNode(it.text)); return li;
+    }));
+    const lis = [...ol.children];
+    let ymax = 0;
+    P.forEach((p) => { if (p[0] <= X1) ymax = Math.max(ymax, p[1], p[2], p[3]); });
+    ymax = Math.ceil(ymax / 500) * 500 + 250;
+
+    const at = (t) => { let k = 0; for (let i = 0; i < P.length && P[i][0] <= t; i++) k = i; return P[k]; };
+    function label(t) {
+      if (t < 0) return ['ok', 'In service'];
+      if (t >= lock.t) return ['lock', 'Locked out. Calling a crew'];
+      const p = at(t), closed = p[4] === 1, imax = Math.max(p[1], p[2], p[3]);
+      if (p[5] === 'READY') return imax > 400 ? ['bad', 'Fault. Timing it on the curve'] : ['ok', 'In service'];
+      if (p[5] === 'DEAD') return closed ? ['bad', 'Trip sent'] : ['dead', 'Line dead. Waiting to try again'];
+      if (p[5] === 'RECLAIM') return closed ? (imax > 400 ? ['bad', 'Power on. Fault still there'] : ['ok', 'Power on']) : ['dead', 'Closing the breaker'];
+      if (p[5] === 'LOCKOUT') return ['lock', 'Locked out. Calling a crew'];
+      return ['ok', 'In service'];
+    }
+
+    let T = X1;
+    function draw() {
+      const { g, w, h } = fit(cv);
+      const c = { a: css('--pa'), b: css('--pb'), c: css('--pc'), rule: css('--rule'), ink2: css('--ink-2'), ink3: css('--ink-3'), ink4: css('--ink-4'), fault: css('--fault'), live: css('--live'), dead: css('--dead') };
+      g.clearRect(0, 0, w, h);
+      const padL = 52, padR = 8, bandY = 6, bandH = 12, top = bandY + bandH + 30, bot = h - 26;
+      const X = (t) => padL + (t - X0) / (X1 - X0) * (w - padL - padR), Y = (a) => bot - a / ymax * (bot - top);
+      // grid and axis
+      g.strokeStyle = c.rule; g.lineWidth = 1; g.beginPath();
+      for (let a = 0; a <= ymax; a += 500) { g.moveTo(padL, Math.round(Y(a)) + .5); g.lineTo(w - padR, Math.round(Y(a)) + .5); }
+      g.stroke();
+      g.fillStyle = c.ink4; g.font = monoFont(10); g.textBaseline = 'middle'; g.textAlign = 'right';
+      for (let a = 0; a <= ymax; a += 1000) g.fillText(a === 0 ? '0 A' : (a / 1000) + ' kA', padL - 8, Y(a));
+      g.textAlign = 'center'; g.textBaseline = 'top';
+      for (let s = 0; s <= 8; s += (w < 600 ? 2 : 1)) g.fillText(s + ' s', X(s * 1000), bot + 9);
+      g.textAlign = 'left';
+      // breaker band
+      g.fillStyle = c.ink3; g.textBaseline = 'middle'; g.font = monoFont(10);
+      g.fillText('Breaker', 0, bandY + bandH / 2);
+      const tEnd = Math.min(T, X1);
+      for (let i = 0; i < P.length - 1; i++) {
+        const a = Math.max(P[i][0], X0), b = Math.min(P[i + 1][0], tEnd);
+        if (b <= a) continue;
+        g.fillStyle = P[i][4] === 1 ? c.live : c.dead;
+        g.fillRect(X(a), bandY, Math.max(1, X(b) - X(a)), bandH);
+      }
+      // events reached
+      L.marks.forEach((m) => {
+        if (m.t > tEnd || m.t > X1 || !(m.type === 'TRIP' || m.type === 'RECLOSE')) return;
+        const x = Math.round(X(m.t)) + .5, col = m.type === 'TRIP' ? c.fault : c.live;
+        g.strokeStyle = col; g.setLineDash([3, 4]); g.lineWidth = 1.2;
+        g.beginPath(); g.moveTo(x, bandY + bandH + 4); g.lineTo(x, bot); g.stroke(); g.setLineDash([]);
+        if (w < 600) return;   // narrow: the list under the chart names each event
+        g.fillStyle = col; g.font = monoFont(10.5); g.textBaseline = 'top';
+        const txt = m.type === 'TRIP' ? (m === lock || Math.abs(m.t - lock.t) < 1 ? 'trip, lockout' : 'trip') : 'try';
+        g.fillText(txt, x + 4, bandY + bandH + 8);
+      });
+      // phase currents as the relay measured them
+      g.lineWidth = 2; g.lineJoin = 'round';
+      [[1, c.a], [2, c.b], [3, c.c]].forEach(([k, col]) => {
+        g.strokeStyle = col; g.beginPath(); let first = true;
+        for (const p of P) {
+          if (p[0] < X0) continue;
+          if (p[0] > tEnd) break;
+          const x = X(p[0]), y = Y(p[k]);
+          if (first) { g.moveTo(x, y); first = false; } else g.lineTo(x, y);
+        }
+        g.stroke();
+      });
+      if (T < X1) { g.fillStyle = c.ink2; g.fillRect(X(T) - 1, top - 8, 2, bot - top + 8); }
+    }
+    redraws.push(draw);
+
+    function setT(t) {
+      T = t;
+      const [s, txt] = label(Math.min(t, X1));
+      fig.dataset.s = s; stateEl.textContent = txt;
+      lis.forEach((li, i) => li.classList.toggle('done', t >= items[i].t));
+      draw();
+    }
+    let raf = 0, start = 0, played = false, vis = false;
+    const DUR = X1 - X0;   // real time: one second of the run is one second here
+    function frame(now) {
+      if (!start) start = now;
+      const t = X0 + (now - start);
+      setT(Math.min(t, X1));
+      if (t < X1 && vis) raf = requestAnimationFrame(frame); else raf = 0;
+    }
+    function play() { cancelAnimationFrame(raf); start = 0; played = true; raf = requestAnimationFrame(frame); }
+    $('stripPlay').addEventListener('click', () => { if (still()) { setT(X1); return; } play(); });
+    onScreen(cv, (on) => {
+      vis = on;
+      if (still()) { setT(X1); return; }
+      if (on && !played) play();
+      else if (on && raf === 0 && T < X1) { start = performance.now() - (T - X0); raf = requestAnimationFrame(frame); }
+    });
+    window.addEventListener('resize', draw);
+    setT(still() ? X1 : X0);
+    void DUR;
+  }
+
+  /* ============================================== how it works: the loop */
+  function loop() {
+    const svg = $('loopSvg'); if (!svg) return;
+    const order = ['lkSv', 'lkGoose', 'lkMsg', 'lkBack'];
+    const paths = order.map((id) => $(id));
+    const lens = paths.map((p) => p.getTotalLength());
+    const pkt = $('pkt');
+    const lis = [...document.querySelectorAll('.how-steps li')];
+    const per = 1300;
+    let raf = 0, t0 = 0, on = false;
+    function setLink(i) {
+      paths.forEach((p, j) => p.classList.toggle('on', j === i));
+      lis.forEach((li) => li.classList.toggle('hot', li.dataset.lk === order[i]));
+      pkt.classList.toggle('red', order[i] === 'lkGoose');
+    }
+    function frame(now) {
+      if (!t0) t0 = now;
+      const e = (now - t0) % (per * 4), i = Math.floor(e / per), k = (e % per) / per;
+      const pt = paths[i].getPointAtLength(lens[i] * k);
+      pkt.setAttribute('cx', pt.x); pkt.setAttribute('cy', pt.y);
+      setLink(i);
+      raf = requestAnimationFrame(frame);
+    }
+    function run(v) {
+      if (still()) { cancelAnimationFrame(raf); on = false; pkt.style.display = 'none'; paths.forEach((p) => p.classList.add('on')); return; }
+      if (v && !on) { on = true; t0 = 0; raf = requestAnimationFrame(frame); }
+      else if (!v && on) { on = false; cancelAnimationFrame(raf); }
+    }
+    onScreen(svg, run);
+  }
+  loop();
+
+  /* --------------------------------------------------------------- data */
+  fetch('assets/runs.json').then((r) => (r.ok ? r.json() : Promise.reject(new Error('no data'))))
+    .then((d) => {
+      const go = () => { hero(d.hero); strip(d.lockout); };
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(go); else go();
+    })
+    .catch(() => {
+      // without the recording the page still reads: the steps are in the page text
+      $('steps').querySelectorAll('li').forEach((li) => li.classList.add('done'));
+      $('strip').hidden = true;
+    });
+})();
