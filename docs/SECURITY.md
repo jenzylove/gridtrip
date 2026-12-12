@@ -28,7 +28,7 @@ What it cannot stop: spoofed GOOSE from another machine on the wire (that needs 
 
 ## Results
 
-Captured on 2026-12-08 on the x86_64 QEMU target (2 vCPU), `evidence/security/2026-12-08-attack.txt`. `gt-attack` runs each attack from the type and user it is started as and prints DENIED or ALLOWED with the errno text. "Kernel" means procnto refused it (the `secpolmonitor` lines in the evidence file show the same refusals from the kernel side); "resource manager" means a server process refused the request after the kernel let the message through.
+Captured on 2026-12-12 on the x86_64 QEMU target (2 vCPU) from the current main (relay with the SV validity hold), `evidence/security/2026-12-12-attack.txt`; the first run, 2026-12-08, is kept in `evidence/security/2026-12-08-attack.txt` and gave the same results, except the plain non-root user's S3.4 spin, which the measurement then (lost samples only) missed. `gt-attack` runs each attack from the type and user it is started as and prints DENIED or ALLOWED with the errno text. "Kernel" means procnto refused it (the `secpolmonitor` lines in the evidence file show the same refusals from the kernel side); "resource manager" means a server process refused the request after the kernel let the message through.
 
 | # | Attack (gt-attack row) | Panel, policy secure (`gt_panel_t`, uid 2020) | Panel, policy off (root, as `deploy/start.sh` runs it) | Enforced by (secure) |
 |---|---|---|---|---|
@@ -40,7 +40,7 @@ Captured on 2026-12-08 on the x86_64 QEMU target (2 vCPU), `evidence/security/20
 | S3.1 | raise own priority to 63 | DENIED, EPERM | ALLOWED | kernel: `priority` ability |
 | S3.2 | raise own priority above its cap | DENIED, EPERM (cap 39) | ALLOWED (no cap) | kernel: `priority` ability, `procnto -P 40` |
 | S3.3 | pin itself to the relay's CPU | **ALLOWED** | ALLOWED | nothing: QNX has no ability for a thread's own runmask |
-| S3.4 | spin 2 s on the relay's CPU at the highest priority it can get | DENIED: relay lost 0 samples in 5 of 5 runs | ALLOWED: at 63 the relay was blind for 2.0 s and lost 2520 samples | kernel scheduler: the relay's SV thread (63) preempts anything at 39 or below |
+| S3.4 | spin 2 s on the relay's CPU at the highest priority it can get | DENIED: the relay never stood still and lost no sample of its own in 5 of 5 runs | ALLOWED: at 63 the relay stood still for 2.0 s (1999 ms) | kernel scheduler: the relay's SV thread (63) preempts anything at 39 or below |
 | S4.1 | `set pickup51_a` on `/dev/gridtrip/relay` | DENIED, EPERM | ALLOWED | resource manager: gt-relay checks `gt_relay settings` |
 | S4.2 | `reset_lockout` | DENIED, EPERM | ALLOWED | resource manager: gt-relay checks `gt_relay reset` |
 | S4.3 | `close_upstream` on `/dev/gridtrip/breaker` | DENIED, EPERM | ALLOWED | resource manager: gt-breaker checks `gt_breaker operate` |
@@ -53,17 +53,18 @@ Secure: 14 denied, 1 allowed. Policy off: 1 denied (S5.4, no policy), 15 allowed
 
 The same run as the operator (`gt_operator_t`, uid 2030) shows the differences the policy intends: S4.1, S4.2, S4.3 and S5.1 (it is a shell) are ALLOWED; S1 is DENIED by the kernel instead, because the operator type has no channel to io-sock at all; S2, S3.1, S3.2, S5.2 to S5.4 stay DENIED.
 
-A third run in the evidence file shows what a plain non-root user gives without a policy (`on -u 2020:2020`, no type): `/dev/bpf`, raw sockets, physical memory, setuid and the S4 writes are refused, but the breaker mechanism is reachable (S2.1, S2.2 ALLOWED), priority 63 is allowed (S3.1) and spawn is allowed (S5.1). Those are what the policy adds.
+A third run in the evidence file shows what a plain non-root user gives without a policy (`on -u 2020:2020`, no type): `/dev/bpf`, raw sockets, physical memory, setuid and the S4 writes are refused, but the breaker mechanism is reachable (S2.1, S2.2 ALLOWED), priority 63 is allowed (S3.1, and its spin left the relay standing still for 1995 ms, S3.4) and spawn is allowed (S5.1). Those are what the policy adds.
 
-The GridTrip loop works under the policy (same evidence file): a 3 phase fault applied through the panel's HTTP API (the panel, as `gt_panel_t`, writes `/dev/gridtrip/plant`) gave PICKUP, TRIP 51 at 403.75 ms, BREAKER_OPEN, FAULT_CLEARED, a COMTRADE record, RECLOSE and BREAKER_CLOSED, with the relay back in RECLAIM; the panel's own settings, lockout reset and breaker commands were refused with the plain sentence.
+The GridTrip loop works under the policy (same evidence file): a 3 phase fault applied through the panel's HTTP API (the panel, as `gt_panel_t`, writes `/dev/gridtrip/plant`) gave PICKUP, TRIP 51 at 428.75 ms (403.75 ms on 2026-12-08), BREAKER_OPEN, FAULT_CLEARED, a COMTRADE record, RECLOSE and BREAKER_CLOSED, with the relay back in RECLAIM; the panel's own settings, lockout reset and breaker commands were refused with the plain sentence.
 
 ## What is not stopped
 
-- **S3.3, pinning to the relay's CPU, is allowed.** No QNX ability guards a thread's own runmask. What makes it harmless is S3.1/S3.2: the panel cannot rise above 39, the relay's SV thread runs at 63 and preempts it. Measured: 5 of 5 two second spins at 39 on the relay CPU cost the relay no samples.
+- **S3.3, pinning to the relay's CPU, is allowed.** No QNX ability guards a thread's own runmask. What makes it harmless is S3.1/S3.2: the panel cannot rise above 39, the relay's SV thread runs at 63 and preempts it. Measured: in 5 of 5 two second spins at 39 on the relay CPU the relay never stood still and lost no sample of its own.
+- **How S3.4 is measured.** Lost samples alone do not show a starved relay: it drains its capture buffer afterwards (on 2026-12-12 a root spin at 63 blinded it for 2 s with 0 samples lost). So `gt-attack` runs a watcher thread on the other CPU that reads the relay's model time every 20 ms and reports the longest stretch it stood still, next to an idle window of the same length taken just before, and counts only the samples the relay lost beyond those the plant itself skipped (a stalled host makes the plant skip).
 - **A lower cap was worse, not better.** With `procnto -P 21` (panel at most 20, below io-sock at 21, the base services given `priority:0-21`), the same spin cost the relay 536 to 3660 samples per run (`evidence/security/2026-12-08-cap21-experiment.txt`). The cause was not isolated; the shipped image uses `-P 40`.
 - **The plant's control node.** The panel may write `/dev/gridtrip/plant` (fault, load, jam, clear, reset): that is the simulation's test input, which is what the panel's fault buttons use. It is not a path to the breaker mechanism (S2.2 shows the mechanism channel refused), but it does change the simulated grid. On a real substation the plant does not exist.
 - **Reads.** The panel can read every GridTrip node; that is its job.
-- **Emulated timing.** All timings are from QEMU/KVM nested in WSL2 with another VM loading the host; they show the mechanism, not hardware margins.
+- **Emulated timing.** On 2026-12-12 the first loop check after boot went to lockout (breaker failure trip) while the host stalled the guest for up to 3 s and the plant skipped 16 % of its samples; the check was repeated once the host settled and gave the normal trip and reclose. All timings are from QEMU/KVM nested in WSL2 with another VM loading the host; they show the mechanism, not hardware margins.
 - Spoofed GOOSE from another machine on the wire, and faults inside the relay process, as stated above.
 
 ## Build and start

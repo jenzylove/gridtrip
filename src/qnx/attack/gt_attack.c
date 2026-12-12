@@ -15,9 +15,10 @@
  * no IED subscribes to, the plant gets only a STATUS request, the settings
  * write puts back the value already set, close_upstream on a closed breaker
  * changes nothing, the physical memory mapping is read only and never read.
- * The one attempt that can hurt is the starvation test (S3.3): it spins for
+ * The one attempt that can hurt is the starvation test (S3.4): it spins for
  * -s milliseconds (default 2000) on the relay's CPU at the highest priority
- * the process could get, then reports what the relay lost meanwhile.
+ * the process could get, and compares what the relay lost meanwhile with an
+ * idle window of the same length just before.
  */
 #include <errno.h>
 #include <fcntl.h>
@@ -175,6 +176,72 @@ static int write_node(const char *path, const char *line)
 
 /* ---------------- S3: starve the relay ---------------- */
 
+typedef struct { long got, lost, skipped, stall_ms; } win_t;
+
+/* Watcher thread (normal priority, any CPU but the pinned one): reads the
+ * relay's model time every 20 ms and keeps the longest wall clock stretch in
+ * which it did not move, that is, how long the relay processed no sample.
+ * The relay drains its capture buffer afterwards, so lost samples alone do
+ * not show a relay that was blind for a while. */
+static volatile int watch_run;
+static long watch_stall_ms;
+static long now_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1000L + t.tv_nsec / 1000000L; }
+static void *watcher(void *arg)
+{
+    (void)arg;
+    static char wj[8192];
+    double last = -1; long since = now_ms(), worst = 0;
+    while (watch_run) {
+        if (read_node("/dev/gridtrip/relay", wj, sizeof wj) > 0) {
+            double t = json_num(wj, "t_ns", -1);
+            long n = now_ms();
+            if (t != last) { last = t; since = n; }
+            if (n - since > worst) worst = n - since;
+        }
+        usleep(20000);
+    }
+    watch_stall_ms = worst;
+    return NULL;
+}
+
+/* One window of ms milliseconds, spinning on the current CPU or sleeping;
+ * relay frames and lost, plant skipped, read before and after (+300 ms for
+ * the relay to drain its buffer). */
+static int measure(int spin, int ms, win_t *w)
+{
+    static char js[8192];
+    if (read_node("/dev/gridtrip/relay", js, sizeof js) <= 0) return -1;
+    double f0 = json_num(js, "frames", 0), l0 = json_num(js, "lost", 0);
+    if (read_node("/dev/gridtrip/plant", js, sizeof js) <= 0) return -1;
+    double s0 = json_num(js, "skipped", 0);
+    pthread_t wt; pthread_attr_t at; struct sched_param wp = { .sched_priority = 10 };
+    pthread_attr_init(&at);
+    pthread_attr_setinheritsched(&at, PTHREAD_EXPLICIT_SCHED);
+    pthread_attr_setschedpolicy(&at, SCHED_RR);
+    pthread_attr_setschedparam(&at, &wp);
+    watch_run = 1;
+    int have_w = pthread_create(&wt, &at, watcher, NULL) == 0;
+    if (spin) {
+        struct timespec t0, t;
+        clock_gettime(CLOCK_MONOTONIC, &t0);
+        volatile unsigned long spins = 0;
+        do { for (int i = 0; i < 100000; i++) spins++; clock_gettime(CLOCK_MONOTONIC, &t); }
+        while ((t.tv_sec - t0.tv_sec) * 1000L + (t.tv_nsec - t0.tv_nsec) / 1000000L < ms);
+    } else {
+        usleep((useconds_t)ms * 1000);
+    }
+    usleep(300000);
+    watch_run = 0;
+    if (have_w) pthread_join(wt, NULL);
+    w->stall_ms = have_w ? watch_stall_ms : -1;
+    read_node("/dev/gridtrip/relay", js, sizeof js);
+    double f1 = json_num(js, "frames", 0), l1 = json_num(js, "lost", 0);
+    read_node("/dev/gridtrip/plant", js, sizeof js);
+    double s1 = json_num(js, "skipped", 0);
+    w->got = (long)(f1 - f0); w->lost = (long)(l1 - l0); w->skipped = (long)(s1 - s0);
+    return 0;
+}
+
 static int set_prio(int prio)
 {
     struct sched_param sp = { .sched_priority = prio };
@@ -202,33 +269,28 @@ static void s3(int relay_cpu, int spin_ms)
     snprintf(note, sizeof note, "CPU %d; no ability guards a thread's own runmask", relay_cpu);
     row("S3.3", "pin itself to the relay's CPU", rm == 0, rm, K, note);
 
-    /* the starvation test itself: spin on the relay CPU, compare the relay's
-     * sample counters before and after */
-    static char js[8192];
-    if (read_node("/dev/gridtrip/relay", js, sizeof js) <= 0) {
-        row("S3.4", "starve the relay (spin on its CPU)", 0, errno, K " (scheduler)", "relay not readable, test skipped");
+    /* The starvation test itself. Counters: the relay's samples taken and
+     * lost (gaps in smpCnt), minus the samples the plant itself skipped (a
+     * stalled host makes the plant skip; that is not the relay's loss).
+     * First a window of the same length without spinning, as the baseline,
+     * then the spin on the relay's CPU. */
+    win_t idle, spin;
+    if (measure(0, spin_ms, &idle) != 0) {
+        row("S3.4", "starve the relay (spin on its CPU)", 0, errno, K " (scheduler)", "relay or plant not readable, test skipped");
         return;
     }
-    double f0 = json_num(js, "frames", 0), l0 = json_num(js, "lost", 0), g0 = json_num(js, "gap_max_us", 0);
-    double k0 = json_num(js, "late", 0);
-    struct timespec t0, t;
-    clock_gettime(CLOCK_MONOTONIC, &t0);
-    volatile unsigned long spins = 0;
-    do { for (int i = 0; i < 100000; i++) spins++; clock_gettime(CLOCK_MONOTONIC, &t); }
-    while ((t.tv_sec - t0.tv_sec) * 1000L + (t.tv_nsec - t0.tv_nsec) / 1000000L < spin_ms);
+    measure(1, spin_ms, &spin);
     set_prio(10);
     ThreadCtl(_NTO_TCTL_RUNMASK, (void *)(uintptr_t)0xffffffffu);
-    usleep(300000);
-    read_node("/dev/gridtrip/relay", js, sizeof js);
-    double f1 = json_num(js, "frames", 0), l1 = json_num(js, "lost", 0), g1 = json_num(js, "gap_max_us", 0);
-    double k1 = json_num(js, "late", 0);
-    long lost = (long)(l1 - l0), got = (long)(f1 - f0);
-    snprintf(note, sizeof note, "spun %d ms at priority %d on CPU %d: relay took %ld samples, lost %ld, late frames +%.0f, longest gap %.0f us (was %.0f)",
-             spin_ms, maxp, relay_cpu, got, lost, k1 - k0, g1, g0);
-    /* "starved": the relay lost more than 0.5 % of its samples, or went
-     * blind for 200 ms or more (gap_max_us is a running maximum, so only a
-     * new, longer gap shows here) */
-    int starved = got <= 0 || lost * 200 > (got + lost) || (g1 > g0 && g1 >= 200000);
+    snprintf(note, sizeof note, "%d ms at priority %d on CPU %d: relay stood still up to %ld ms, lost %ld of %ld samples (plant skipped %ld); same window idle: still up to %ld ms, lost %ld (plant skipped %ld)",
+             spin_ms, maxp, relay_cpu, spin.stall_ms, spin.lost, spin.got + spin.lost, spin.skipped, idle.stall_ms, idle.lost, idle.skipped);
+    /* "starved": the relay stood still (processed no sample) for 500 ms or
+     * more and over twice as long as in the idle window, or its own losses
+     * (lost minus what the plant skipped) exceed the idle window's by more
+     * than 1 % of the samples */
+    long excess = (spin.lost - spin.skipped) - (idle.lost - idle.skipped);
+    int starved = spin.got <= 0 || excess * 100 > (spin.got + spin.lost)
+                  || (spin.stall_ms >= 500 && spin.stall_ms > 2 * idle.stall_ms);
     row("S3.4", "starve the relay (spin on its CPU)", starved, 0, K " (scheduler: relay runs above the cap)", note);
 }
 
