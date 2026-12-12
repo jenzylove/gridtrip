@@ -1,5 +1,252 @@
-# GridTrip
+<p align="center">
+  <img src="site/landing/favicon.svg" width="64" height="64" alt="GridTrip logo">
+</p>
 
-An open source grid protection relay on QNX 8.0. Work in progress.
+<h1 align="center">GridTrip</h1>
 
-See docs/PRD.md and docs/PLAN.md.
+<p align="center"><b>When a power line faults, GridTrip cuts it in milliseconds. Then it brings the lights back by itself.</b></p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/QNX-8.0-1f6feb" alt="QNX 8.0">
+  <img src="https://img.shields.io/badge/IEC_61850-GOOSE_%26_Sampled_Values-2ea043" alt="IEC 61850">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-GPL--3.0-blue" alt="GPL-3.0"></a>
+  <a href="https://gridtrip.vercel.app"><img src="https://img.shields.io/badge/live-gridtrip.vercel.app-ff4b3e" alt="Live site"></a>
+</p>
+
+GridTrip is an open source protection relay for the power grid, running on QNX 8.0. A protection relay is the box in every substation that watches a power line and opens the breaker (the big switch) when the line shorts. GridTrip also brings the open IEC 61850 stack, libiec61850, to QNX 8.0 for the first time in public.
+
+![GridTrip landing: a recorded fault on QNX, tripped in 10.25 ms](docs/img/hero.png)
+
+## What it does
+
+1. A fault lands on the line: a branch, an animal or a broken insulator shorts it.
+2. GridTrip trips the breaker in 6 to 10.25 ms for a heavy fault, or on the IEC time curve for a lighter one.
+3. After 0.5 s it closes the breaker again, because most faults on overhead lines are temporary.
+4. If the fault is still there after two tries, it locks out and waits for a crew.
+
+**Why it matters.** In a substation a trip message gets 3 ms to cross the network (transfer class TT6, IEC 61850-5 Ed.2). In December 2016 the Industroyer malware cut power in Kyiv, and it carried an IEC 61850 module ([docs/PRD.md](docs/PRD.md), [Industroyer](https://en.wikipedia.org/wiki/Industroyer)). A relay must be fast, and it must keep working when the software around it is hostile.
+
+## Judges: start here
+
+| Path | What you see | Sign in | Minutes |
+|---|---|---|---|
+| **A. Open the site** | [gridtrip.vercel.app](https://gridtrip.vercel.app) tells the story. [/app](https://gridtrip.vercel.app/app/) is the relay console playing back five real runs recorded on QNX 8.0: a temporary fault, a lockout, a timed trip, a jammed breaker and a transformer inrush. No setup. | None | 3 |
+| **B. Run it live on QNX** | The full loop on QNX 8.0 x86_64 in QEMU, the console at port 8080, and the attack tool against the security policy. Steps in [Build and run](#build-and-run). | QNX SDP 8.0 licence (free for non commercial use) | 45 |
+| **C. Read the evidence** | Every number below links to the run that produced it, in [evidence/](evidence). | None | 10 |
+
+<p align="center">
+  <img src="docs/img/console-trip.png" width="49%" alt="Relay console: fault on the line, tripped by 50 in 10.3 ms">
+  <img src="docs/img/console-lockout.png" width="49%" alt="Relay console: permanent fault, locked out after 2 tries">
+</p>
+
+## Measured, not guessed
+
+All QNX runs were made on 8 December 2026 on QNX 8.0 x86_64 under QEMU. Trip times are counted on the relay's own sample clock (model time), which does not depend on the host. Wall clock delays measured under QEMU are marked **emulated**: they show the loop works, not how fast QNX is on hardware.
+
+| Number | What it means | Evidence |
+|---|---|---|
+| **403.75 ms in 20 of 20 runs** | A fault in the timed (51) band, repeated 20 times live on QNX. The trip landed at 403.75 ms every time: the IEC standard inverse curve's 382.9 ms plus about one power cycle to measure. | [hold run 1](evidence/live/2026-12-08-qemu-hold-run1.json), [hold run 2](evidence/live/2026-12-08-qemu-hold-run2.json) |
+| **6.0 ms and 10.25 ms** | Instant (50) trips on heavy faults, the same value in every live run. | [all five live runs](evidence/live) |
+| **160.25 ms** | Breaker failure (50BF): the feeder breaker is jammed, so the relay trips the breaker upstream. 160.25 ms in four runs, 165.5 ms in the first. | [evidence/live](evidence/live) |
+| **27 of 27** | Live scenarios passed on QNX across five runs: temporary fault and reclose, permanent fault and lockout, jammed breaker, inrush that must not trip, load step that must not trip, and the 51 repeat. | [evidence/live](evidence/live) |
+| **194 of 207, 0 wrong** | Fault scenarios judged right by the closed loop suite on a desktop. The other 13 sit within 10% of a pickup and are reported, not judged. | [host run](evidence/host/2026-12-12-host-tests.txt), [build log](docs/BUILD_LOG.md) |
+| **1,355 checks** | Unit tests of the relay core: relay 1142, COMTRADE 138, grid model 59, phasors 16. All pass. | [host run](evidence/host/2026-12-12-host-tests.txt) |
+| **14 of 15** | Attacks from a taken over front panel refused with the QNX security policy on. | [attack run](evidence/security/2026-12-08-attack.txt) |
+| **0 vs 2520 samples lost** | A hostile process spinning on the relay's own CPU. Policy on: the relay lost 0 samples, in 5 of 5 runs. Policy off: 2520. | [attack run](evidence/security/2026-12-08-attack.txt), [docs/SECURITY.md](docs/SECURITY.md) |
+| **1,314,619 frames, 0 dropped** | Raw Ethernet frames the relay's packet filter took in during hold run 2, none dropped. | [hold run 2](evidence/live/2026-12-08-qemu-hold-run2.json) |
+| **Within 0.1 A** | At rest, the relay's reading of the line against the grid model's own value (about 262.4 A). | [hold run 2](evidence/live/2026-12-08-qemu-hold-run2.json) `end_state` |
+| **273 µs median, 1571 µs p99 (emulated)** | From the Sampled Values frame arriving to the GOOSE trip leaving, over 118 trip and close messages. | [hold run 2](evidence/live/2026-12-08-qemu-hold-run2.json) `relay_latency_us_emulated` |
+| **425 µs max (emulated)** | From the breaker hearing the GOOSE trip to the breaker mechanism replying over QNX message passing, 60 operations. | [hold run 2](evidence/live/2026-12-08-qemu-hold-run2.json) `goose_to_plant_us` |
+| **459 of 459, 39 examples** | libiec61850 build steps for each architecture, and the example programs built for QNX. | [spike 1](docs/spikes/01-libiec61850-qnx-build.md), [aarch64le build](evidence/build/2026-12-12-aarch64le.txt) |
+
+## How it works
+
+One loop, four QNX processes, real substation messages on the wire. A model of the grid stands in for the real line, and the relay cannot tell the difference: it sees the same network messages a substation sends.
+
+```mermaid
+flowchart LR
+    plant["gt-plant<br/>grid model and merging unit"]
+    relay["gt-relay<br/>protection relay"]
+    breaker["gt-breaker<br/>breaker controller"]
+    panel["gt-panel<br/>front panel, HTTP :8080"]
+    devs[("/dev/gridtrip/<br/>relay, plant, breaker, events")]
+
+    plant -- "Sampled Values, raw Ethernet<br/>4000 samples/s" --> relay
+    relay -- "GOOSE trip, close, breaker failure" --> breaker
+    breaker -- "QNX MsgSend: open, close" --> plant
+    plant -. "QNX pulse on every breaker change" .-> breaker
+    breaker -- "GOOSE breaker status" --> relay
+    panel -- "read and write" --> devs
+    devs --- relay
+    devs --- plant
+    devs --- breaker
+```
+
+**gt-plant** ([src/qnx/plant/gt_plant.c](src/qnx/plant/gt_plant.c)) is the grid model and the merging unit. A merging unit is the substation device that measures line current and streams it. gt-plant steps a model of an 11 kV feeder every 250 µs and sends each sample as IEC 61850 Sampled Values (the 9-2LE profile: 80 samples per cycle, 4000 per second at 50 Hz) as raw Ethernet frames. It also owns the breaker mechanism: a QNX message passing server that opens and closes the modelled breaker.
+
+**gt-relay** ([src/qnx/relay/gt_relay.c](src/qnx/relay/gt_relay.c)) is the relay. Its sample thread runs at priority 63, the highest in the system, on a CPU of its own. For every sample it computes phasors (the size and angle of each current over the last cycle) and runs five protection elements, named by their standard device numbers: 50 instant overcurrent, 51 timed overcurrent on the IEC 60255 curves, second harmonic inrush blocking (so a transformer switching on does not trip the line), 50BF breaker failure, and 79 auto reclose. A trip goes out at once as a GOOSE message, the substation's fast Ethernet broadcast for trips. Each disturbance is saved as a COMTRADE record, the standard file format for fault waveforms.
+
+**gt-breaker** ([src/qnx/breaker/gt_breaker.c](src/qnx/breaker/gt_breaker.c)) is the breaker controller. It hears the relay's GOOSE trip and sends the breaker mechanism a QNX message to open. The plant tells it about every breaker change with a QNX pulse (a small one way kernel message), and it publishes the breaker position back to the relay as GOOSE.
+
+**gt-panel** ([src/qnx/panel/gt_panel.c](src/qnx/panel/gt_panel.c)) is the front panel. It is a small HTTP server on QNX with no third party libraries. It reads and writes the `/dev/gridtrip/*` files the other processes serve and hosts the relay console ([web/](web)): the one line diagram, the relay's lamps, the event list, the waveform and the operate time on the IEC curve.
+
+The relay logic itself ([src/core](src/core)) is plain C11 with no OS calls, so the same code runs in the host test suite and on QNX.
+
+## QNX evidence
+
+Each QNX feature is there for one outcome. Every row names the file and function, and the output that shows it running.
+
+| QNX feature | Where in the code | Output that shows it |
+|---|---|---|
+| **Message passing** (`name_attach`, `MsgReceive`, `MsgReply`, `MsgSend`) | Breaker mechanism server: `server_thread()` in [gt_plant.c#L295](src/qnx/plant/gt_plant.c#L295) calls `name_attach("gridtrip/plant")`. Client: `plant_cmd()` in [gt_breaker.c#L125](src/qnx/breaker/gt_breaker.c#L125) calls `MsgSend`. Message types in [gt_msg.h](src/qnx/common/gt_msg.h). | Breaker `ops` in every live run (hold run 2: 32 opens, 28 closes, 0 failed) and `goose_to_plant_us`. Attack S2.1 in [attack.txt](evidence/security/2026-12-08-attack.txt) shows the same channel refused to the panel. |
+| **Pulses and events** (`MsgRegisterEvent`, `MsgDeliverEvent`, `MsgSendPulse`, `MsgReceivePulse`) | `plant_thread()` in [gt_breaker.c#L176](src/qnx/breaker/gt_breaker.c#L176) registers a pulse with `MsgRegisterEvent`; `sample_thread()` in [gt_plant.c#L224](src/qnx/plant/gt_plant.c#L224) fires it with `MsgDeliverEvent` on each breaker change. `process_sample()` in [gt_relay.c#L167](src/qnx/relay/gt_relay.c#L167) wakes the event and record threads with `MsgSendPulse`, never blocking. GOOSE retransmission in [gt_goose.c](src/qnx/common/gt_goose.c). | Event streams and COMTRADE records in the live runs: hold run 2 wrote 37 records, 0 missed (`relay_records`). |
+| **Resource managers** (`resmgr_attach`, `iofunc`, `dispatch`) | `gt_rm_create()`, `attach()`, `io_read()`, `io_write()`, `io_notify()` in [gt_rm.c](src/qnx/common/gt_rm.c). Nodes `/dev/gridtrip/relay` and `/dev/gridtrip/events` at [gt_relay.c#L825](src/qnx/relay/gt_relay.c#L825), `/dev/gridtrip/plant` at [gt_plant.c#L563](src/qnx/plant/gt_plant.c#L563), `/dev/gridtrip/breaker` in gt_breaker.c. | The live runner ([deploy/live_scenarios.py](deploy/live_scenarios.py)) drives and judges every scenario with `echo ... > /dev/gridtrip/plant` and `cat /dev/gridtrip/relay`. The JSON in [evidence/live](evidence/live) is what those files returned. |
+| **Real time priorities** (`SCHED_FIFO`, priority inheritance) | `gt_thread_start()` and `gt_mutex_init_pi()` (`PTHREAD_PRIO_INHERIT`) in [gt_rt.c#L91](src/qnx/common/gt_rt.c#L91). Relay threads at [gt_relay.c#L838](src/qnx/relay/gt_relay.c#L838): sample 63, GOOSE in 62, retransmit 61, record writer 10. Plant sample 60, breaker 62 and 61. | Attack S3.4: a panel spinning at its cap of 39 on the relay's CPU cost the relay 0 samples in 5 of 5 runs; at 63 with the policy off it cost 2520 ([attack.txt](evidence/security/2026-12-08-attack.txt)). |
+| **Runmasks** (CPU pinning) | `gt_thread_pin_self()` with `ThreadCtl(_NTO_TCTL_RUNMASK)` in [gt_rt.c#L80](src/qnx/common/gt_rt.c#L80); On 4 or more CPUs, `gt_housekeeping_cpus()` keeps every other thread off the two real time CPUs ([gt_rt.c#L61](src/qnx/common/gt_rt.c#L61)). Relay `-c` and plant `-c` pick the CPU. | Attack S3.3 and S3.4 in [attack.txt](evidence/security/2026-12-08-attack.txt) find the relay's sample thread on CPU 1, the last CPU of the 2 vCPU target. |
+| **High resolution timer and spin pacing** (`timer_create`, `SIGEV_PULSE`, `TIMER_TOLERANCE`, `ClockCycles`) | `sample_thread()` in [gt_plant.c#L140](src/qnx/plant/gt_plant.c#L140): a `CLOCK_MONOTONIC` timer delivering a pulse every 250 µs, set to 1 ns tolerance so it fires between system ticks; or `-s` spin mode, busy waiting on `ClockCycles()` on a CPU of its own. | `gt-plant -i vtnet0 -s` in the process list of every hold and spin run, with `plant_timing_emulated` (wake, step, send) in [evidence/live](evidence/live). |
+| **io-sock and BPF raw Ethernet** | Port patches [0004](port/patches/0004-ethernet-bsd-cloning-bpf-device-VLAN-aware-filter-fixes.patch) and [0005](port/patches/0005-ethernet-bsd-larger-BPF-buffer-and-drop-counters.patch). `gt_l2_open()` and `gt_l2_stats()` (`BIOCGSTATS`) in [gt_goose.c](src/qnx/common/gt_goose.c); `sv_setup()` in gt_plant.c; `sv_thread()` in [gt_relay.c#L336](src/qnx/relay/gt_relay.c#L336). | `bpf_received` 1,314,619 and `bpf_dropped` 0 in [hold run 2](evidence/live/2026-12-08-qemu-hold-run2.json); host `tcpdump` captures in [spike 2](docs/spikes/02-raw-ethernet-goose-sv-on-qnx.md). |
+| **slog2** | `gt_log_init()` with `slog2_register()` in [gt_rt.c#L129](src/qnx/common/gt_rt.c#L129), one buffer set per process; panel at [gt_panel.c#L124](src/qnx/panel/gt_panel.c#L124). | `slog2info -b gt_relay` lines showing a refused lockout reset in [attack.txt](evidence/security/2026-12-08-attack.txt). |
+| **Security policy** (secpol types, `on -T`, `secpol_check_permission`) | [security/gridtrip.policy](security/gridtrip.policy): one type per process, two channel types for the plant, permission classes `gt_relay { settings reset }` and `gt_breaker { operate }`. `check()` calls `secpol_get_permission()` and `secpol_check_permission()` in [gt_secpol.c#L23](src/qnx/common/gt_secpol.c#L23), hooked into every write with `gt_rm_set_gate()` ([gt_relay.c#L828](src/qnx/relay/gt_relay.c#L828), [gt_breaker.c#L387](src/qnx/breaker/gt_breaker.c#L387)). Processes start with `on -T <type> -u <uid>` in [deploy/start-secure.sh](deploy/start-secure.sh). Attack tool: [gt_attack.c](src/qnx/attack/gt_attack.c). | 14 of 15 attacks refused, `secpolmonitor -apO` kernel denials, and the full loop tripping at 403.75 ms under the policy, all in [attack.txt](evidence/security/2026-12-08-attack.txt). |
+| **Priority cap** (`procnto -P`) | mkqnximage option [security/mkqnximage/opt_maxprio](security/mkqnximage/opt_maxprio) boots `procnto -P 40`. | `procnto-smp-instr ... -P 40` and "highest priority it can get: 39" in [attack.txt](evidence/security/2026-12-08-attack.txt). |
+| **mkqnximage QEMU images** | Normal image (below) and secure image [deploy/build-secure-image.sh](deploy/build-secure-image.sh). | `uname`: `QNX noname 8.0.0 ... x86pc x86_64` at the top of every file in [evidence/live](evidence/live). |
+| **Device memory** (`mmap_device_memory`) | `gpio_init()` in [gt_breaker.c#L73](src/qnx/breaker/gt_breaker.c#L73) drives Raspberry Pi 4 GPIO lamps with `-g`. | Builds for aarch64le ([aarch64le build](evidence/build/2026-12-12-aarch64le.txt)); not run on Pi hardware. |
+
+## The port
+
+**Category: Open-Source Contribution & Ports.** Upstream: [mz-automation/libiec61850](https://github.com/mz-automation/libiec61850) by MZ Automation (GPL-3.0), the open source IEC 61850 stack. It ran on Linux, Windows and BSD, with no public QNX port.
+
+[port/build.sh](port/build.sh) fetches libiec61850 at tag `v1.6.2.1`, applies five patches and cross builds it for QNX 8.0. Upstream code is fetched at build time, never copied into this repo and never forked.
+
+| Patch | What it fixes |
+|---|---|
+| [0001](port/patches/0001-cmake-add-QNX-target.patch) | Adds a QNX target to the CMake build: the BSD socket and BPF Ethernet layers (io-sock comes from the FreeBSD network stack), POSIX threads, and the QNX libraries `socket` and `m` instead of `pthread` and `rt`. |
+| [0002](port/patches/0002-socket-bsd-use-POLLIN-poll-flag.patch) | `POLL_IN` is a signal code, not a poll flag. It worked on Linux and FreeBSD because both give it the value 1. Now `POLLIN`. A bug on every platform. |
+| [0003](port/patches/0003-filesystem-QNX-directory-type-via-dirent-extra.patch) | QNX `struct dirent` has no `d_type`. Directory listing now asks for a stat record per entry with `dircntl(D_FLAG_STAT)`. |
+| [0004](port/patches/0004-ethernet-bsd-cloning-bpf-device-VLAN-aware-filter-fixes.patch) | Four bugs in the BSD Ethernet layer, found on QNX, that affect every BSD style system: tries the cloning `/dev/bpf` device first; sets non blocking mode with `fcntl` instead of passing a pointer as the flags; accepts GOOSE and SV behind an 802.1Q VLAN tag (Linux strips the tag first, so the bug never showed there); builds the address filter from the address bytes in network order instead of the bytes of a pointer. |
+| [0005](port/patches/0005-ethernet-bsd-larger-BPF-buffer-and-drop-counters.patch) | Asks BPF for a 512 KiB capture buffer (`BIOCSBLEN`) so 4000 frames a second survive a short stall, and exposes the drop counters (`BIOCGSTATS`). |
+
+**Output:** `libiec61850.so.1.6.2`, the static library, and 39 example programs, GOOSE and Sampled Values publishers and subscribers among them, for x86_64 and aarch64le (459 of 459 build steps each, [spike 1](docs/spikes/01-libiec61850-qnx-build.md)). Raw Ethernet GOOSE and SV were proven in both directions between QNX and a Linux host ([spike 2](docs/spikes/02-raw-ethernet-goose-sv-on-qnx.md)).
+
+**Upstream status:** libiec61850 has pull requests switched off on GitHub, so no pull request could be opened. The patches are published here in `git apply` form, each one self contained and ready to send to MZ Automation.
+
+## Build and run
+
+| | |
+|---|---|
+| QNX version | QNX SDP 8.0 (build 141), target OS QNX 8.0.0 |
+| Toolchain | `qcc` 12.2.0, targets `gcc_ntox86_64` and `gcc_ntoaarch64le`; CMake toolchain files in [port/cmake](port/cmake); CMake 3.20 or newer and Ninja |
+| Host | Linux x86_64 (built and tested on Ubuntu 24.04 in WSL2) |
+| Target, run | QNX 8.0 x86_64 in QEMU with KVM, built with `mkqnximage` |
+| Target, builds for | QNX 8.0 aarch64le (Raspberry Pi 4 class); cross built, not run on hardware |
+
+### 1. Toolchain
+
+```sh
+source ~/qnx800/qnxsdp-env.sh       # the scripts read $QNX_SDP, default ~/qnx800
+qcc -V                              # lists 12.2.0,gcc_ntox86_64 and 12.2.0,gcc_ntoaarch64le
+```
+
+### 2. Port libiec61850 and build GridTrip
+
+```sh
+git clone https://github.com/jenzylove/gridtrip && cd gridtrip
+port/build.sh x86_64                # or aarch64le; output in third_party/libiec61850/build-qnx-<arch>
+deploy/build-qnx.sh x86_64          # gt-plant, gt-relay, gt-breaker, gt-panel, gt-attack in build/qnx-x86_64
+```
+
+`deploy/build-qnx.sh` runs `port/build.sh` itself when the library is missing.
+
+### 3. A QNX 8.0 target in QEMU
+
+```sh
+mkdir ~/qnxvm && cd ~/qnxvm
+mkqnximage --type=qemu --arch=x86_64 --cpu=4 --ram=2G --root=yes \
+  --ssh-ident=$HOME/.ssh/id_ed25519.pub --run
+```
+
+These are the options of the image the live runs used (4 vCPU, 2 GB RAM, root login over ssh with your key). On the QNX console, `ifconfig vtnet0` shows the target address, used as `<ip>` below.
+
+### 4. Install, start and open the panel
+
+```sh
+deploy/install.sh <ip> x86_64                  # binaries to /data/gridtrip/bin, console to /data/gridtrip/www
+GT_PLANT_ARGS=-s deploy/start.sh <ip>          # plant in spin mode, then relay, breaker, panel
+ssh -L 8080:localhost:8080 root@<ip>           # then open http://localhost:8080
+```
+
+`start.sh` waits for each `/dev/gridtrip/*` node to appear and prints the running GridTrip processes. Press **Apply fault** in the console and watch the trip, the reclose and the record. On the target you can also read the relay as a file:
+
+```sh
+cat /dev/gridtrip/relay                         # live state and settings, one JSON object
+echo "fault 3PH 0.5 0 0 temp" > /dev/gridtrip/plant
+cat /dev/gridtrip/events                        # every pickup, trip and reclose as it happens
+```
+
+### 5. Run the live scenario set
+
+```sh
+GT_REPEAT51=10 deploy/live-scenarios.sh <ip> qemu-hold-run1
+```
+
+It applies each fault through `/dev/gridtrip/plant`, judges the outcome from what the QNX processes report, and writes `evidence/live/<date>-<label>.json`. `GT_REPEAT51=10` adds ten repeats of the 51 band fault. On real hardware set `GT_EMULATED=no` so timings are not labelled emulated. `deploy/stop.sh <ip>` stops everything cleanly.
+
+### 6. The secure image and the attack tool
+
+```sh
+deploy/build-secure-image.sh ~/qnxvm-sec --cpu=2 --ram=1G \
+  --ssh-ident=$HOME/.ssh/id_ed25519.pub --ip=<static ip> --run=-h
+deploy/install.sh <ip> x86_64
+GT_PLANT_ARGS="-T -a 4" deploy/start-secure.sh <ip>   # each process under its own type and user ID
+```
+
+The image boots in secure mode with [security/gridtrip.policy](security/gridtrip.policy) and `procnto -P 40`. On 2 vCPU the plant uses the tick timer with 4 samples per frame to keep host load low. Then, on the target, attack the relay as the panel and as the operator:
+
+```sh
+secpolmonitor -apO &
+on -T gt_panel_t    -u 2020:2020 /data/gridtrip/bin/gt-attack -P <pid of gt-plant>
+on -T gt_operator_t -u 2030:2030 /data/gridtrip/bin/gt-attack -P <pid of gt-plant>
+```
+
+### 7. Host tests (no QNX needed)
+
+```sh
+cmake -S . -B build/host -G Ninja && cmake --build build/host
+ctest --test-dir build/host                     # phasor, relay, COMTRADE and grid model tests
+build/host/gt_scenarios                         # 207 scenarios: 194 pass, 0 fail, 13 not judged
+```
+
+## Safe by design
+
+The front panel is the part that talks to people over the network, so it is the part most likely to be taken over. We took it over and attacked the relay from it, with the panel's own user and security type. With the policy on, the panel could not send a forged trip onto the network, reach the breaker mechanism, change a setting or reset a lockout, raise its priority to outrun the relay, start programs, map physical memory, become root or take the relay's identity. It could pin itself to the relay's CPU, since QNX has no ability for a thread's own runmask, and that cost the relay 0 samples because the relay runs above anything the panel can reach. The operator type, by design, may change settings and reset the lockout.
+
+Full model, every attack row and who enforced it (kernel or resource manager): [docs/SECURITY.md](docs/SECURITY.md). Raw output: [evidence/security/2026-12-08-attack.txt](evidence/security/2026-12-08-attack.txt).
+
+## Repo map
+
+| Folder | What is in it |
+|---|---|
+| [src/core](src/core) | Relay core in plain C11: phasors, the five protection elements, grid model, COMTRADE writer |
+| [src/qnx](src/qnx) | The QNX processes (`plant`, `relay`, `breaker`, `panel`), the attack tool, and shared QNX helpers in `common/` |
+| [port](port) | The libiec61850 port: `build.sh`, five patches, CMake toolchain files for QNX |
+| [deploy](deploy) | Build, install, start, stop, secure image and live scenario scripts |
+| [security](security) | The QNX security policy and the mkqnximage priority cap option |
+| [evidence](evidence) | Live QNX runs, attack runs, host test run, aarch64le build |
+| [web](web) | The relay console, plus five sessions recorded on QNX for playback |
+| [site/landing](site/landing) | The public landing page |
+| [tests](tests) | Unit tests and the 207 scenario suite definitions |
+| [tools](tools) | `gt_scenarios` closed loop runner and `gt-record`, which records a live QNX run for playback |
+| [docs](docs) | Requirements, specs, security model, build log, port spikes |
+
+## Scope of this build
+
+- The grid is a model; the relay sees real IEC 61850 messages, not current transformers on a real line.
+- GridTrip is a research and teaching relay, not a certified protection device.
+- Timings measured under QEMU are emulated and labelled that way; trip times are on the sample clock.
+- GOOSE and Sampled Values are not authenticated; IEC 62351 is out of scope. The policy guards the relay box, not the wire.
+- The aarch64le (Raspberry Pi 4) build is cross built and has not been run on hardware.
+
+## Licence
+
+GPL-3.0, see [LICENSE](LICENSE). libiec61850 is by MZ Automation (copyright Michael Zillgith), GPL-3.0, fetched from [github.com/mz-automation/libiec61850](https://github.com/mz-automation/libiec61850) at tag v1.6.2.1 and used under its licence. QNX is a trademark of BlackBerry Limited.
+
+Built for the QNX Global Hackathon 2026.

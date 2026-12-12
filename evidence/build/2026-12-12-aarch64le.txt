@@ -1,0 +1,18 @@
+GridTrip cross build for QNX 8.0 aarch64le (Raspberry Pi 4 class), built, not run on hardware
+captured 2026-12-12 19:52 UTC, QNX SDP 8.0, toolchain:
+	12.2.0,gcc_ntoaarch64le_gpp
+	12.2.0,gcc_ntoaarch64le
+	12.2.0,gcc_ntoaarch64le_cxx
+commands: port/build.sh aarch64le (run by deploy/build-qnx.sh), deploy/build-qnx.sh aarch64le
+
+== libiec61850 v1.6.2.1 with port/patches, build-qnx-aarch64le
+libiec61850/build-qnx-aarch64le/src/libiec61850.so:       symbolic link to libiec61850.so.1.6.2
+libiec61850/build-qnx-aarch64le/src/libiec61850.so.1.6.2: ELF 64-bit LSB shared object, ARM aarch64, version 1 (SYSV), dynamically linked, BuildID[md5/uuid]=4ae1754f68685e3b341cf94ed4eec3b2, not stripped
+example programs built: 39
+
+== GridTrip processes
+gt-plant: ELF 64-bit LSB pie executable, ARM aarch64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2, BuildID[md5/uuid]=9dce4338a994203a827c18003cb4c795, with debug_info, not stripped
+gt-relay: ELF 64-bit LSB pie executable, ARM aarch64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2, BuildID[md5/uuid]=2effc5d01c5d696855bc30ab9cdcdc16, with debug_info, not stripped
+gt-breaker: ELF 64-bit LSB pie executable, ARM aarch64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2, BuildID[md5/uuid]=47e4acb50153125fb87b7b1cf2c596f6, with debug_info, not stripped
+gt-attack: ELF 64-bit LSB pie executable, ARM aarch64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2, BuildID[md5/uuid]=c86823ebffecc3f0bfe1f39c5ef7ae19, with debug_info, not stripped
+src/qnx/panel/gt-panel: ELF 64-bit LSB pie executable, ARM aarch64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2, BuildID[md5/uuid]=264ea9d54c9a77a648b948bf5f78086a, with debug_info, not stripped
