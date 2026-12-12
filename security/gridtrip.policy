@@ -90,12 +90,19 @@ type gt_plant_mech_t;   # channel behind /dev/name/local/gridtrip/plant
 #   gt_relay settings   "set <name> <value>" on /dev/gridtrip/relay
 #   gt_relay reset      "reset_lockout"      on /dev/gridtrip/relay
 #   gt_breaker operate  close_upstream, open_own, close_own on /dev/gridtrip/breaker
+#   gt_plant reset      "reset" on /dev/gridtrip/plant (re-inits the model and
+#                       closes both breakers, even during a lockout)
+#   gt_plant jam        "jam 0|1" on /dev/gridtrip/plant (a jammed breaker ignores trips)
+# The other plant inputs (fault, inrush, load, clear, stats_reset) are the
+# simulation's test inputs and stay open to the panel.
 class gt_relay { settings reset };
 class gt_breaker { operate };
+class gt_plant { reset jam };
 
 # Only the operator role holds them. The panel holds none (S4).
 allow gt_operator_t gt_relay_t : gt_relay { settings reset };
 allow gt_operator_t gt_breaker_t : gt_breaker operate;
+allow gt_operator_t gt_plant_t : gt_plant { reset jam };
 
 # --- path names each process may register (resmgr_attach, name_attach)
 allow_attach gt_plant_t /dev/gridtrip/plant gt_plant_ctl_t;
@@ -215,7 +222,8 @@ allow user_root_t self:ability {
 };
 allow user_root_t self:ability {
     gain_priv:pathspace,spawn,prot_exec,pgrp,priority,map_fixed,public_channel,channel_connect,high_resolution_timer,
-        gt_relay:settings:gt_relay_t, gt_relay:reset:gt_relay_t, gt_breaker:operate:gt_breaker_t
+        gt_relay:settings:gt_relay_t, gt_relay:reset:gt_relay_t, gt_breaker:operate:gt_breaker_t,
+        gt_plant:reset:gt_plant_t, gt_plant:jam:gt_plant_t
 };
 
 # ============================================================================

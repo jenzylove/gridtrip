@@ -209,14 +209,37 @@ static int io_write(resmgr_context_t *ctp, io_write_t *msg, struct gt_rm_ocb *o)
     if (resmgr_msgget(ctp, buf, take, sizeof(msg->i)) == -1) return errno;
     buf[take] = 0;
 
-    int result = EOK;
+    /* Split into lines first. Permissions are all or nothing: every line goes
+     * through the gate before any line runs, so a write that mixes allowed
+     * and refused commands changes nothing. Command validation happens as a
+     * line runs: a bad line stops the write there (lines before it stay
+     * applied) and "cmd" names the line that failed. */
+    char *lines[WR_CAP / 2 + 1];
+    int nl = 0;
     char *save = NULL;
     for (char *line = strtok_r(buf, "\n", &save); line; line = strtok_r(NULL, "\n", &save)) {
         trim(line);
-        if (!line[0]) continue;
+        if (line[0]) lines[nl++] = line;
+    }
+    if (a->gate) {
+        for (int i = 0; i < nl; i++) {
+            char why[160] = "";
+            int r = a->gate(&ctp->info, lines[i], why, sizeof why);
+            if (r == 0) continue;
+            a->n_cmd++;
+            a->last_ok = 0;
+            snprintf(a->last_text, sizeof a->last_text, "%s", lines[i]);
+            snprintf(a->last_msg, sizeof a->last_msg, "%s", why[0] ? why : "That command was not accepted.");
+            GT_LOGI("rejected: \"%s\" -> %s (no line of this write was applied)", a->last_text, a->last_msg);
+            return r;
+        }
+    }
+
+    int result = EOK;
+    for (int i = 0; i < nl; i++) {
+        char *line = lines[i];
         char why[160] = "";
-        int r = a->gate ? a->gate(&ctp->info, line, why, sizeof why) : 0;
-        if (r == 0) r = a->cmd(a->ctx, line, why, sizeof why);
+        int r = a->cmd(a->ctx, line, why, sizeof why);
         a->n_cmd++;
         a->last_ok = r == 0;
         snprintf(a->last_text, sizeof a->last_text, "%s", line);

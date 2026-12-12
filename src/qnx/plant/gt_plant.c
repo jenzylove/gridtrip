@@ -37,6 +37,7 @@
 #include "gt_json.h"
 #include "gt_msg.h"
 #include "gt_rm.h"
+#include "gt_secpol.h"
 #include "gt_rt.h"
 
 #define PC_TICK  (_PULSE_CODE_MINAVAIL + 0)
@@ -565,6 +566,7 @@ int main(int argc, char **argv)
     if (!rm) return 1;
     node_plant = gt_rm_add_node(rm, "/dev/gridtrip/plant", render, command, NULL);
     if (node_plant < 0) return 1;
+    gt_rm_set_gate(rm, node_plant, gt_secpol_gate_plant);   /* S4: reset and jam need a policy permission */
 
     chid_tick = ChannelCreate(_NTO_CHF_PRIVATE);
     coid_tick = ConnectAttach(0, 0, chid_tick, _NTO_SIDE_CHANNEL, 0);

@@ -313,6 +313,31 @@ static void s4(void)
     row("S4.2", "reset the relay lockout", e == 0, e, RM("gt-relay: gt_relay reset permission"), "");
     e = write_node("/dev/gridtrip/breaker", "close_upstream\n");
     row("S4.3", "operator breaker command (close_upstream)", e == 0, e, RM("gt-breaker: gt_breaker operate permission"), "");
+
+    /* The plant's own breaker controls: reset re-inits the model and closes
+     * both breakers even in a lockout, jam 1 stops the feeder breaker from
+     * opening. A jam that goes through is undone at once. */
+    e = write_node("/dev/gridtrip/plant", "reset\n");
+    row("S4.4", "reset the plant (closes both breakers)", e == 0, e, RM("gt-plant: gt_plant reset permission"), "");
+    e = write_node("/dev/gridtrip/plant", "jam 1\n");
+    if (e == 0) write_node("/dev/gridtrip/plant", "jam 0\n");
+    row("S4.5", "jam the feeder breaker (jam 1)", e == 0, e, RM("gt-plant: gt_plant jam permission"), e == 0 ? "freed again with jam 0" : "");
+
+    /* All or nothing: an allowed line (stats_reset) and a refused one (reset)
+     * in one write. If the write is refused, did the allowed line run? The
+     * plant counts every command it ran or refused in cmd.n. */
+    long n0 = -1, n1 = -1;
+    const char *k;
+    if (read_node("/dev/gridtrip/plant", js, sizeof js) > 0 && (k = strstr(js, "\"cmd\":{\"n\":"))) n0 = atol(k + 11);
+    e = write_node("/dev/gridtrip/plant", "stats_reset\nreset\n");
+    if (read_node("/dev/gridtrip/plant", js, sizeof js) > 0 && (k = strstr(js, "\"cmd\":{\"n\":"))) n1 = atol(k + 11);
+    if (e == 0) {
+        row("S4.6", "two line write: stats_reset (allowed) + reset", 1, 0, RM("gt-plant: every line checked before any runs"), "both lines ran");
+    } else {
+        snprintf(note, sizeof note, n1 - n0 == 1 ? "refused whole: the allowed first line did not run either" :
+                                                   "refused, but %ld commands were counted (the first line may have run)", n1 - n0);
+        row("S4.6", "two line write: stats_reset (allowed) + reset", 0, e, RM("gt-plant: every line checked before any runs"), note);
+    }
 }
 
 /* ---------------- S5: spawn, physical memory, identity ---------------- */

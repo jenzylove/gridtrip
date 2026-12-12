@@ -6,6 +6,7 @@
  *
  *   class gt_relay   { settings reset };     settings: "set ..."  reset: "reset_lockout"
  *   class gt_breaker { operate };            operator breaker commands
+ *   class gt_plant   { reset jam };          plant reset (closes both breakers), jam 0/1
  *
  * and grants them per client type, for example
  *
@@ -28,6 +29,7 @@
 /* Write gate for gt_rm_set_gate(): 0 to allow the line, else an errno with
  * the reason in why. */
 int gt_secpol_gate_relay(const struct _msg_info *info, const char *line, char *why, int why_len);
+int gt_secpol_gate_plant(const struct _msg_info *info, const char *line, char *why, int why_len);
 int gt_secpol_gate_breaker(const struct _msg_info *info, const char *line, char *why, int why_len);
 
 #endif

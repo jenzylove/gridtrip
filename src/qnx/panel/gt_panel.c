@@ -1133,6 +1133,39 @@ static int hdr_value(const char *head, const char *name, char *out, size_t cap)
     return 0;
 }
 
+/* Commands only from the panel's own page. A browser always sends Origin on a
+ * cross site POST, so a page elsewhere cannot drive the relay through a
+ * visitor's browser: the Origin, when present, must name this panel (the
+ * Host the request came to) or a loopback address (the panel is meant to be
+ * reached through an ssh tunnel, for example localhost:8091 to the target's
+ * 127.0.0.1:8080). JSON only, which a plain HTML form cannot send. */
+static int is_loopback_host(const char *h, size_t n)
+{
+    return (n == 9 && !strncasecmp(h, "localhost", 9)) || (n == 9 && !strncmp(h, "127.0.0.1", 9)) ||
+           (n == 5 && !strncmp(h, "[::1]", 5));
+}
+
+static int post_allowed(conn_t *c)
+{
+    char v[256];
+    if (!hdr_value(c->in, "Content-Type", v, sizeof v) || strncasecmp(v, "application/json", 16) != 0 ||
+        (v[16] && v[16] != ';' && v[16] != ' ')) {
+        respond_msg(c, 415, "The panel only takes commands sent by its own page.");
+        return 0;
+    }
+    if (!hdr_value(c->in, "Origin", v, sizeof v)) return 1;      /* not a browser, or same origin GET style client */
+    const char *h = strstr(v, "://");
+    if (!h) { respond_msg(c, 403, "The panel only takes commands from its own page."); return 0; }
+    h += 3;
+    size_t hl = strcspn(h, ":/");                               /* host part of the Origin */
+    if (is_loopback_host(h, hl)) return 1;
+    char host[256];
+    if (hdr_value(c->in, "Host", host, sizeof host) && strcasecmp(h, host) == 0) return 1;
+    logf_("refused a command from another site (Origin %s, from %s)", v, c->peer);
+    respond_msg(c, 403, "The panel only takes commands from its own page.");
+    return 0;
+}
+
 /* Handles one complete request if present. Returns 1 if handled, 0 if more bytes are needed. */
 static int handle_request(conn_t *c)
 {
@@ -1187,9 +1220,10 @@ static int handle_request(conn_t *c)
         else if (is_get && !strcmp(target, "/api/events")) sse_start(c);
         else if (is_get && !strcmp(target, "/api/records")) api_records(c);
         else if (is_get && !strncmp(target, "/api/records/", 13)) api_record(c, target + 13);
-        else if (is_post && !strcmp(target, "/api/relay")) api_cmd(c, 0, body, clen);
-        else if (is_post && !strcmp(target, "/api/plant")) api_cmd(c, 1, body, clen);
-        else if (is_post && !strcmp(target, "/api/breaker")) api_cmd(c, 2, body, clen);
+        else if (is_post && (!strcmp(target, "/api/relay") || !strcmp(target, "/api/plant") || !strcmp(target, "/api/breaker"))) {
+            if (post_allowed(c))
+                api_cmd(c, !strcmp(target, "/api/relay") ? 0 : !strcmp(target, "/api/plant") ? 1 : 2, body, clen);
+        }
         else respond_msg(c, 404, "The panel has no such function.");
     } else if (is_get || is_head) {
         serve_static(c, target, is_head);

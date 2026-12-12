@@ -4,6 +4,8 @@
 # user ID of its own, none of them root. Same order and waits as start.sh.
 # Usage: deploy/start-secure.sh <ip> [ifname]
 # Extra arguments per process: GT_PLANT_ARGS, GT_RELAY_ARGS, GT_BREAKER_ARGS, GT_PANEL_ARGS.
+# The panel listens on 127.0.0.1 only (reach it with ssh -L 8080:127.0.0.1:8080 root@<ip>);
+# GT_PANEL_BIND=0.0.0.0 opens it to the network.
 #
 #   process      type            uid:gid
 #   gt-plant     gt_plant_t      2010:2010
@@ -30,7 +32,7 @@ waitdev() { i=0; while [ ! -e \$1 ] && [ \$i -lt 50 ]; do sleep 0.1; i=\$((i+1))
 start gt_plant_t 2010 gt-plant -i $IF ${GT_PLANT_ARGS:-};       waitdev /dev/gridtrip/plant
 start gt_relay_t 2011 gt-relay -i $IF ${GT_RELAY_ARGS:-};       waitdev /dev/gridtrip/relay
 start gt_breaker_t 2012 gt-breaker -i $IF ${GT_BREAKER_ARGS:-}; waitdev /dev/gridtrip/breaker
-if [ -x ./gt-panel ]; then start gt_panel_t 2020 gt-panel ${GT_PANEL_ARGS:-}; fi
+if [ -x ./gt-panel ]; then start gt_panel_t 2020 gt-panel -a ${GT_PANEL_BIND:-127.0.0.1} ${GT_PANEL_ARGS:-}; fi
 sleep 1
 pidin -F '%N %b %p %J' | grep 'gt-'
 pidin -f an_ | grep 'gt-'
