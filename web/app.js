@@ -333,12 +333,48 @@
       main = 'In service. No fault on the line.';
       sub = 'Load ' + (i != null ? fmtA(i) + ' A' : 'normal') + '. The relay trips above ' + fmtA(num(st.pickup51_a)) + ' A on a curve, and at once above ' + fmtA(num(st.pickup50_a)) + ' A.';
     }
+    if (replay) return;   // while a replay runs, drawReplay owns the headline
+    paintStatus(main, sub, tone, alarm, false);
+  }
+  function paintStatus(main, sub, tone, alarm, isReplay) {
     $('statusMain').textContent = main;
-    $('statusSub').textContent = sub;
+    $('statusSubTxt').textContent = sub;
+    $('statusRp').hidden = !isReplay;
     $('status').classList.toggle('alarm', alarm);
     const led = $('statusLed');
     const cls = 'led big on ' + (tone === 'green' ? 'green' : tone === 'amber' ? 'amber' : 'red');
     if (led.dataset.tone !== tone) { led.dataset.tone = tone; led.className = cls; void led.offsetWidth; led.classList.add('just'); }
+  }
+
+  // the headline for the replay step at the playhead, from the incident's own events only
+  function replayHeadline(r, evs, t, last) {
+    const ref = r.ref;
+    const nextOf = (type) => evs.find((e) => e.t > t && e.type === type);
+    const trips = evs.filter((e) => e.t <= t && e.type === 'TRIP').length;
+    const secs = (ns) => fmtS1(Math.max(0, ns));
+    if (t < ref || !last) return ['In service. No fault on the line.', 'Replay starts a moment before the fault.', 'green', false];
+    switch (last.type) {
+      case 'PICKUP': case 'INRUSH_BLOCK': case 'DROPOUT':
+        return last.type === 'INRUSH_BLOCK' ? ['Transformer inrush, not a fault. The relay holds back.', 'Inrush blocking held 51 back.', 'amber', false]
+          : ['Fault on the line.', (last.el ? 'The ' + last.el + ' element ' + (last.type === 'DROPOUT' ? 'dropped out.' : 'picked up. The relay is timing.') : 'The relay is timing.'), 'amber', false];
+      case 'TRIP':
+        return ['Fault on the line.', 'Tripped by ' + elName(last.el) + (last.op_ms != null ? ' in ' + fmtMs(last.op_ms * 1e6) : '') + (last.again ? ' after the reclose' : '') + '. Breaker opening.', 'red', true];
+      case 'BREAKER_OPEN': case 'FAULT_CLEARED': {
+        const rc = nextOf('RECLOSE');
+        if (rc) return ['Line dead. Trying power again ' + (rc.t - t < 5e7 ? 'now.' : 'in ' + secs(rc.t - t) + '.'), last.type === 'FAULT_CLEARED' ? 'The fault current is gone.' : 'The breaker is open.', 'amber', false];
+        return ['Line dead.', last.type === 'FAULT_CLEARED' ? 'The fault current is gone.' : 'The breaker is open. Waiting for the current to stop.', 'amber', false];
+      }
+      case 'RECLOSE': return ['Trying power again now.', 'Closing the breaker.', 'amber', false];
+      case 'BREAKER_CLOSED': {
+        const ok = nextOf('RECLAIM_OK');
+        return ['Power back on.' + (ok && ok.t - t >= 5e7 ? ' Watching the line for ' + secs(ok.t - t) + ' more.' : ''), 'If the fault is still there the relay trips again.', 'amber', false];
+      }
+      case 'RECLAIM_OK': return ['Back in service. The fault was temporary.', 'Power came back and held.', 'green', false];
+      case 'BF_TRIP': return ['The breaker would not open. The upstream breaker cleared the fault.', '50BF tripped Q0 ' + fmtMs(last.t - ref) + ' after the fault.', 'red', true];
+      case 'LOCKOUT': return ['The fault is still there after ' + trips + ' tr' + (trips === 1 ? 'y' : 'ies') + '. Locked out.', 'The relay will not try again.', 'red', true];
+      case 'RESET': return ['Lockout reset by the operator.', '', 'green', false];
+      default: return ['In service. No fault on the line.', '', 'green', false];
+    }
   }
 
   /* ------------------------------------------------ what just happened */
@@ -1073,7 +1109,7 @@
     $('relayLamp').setAttribute('class', 'rlamp');
     const hc = $('waveHead'); hc.getContext('2d').clearRect(0, 0, hc.width, hc.height);
     for (const k of Object.keys(brkState)) delete brkState[k];
-    if (!quiet && S) renderMimic();
+    if (!quiet && S) { renderMimic(); renderStatus(); }
   }
 
   function rpBounds(r) {
@@ -1213,6 +1249,10 @@
     const stepTag = t < ref ? 'Before' : last ? '+' + fmtMs(last.t - ref) : 'Fault';
     const key = stepTag + stepTxt;
     if (r.cache.step !== key) { r.cache.step = key; const el = $('rpStep'); el.replaceChildren(); const b = document.createElement('b'); b.textContent = stepTag; el.append(b, stepTxt); }
+
+    const hl = replayHeadline(r, evs, t, last);
+    const hk = hl.join('|');
+    if (r.cache.hl !== hk) { r.cache.hl = hk; paintStatus(hl[0], hl[1], hl[2], hl[3], true); }
 
     drawTrace(r, at);
     drawWaveHead(r, t);

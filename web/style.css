@@ -155,6 +155,8 @@ h2 { margin: 0; font-size: inherit; }
 .status .led { width: 16px; height: 16px; margin-top: 15px; }
 .status-main { margin: 0; font: 500 38px/1.12 "Barlow Semi Condensed", sans-serif; letter-spacing: -.012em; max-width: 40ch; text-wrap: balance; }
 .status-sub { margin: 8px 0 0; font-size: 17px; color: var(--ink-2); min-height: 1.3em; max-width: 70ch; }
+.status-rp { margin-right: 10px; vertical-align: 2px; }
+.status-rp[hidden] { display: none; }
 .status.alarm .status-main { color: var(--fault); }
 
 .mimic { grid-area: mimic; display: flex; align-items: center; padding: 18px 28px 26px; min-height: 0; }
