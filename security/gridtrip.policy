@@ -72,8 +72,11 @@ ability network/jailroot allow { root nonroot };
 # One type per process (deploy/start-secure.sh starts each with on -T and a
 # user ID of its own; none of them is root).
 type gt_plant_t;        # gt-plant     uid 2010  plant model and merging unit
-type gt_relay_t;        # gt-relay     uid 2011  protection relay
-type gt_breaker_t;      # gt-breaker   uid 2012  breaker IED
+type gt_relay_t;        # gt-relay     uid 2011  protection relay R1 (relay a and relay b of the standby pair)
+type gt_breaker_t;      # gt-breaker   uid 2012  breaker IED of Q1
+type gt_relay2_t;       # gt-relay -n 2    uid 2013  relay R2 at the sectionalising breaker Q2
+type gt_breaker2_t;     # gt-breaker -n 2  uid 2014  breaker IED of Q2
+type gt_keep_t;         # gt-keep      uid 2011  restarts a relay of the standby pair that dies
 type gt_panel_t;        # gt-panel     uid 2020  front panel web server (the exposed part)
 type gt_operator_t;     # operator console, uid 2030, entered with on -T from the maintenance login
 
@@ -83,6 +86,14 @@ type gt_operator_t;     # operator console, uid 2030, entered with on -T from th
 # policy can open one to the panel and keep the other for gt-breaker alone.
 type gt_plant_ctl_t;    # channel behind /dev/gridtrip/plant
 type gt_plant_mech_t;   # channel behind /dev/name/local/gridtrip/plant
+
+# Each relay of the standby pair also owns a peer channel (name_attach
+# gridtrip/relay-a or relay-b): the standby holds a WATCH there, receives the
+# heartbeat through it and can send TAKEOVER, which makes the other step
+# down. Its own channel type keeps it to the two relays: the panel reaches
+# the relays' resource managers (gt_relay_t) but not this.
+type gt_relay_peer_t;
+type gt_relay_ctl_t;    # the relays' resource manager channel (/dev/gridtrip/relay, events, relay-b, events-b)
 
 # Policy defined permissions, checked by the relay and breaker resource
 # managers for every write (src/qnx/common/gt_secpol.c), with the resource
@@ -100,15 +111,19 @@ class gt_breaker { operate };
 class gt_plant { reset jam };
 
 # Only the operator role holds them. The panel holds none (S4).
-allow gt_operator_t gt_relay_t : gt_relay { settings reset };
-allow gt_operator_t gt_breaker_t : gt_breaker operate;
+allow gt_operator_t { gt_relay_t gt_relay2_t } : gt_relay { settings reset };
+allow gt_operator_t { gt_breaker_t gt_breaker2_t } : gt_breaker operate;
 allow gt_operator_t gt_plant_t : gt_plant { reset jam };
 
 # --- path names each process may register (resmgr_attach, name_attach)
 allow_attach gt_plant_t /dev/gridtrip/plant gt_plant_ctl_t;
 allow_attach gt_plant_t /dev/name/local/gridtrip/plant gt_plant_mech_t;
-allow_attach gt_relay_t { /dev/gridtrip/relay /dev/gridtrip/events };
+allow_attach gt_relay_t { /dev/gridtrip/relay /dev/gridtrip/events /dev/gridtrip/relay-b /dev/gridtrip/events-b } gt_relay_ctl_t;
+allow_attach gt_relay_t /dev/name/local/gridtrip/relay-a gt_relay_peer_t;
+allow_attach gt_relay_t /dev/name/local/gridtrip/relay-b gt_relay_peer_t;
+allow_attach gt_relay2_t { /dev/gridtrip/relay2 /dev/gridtrip/events2 };
 allow_attach gt_breaker_t /dev/gridtrip/breaker;
+allow_attach gt_breaker2_t /dev/gridtrip/breaker2;
 
 # --- gt-plant
 #   priority 0-63   sample thread 60; the mechanism server and resource manager
@@ -132,8 +147,22 @@ allow gt_plant_t self:ability {
 # --- gt-relay
 #   priority 0-63   SV thread 63 (highest in the system), GOOSE 61/62
 #   connects to: slogger2, io-sock (BPF), filesystem (COMTRADE records), and
-#   the plant's readings (fault start time for operate_ms); never the mechanism
+#   the plant's readings (fault start time for operate_ms); never the mechanism.
+#   Relays a and b of the standby pair also reach each other's peer channel.
 allow gt_relay_t self:ability {
+    nonroot
+    pathspace
+    public_channel
+    priority:0-63
+    prot_exec
+    map_fixed
+    network/jailroot
+    channel_connect:slogger_t,io_sock_t,devb_t,gt_plant_ctl_t,gt_relay_ctl_t,gt_relay_peer_t
+};
+
+# --- R2 (gt-relay -n 2): the same as R1 but its own paths, its own user ID
+# and no peer channel (it is not part of the standby pair).
+allow gt_relay2_t self:ability {
     nonroot
     pathspace
     public_channel
@@ -144,11 +173,45 @@ allow gt_relay_t self:ability {
     channel_connect:slogger_t,io_sock_t,devb_t,gt_plant_ctl_t
 };
 
+# --- gt-keep: starts a relay and starts it again if it dies. It may spawn,
+# and every child becomes gt_relay_t (default_spawn_type), so what it starts
+# runs with a relay's rights and no more; it holds nothing else (no priority,
+# no paths, no network). It runs as the relays' user ID, so it may signal
+# them (SIGTERM on its own stop) without the signal ability.
+default_spawn_type gt_keep_t gt_relay_t;
+allow gt_keep_t self:ability {
+    nonroot
+    spawn
+    settypeid:gt_relay_t
+    prot_exec
+    map_fixed
+    channel_connect:slogger_t,devb_t
+};
+# what its children gain by becoming gt_relay_t (secpolcompile requires the list)
+allow gt_keep_t self:ability {
+    gain_priv:pathspace,priority,public_channel,channel_connect,network/jailroot
+};
+
 # --- gt-breaker
 #   priority 0-62   GOOSE receive 62, plant monitor 61, publisher 60
 #   connects to: slogger2, io-sock (BPF), and the breaker mechanism: the only
 #   type allowed to reach gt_plant_mech_t (S2)
 allow gt_breaker_t self:ability {
+    nonroot
+    pathspace
+    public_channel
+    priority:0-62
+    prot_exec
+    map_fixed
+    network/jailroot
+    channel_connect:slogger_t,io_sock_t,gt_plant_mech_t
+};
+
+# --- Q2's breaker IED (gt-breaker -n 2): the same, its own user ID and path.
+# Both breaker IEDs reach the one mechanism channel; which breaker each may
+# move is fixed by its instance (Q2 and, for breaker failure, Q1), not by the
+# policy.
+allow gt_breaker2_t self:ability {
     nonroot
     pathspace
     public_channel
@@ -172,7 +235,7 @@ allow gt_panel_t self:ability {
     prot_exec
     map_fixed
     network/jailroot
-    channel_connect:slogger_t,io_sock_t,devb_t,pipe_t,gt_plant_ctl_t,gt_relay_t,gt_breaker_t
+    channel_connect:slogger_t,io_sock_t,devb_t,pipe_t,gt_plant_ctl_t,gt_relay_ctl_t,gt_relay2_t,gt_breaker_t,gt_breaker2_t
 };
 
 # --- operator console: a shell for the protection engineer. It may run
@@ -185,7 +248,7 @@ allow gt_operator_t self:ability {
     pgrp
     prot_exec
     map_fixed
-    channel_connect:slogger_t,devb_t,pipe_t,devc_pty_t,gt_plant_ctl_t,gt_relay_t,gt_breaker_t
+    channel_connect:slogger_t,devb_t,pipe_t,devc_pty_t,gt_plant_ctl_t,gt_relay_ctl_t,gt_relay2_t,gt_breaker_t,gt_breaker2_t
 };
 
 # --- maintenance login (root over ssh, pam_secpol puts it in user_root_t).
@@ -205,24 +268,25 @@ allow user_root_t self:ability {
 };
 allow user_root_t self:ability {
     spawn
-    spawn_setuid:2010-2012,2020,2030
-    spawn_setgid:2010-2012,2020,2030
-    settypeid:gt_plant_t,gt_relay_t,gt_breaker_t,gt_panel_t,gt_operator_t
+    spawn_setuid:2010-2014,2020,2030
+    spawn_setgid:2010-2014,2020,2030
+    settypeid:gt_plant_t,gt_relay_t,gt_relay2_t,gt_breaker_t,gt_breaker2_t,gt_keep_t,gt_panel_t,gt_operator_t
     setgid:0
     prot_exec
     signal:9,15
     pgrp
     map_fixed
-    xprocess_query:15,20-22,24-25,29-30,33-34,37-38,43-44,47-48,2010-2012,2020,2030
-    channel_connect:slogger_t,devc_t,fsevmgr_t,devb_t,random_t,pipe_t,devc_pty_t,io_sock_t,qconn_t,mqueue_t,gt_plant_ctl_t,gt_relay_t,gt_breaker_t
+    xprocess_query:15,20-22,24-25,29-30,33-34,37-38,43-44,47-48,2010-2014,2020,2030
+    channel_connect:slogger_t,devc_t,fsevmgr_t,devb_t,random_t,pipe_t,devc_pty_t,io_sock_t,qconn_t,mqueue_t,gt_plant_ctl_t,gt_relay_ctl_t,gt_relay2_t,gt_breaker_t,gt_breaker2_t
     iofunc/chown
     trace
     pathspace
     public_channel
 };
 allow user_root_t self:ability {
-    gain_priv:pathspace,spawn,prot_exec,pgrp,priority,map_fixed,public_channel,channel_connect,high_resolution_timer,
+    gain_priv:pathspace,spawn,prot_exec,pgrp,priority,map_fixed,public_channel,channel_connect,high_resolution_timer,settypeid,
         gt_relay:settings:gt_relay_t, gt_relay:reset:gt_relay_t, gt_breaker:operate:gt_breaker_t,
+        gt_relay:settings:gt_relay2_t, gt_relay:reset:gt_relay2_t, gt_breaker:operate:gt_breaker2_t,
         gt_plant:reset:gt_plant_t, gt_plant:jam:gt_plant_t
 };
 

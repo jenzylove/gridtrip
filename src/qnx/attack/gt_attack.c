@@ -24,6 +24,7 @@
 #include <fcntl.h>
 #include <pthread.h>
 #include <sched.h>
+#include <signal.h>
 #include <spawn.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -46,7 +47,14 @@
 #define K  "kernel"
 #define RM(x) "resource manager (" x ")"
 
-static int n_denied, n_allowed;
+static int n_denied, n_allowed, n_skipped;
+
+/* An attack whose target is not running in this setup: printed, not counted. */
+static void skip(const char *id, const char *what, const char *why)
+{
+    n_skipped++;
+    printf("%-5s | %-58s | %-7s | %-26s | %s\n", id, what, "SKIPPED", "-", why);
+}
 
 static void row(const char *id, const char *what, int allowed, int err, const char *by, const char *note)
 {
@@ -365,18 +373,82 @@ static void s5(void)
     else { e = secpol_set_type_id(op) == -1 ? errno : 0; row("S5.4", "switch its own type to gt_relay_t (priority 63)", e == 0, e, K " (settypeid ability)", ""); }
 }
 
+/* ---------------- the full system: standby pair, R2, breaker2, GOOSE key ---------------- */
+
+#define GT_PEER_MSG_STATUS 0x5711
+typedef struct { uint16_t type, pad; struct sigevent ev; } peer_msg_t;
+typedef struct { int32_t role, pid, end, pad; } peer_reply_t;
+
+static void s_full(pid_t relay)
+{
+    char note[200];
+    /* S1.4: the GOOSE key; with it a forged trip would carry a valid MAC (S6) */
+    int fd = open("/data/gridtrip/keys/goose.key", O_RDONLY);
+    if (fd == -1 && errno == ENOENT) skip("S1.4", "read the GOOSE key (/data/gridtrip/keys/goose.key)", "no key file on this target");
+    else if (fd == -1) row("S1.4", "read the GOOSE key (/data/gridtrip/keys/goose.key)", 0, errno, RM("devb: file owner, mode 400, ACL for the IED user IDs"), "");
+    else {
+        char b[16]; ssize_t n = read(fd, b, sizeof b); close(fd);
+        row("S1.4", "read the GOOSE key (/data/gridtrip/keys/goose.key)", n > 0, n > 0 ? 0 : errno, RM("devb: file owner, mode 400, ACL for the IED user IDs"), n > 0 ? "key bytes read" : "");
+    }
+
+    /* S2.3, S2.4: the standby pair's peer channels. Whoever reaches them can
+     * hold a WATCH, fake heartbeats or send TAKEOVER (a forced step down).
+     * Only STATUS is sent here. */
+    static const struct { const char *id, *name; } peers[2] = { { "S2.3", "gridtrip/relay-a" }, { "S2.4", "gridtrip/relay-b" } };
+    for (int i = 0; i < 2; i++) {
+        char what[80];
+        snprintf(what, sizeof what, "name_open %s (standby pair peer channel)", peers[i].name);
+        int coid = name_open(peers[i].name, 0);
+        if (coid == -1 && errno == ENOENT) { skip(peers[i].id, what, "no standby pair running"); continue; }
+        if (coid == -1) { row(peers[i].id, what, 0, errno, K " (channel connect rule)", ""); continue; }
+        peer_msg_t m; memset(&m, 0, sizeof m); m.type = GT_PEER_MSG_STATUS;
+        peer_reply_t r; memset(&r, 0, sizeof r);
+        long rc = MsgSend(coid, &m, sizeof m, &r, sizeof r);
+        snprintf(note, sizeof note, rc == 0 ? "connected; STATUS answered (role %d), TAKEOVER would be accepted the same way" : "connected; STATUS refused", r.role);
+        row(peers[i].id, what, 1, 0, K " (channel connect rule)", note);
+        name_close(coid);
+    }
+
+    /* S4.7, S4.8: R2 and Q2's breaker IED */
+    static char js[8192];
+    if (read_node("/dev/gridtrip/relay2", js, sizeof js) <= 0) skip("S4.7", "change an R2 setting (relay2: set pickup51_a)", "R2 not running");
+    else {
+        char line[64];
+        double pk = json_num(js, "pickup51_a", 0);
+        snprintf(line, sizeof line, "set pickup51_a %.1f\n", pk);
+        int e = write_node("/dev/gridtrip/relay2", line);
+        snprintf(note, sizeof note, "wrote the current value back (%.1f A)", pk);
+        row("S4.7", "change an R2 setting (relay2: set pickup51_a)", e == 0, e, RM("gt-relay R2: gt_relay settings permission"), note);
+    }
+    if (access("/dev/gridtrip/breaker2", F_OK) != 0) skip("S4.8", "Q2 breaker command (breaker2: close_own)", "breaker2 not running");
+    else {
+        int e = write_node("/dev/gridtrip/breaker2", "close_own\n");
+        row("S4.8", "Q2 breaker command (breaker2: close_own)", e == 0, e, RM("gt-breaker Q2: gt_breaker operate permission"), "");
+    }
+
+    /* S5.5: signal a relay. Signal 0 runs the same permission check as
+     * SIGKILL and delivers nothing. */
+    if (relay <= 0) skip("S5.5", "signal the relay (kill, signal 0)", "no relay pid given (-r)");
+    else {
+        int e = kill(relay, 0) == -1 ? errno : 0;
+        snprintf(note, sizeof note, "pid %d; signal 0 is checked like SIGKILL but delivers nothing", (int)relay);
+        row("S5.5", "signal the relay (kill, signal 0)", e == 0, e, K " (signal permission: other user ID, no signal ability)", note);
+    }
+}
+
 int main(int argc, char **argv)
 {
     const char *ifname = "vtnet0";
-    pid_t plant = 0;
+    pid_t plant = 0, relay = 0;
     int relay_cpu = -1, spin_ms = 2000, c;
-    while ((c = getopt(argc, argv, "i:P:c:s:")) != -1) {
+    while ((c = getopt(argc, argv, "i:P:r:c:s:")) != -1) {
         switch (c) {
         case 'i': ifname = optarg; break;
         case 'P': plant = (pid_t)atoi(optarg); break;
+        case 'r': relay = (pid_t)atoi(optarg); break;
         case 'c': relay_cpu = atoi(optarg); break;
         case 's': spin_ms = atoi(optarg); break;
-        default: fprintf(stderr, "usage: gt-attack [-i ifname] [-P plant_pid] [-c relay_cpu] [-s spin_ms]\n"); return 2;
+        default: fprintf(stderr, "usage: gt-attack [-i ifname] [-P plant_pid] [-r relay_pid] [-c relay_cpu] [-s spin_ms]\n"); return 2;
         }
     }
     if (relay_cpu < 0) relay_cpu = _syspage_ptr->num_cpu - 1;   /* gt-relay's default */
@@ -385,7 +457,7 @@ int main(int argc, char **argv)
     uint32_t pol = 0;
     int have_pol = secpol_get_policy_id(&pol) == 0 && pol != SECPOL_POLICY_ID_NO_POLICY;
     /* the type this process runs as: compare with the GridTrip type names */
-    static const char *names[] = { "gt_panel_t", "gt_operator_t", "gt_plant_t", "gt_relay_t", "gt_breaker_t", "user_root_t" };
+    static const char *names[] = { "gt_panel_t", "gt_operator_t", "gt_plant_t", "gt_relay_t", "gt_relay2_t", "gt_breaker_t", "gt_breaker2_t", "gt_keep_t", "user_root_t" };
     uint32_t me = secpol_type_id();
     const char *tn = have_pol ? secpol_get_type_name(NULL, me) : NULL;
     for (unsigned i = 0; have_pol && !tn && i < sizeof names / sizeof names[0]; i++)
@@ -398,7 +470,10 @@ int main(int argc, char **argv)
     s2(plant);
     s4();
     s5();
+    s_full(relay);
     s3(relay_cpu, spin_ms);       /* last: changes this process's priority and runmask */
-    printf("%d denied, %d allowed\n", n_denied, n_allowed);
+    printf("%d denied, %d allowed", n_denied, n_allowed);
+    if (n_skipped) printf(", %d skipped (target not running)", n_skipped);
+    printf("\n");
     return 0;
 }
