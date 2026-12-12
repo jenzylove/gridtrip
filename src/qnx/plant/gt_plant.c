@@ -508,12 +508,15 @@ static int command(void *ctx, const char *line, char *why, int wl)
 static void usage(void)
 {
     fprintf(stderr,
-        "usage: gt-plant -i <ifname> [-c cpu] [-p prio] [-t tick_ns] [-P] [-s seed] [-v]\n"
+        "usage: gt-plant -i <ifname> [-c cpu] [-p prio] [-s | -T] [-a asdu] [-b samples] [-R seed] [-v]\n"
         "  -i  network interface for Sampled Values (vtnet0 on QEMU)\n"
         "  -c  CPU for the sample thread runmask (default: second to last CPU)\n"
         "  -p  sample thread priority, SCHED_FIFO (default 60)\n"
-        "  -t  system tick, ClockPeriod in ns (default 50000)\n"
-        "  -P  arm the sample timer with TIMER_PRECISE\n"
+        "  -s  spin pacing: busy wait on ClockCycles to each sample deadline on the pinned CPU\n"
+        "  -T  pace with the ordinary system tick timer instead of the high resolution timer\n"
+        "  -a  ASDUs per Sampled Values frame (default 1, as in 9-2LE)\n"
+        "  -b  how many samples late the plant may catch up before skipping (default one cycle)\n"
+        "  -R  seed for the measurement noise\n"
         "  -v  also log to stderr\n");
     exit(2);
 }
