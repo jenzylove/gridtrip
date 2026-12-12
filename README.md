@@ -45,7 +45,7 @@ All QNX runs were made on 8 December 2026 on QNX 8.0 x86_64 under QEMU. Trip tim
 
 | Number | What it means | Evidence |
 |---|---|---|
-| **403.75 ms timed in 20 of 20 runs** | A fault in the timed (51) band, repeated 20 times live on QNX. The relay timed 403.75 ms every time: the IEC standard inverse curve's 382.9 ms plus about one power cycle to measure. 14 of 20 tripped at exactly 403.75 ms; in the other 6 the QEMU host paused the guest, the relay held (as a real relay does on missing data) and tripped later, up to 729.75 ms. Each run's held time is in the file. | [hold run 1](evidence/live/2026-12-08-qemu-hold-run1.json), [hold run 2](evidence/live/2026-12-08-qemu-hold-run2.json) |
+| **403.75 ms timed in 20 of 20 runs** | A fault in the timed (51) band, repeated 20 times live on QNX. The relay timed 403.75 ms every time: the IEC standard inverse curve's 382.9 ms plus about one power cycle to measure. 15 of 20 tripped at exactly 403.75 ms; in the other 5 the QEMU host paused the guest, the relay held (as a real relay does on missing data) and tripped later, up to 729.75 ms. Each run's held time is in the file. | [hold run 1](evidence/live/2026-12-08-qemu-hold-run1.json), [hold run 2](evidence/live/2026-12-08-qemu-hold-run2.json) |
 | **6.0 ms and 10.25 ms** | Instant (50) trips on heavy faults, the same value in every live run. | [all five live runs](evidence/live) |
 | **160.25 ms** | Breaker failure (50BF): the feeder breaker is jammed, so the relay trips the breaker upstream. 160.25 ms in four runs, 165.5 ms in the first. | [evidence/live](evidence/live) |
 | **27 of 27** | Live scenarios passed on QNX across five runs: temporary fault and reclose, permanent fault and lockout, jammed breaker, inrush that must not trip, load step that must not trip, and the 51 repeat. | [evidence/live](evidence/live) |
@@ -113,7 +113,7 @@ Each QNX feature is there for one outcome. Every row names the file and function
 
 ## The port
 
-**Category: Open-Source Contribution & Ports.** Upstream: [mz-automation/libiec61850](https://github.com/mz-automation/libiec61850) by MZ Automation (GPL-3.0), the open source IEC 61850 stack. It ran on Linux, Windows and BSD, with no public QNX port.
+**Category: Open-Source Contribution & Ports.** Upstream: [mz-automation/libiec61850](https://github.com/mz-automation/libiec61850) by MZ Automation (GPL-3.0), the open source IEC 61850 stack. It runs on Linux, Windows and BSD; GridTrip adds a QNX 8.0 target.
 
 [port/build.sh](port/build.sh) fetches libiec61850 at tag `v1.6.2.1`, applies five patches and cross builds it for QNX 8.0. Upstream code is fetched at build time, never copied into this repo and never forked.
 
@@ -217,7 +217,7 @@ build/host/gt_scenarios                         # 207 scenarios: 194 pass, 0 fai
 
 ## Safe by design
 
-The front panel is the part that talks to people over the network, so it is the part most likely to be taken over. We took it over and attacked the relay from it, with the panel's own user and security type. With the policy on, the panel could not send a forged trip onto the network, reach the breaker mechanism, change a setting or reset a lockout, raise its priority to outrun the relay, start programs, map physical memory, become root or take the relay's identity. It could pin itself to the relay's CPU, since QNX has no ability for a thread's own runmask, and that cost the relay 0 samples because the relay runs above anything the panel can reach. The operator type, by design, may change settings and reset the lockout.
+The front panel is the part that talks to people over the network, so it is the part most likely to be taken over. We took it over and attacked the relay from it, with the panel's own user and security type. With the policy on, the panel could not send a forged trip onto the network, reach the breaker mechanism, change a setting or reset a lockout, raise its priority to outrun the relay, start programs, map physical memory, become root or take the relay's identity. It could pin itself to the relay's CPU, since QNX has no ability for a thread's own runmask, and that never made the relay stand still, because the relay runs above anything the panel can reach. The operator type, by design, may change settings and reset the lockout.
 
 Full model, every attack row and who enforced it (kernel or resource manager): [docs/SECURITY.md](docs/SECURITY.md). Raw output: [evidence/security/2026-12-12b-attack.txt](evidence/security/2026-12-12b-attack.txt) (earlier runs kept alongside).
 
