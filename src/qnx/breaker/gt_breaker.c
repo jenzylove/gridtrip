@@ -28,6 +28,7 @@
 #include <sys/mman.h>
 #include <sys/neutrino.h>
 
+#include "gt_gauth.h"
 #include "gt_goose.h"
 #include "gt_iec.h"
 #include "gt_inst.h"
@@ -42,6 +43,7 @@
 
 static const char *ifname;
 static const gt_inst_t *inst;   /* -n: 1 the IED of Q1 (default), 2 the IED of Q2 whose upstream breaker is Q1 (gt_inst.h) */
+static const char *opt_key;     /* -K: GOOSE key file */
 static int gpio_own = -1, gpio_up = -1, gpio_active_low = 0;
 
 /* ---------------- state ---------------- */
@@ -53,15 +55,16 @@ static atomic_int plant_link;
 static gt_gpub_t gpub;
 static atomic_int gpub_ready;   /* the breaker GOOSE starts once the plant has told us the real state */
 
-/* relay GOOSE as last received */
-static atomic_int rg_valid, rg_trip, rg_close, rg_bf, rg_el, rg_lock;
-static atomic_ullong rg_rx;
-static atomic_uint rg_stnum;
-static atomic_llong rg_last_mono;
+/* relay GOOSE as last received, per relay: [0] GTRELAY01 (relay a), [1] GTRELAY1B (hot standby relay b).
+ * Only the active relay of a pair publishes; each source has its own edges. */
+static atomic_int rg_valid[2], rg_trip[2], rg_close[2], rg_bf[2], rg_el[2], rg_lock[2];
+static atomic_ullong rg_rx[2];
+static atomic_uint rg_stnum[2];
+static atomic_llong rg_last_mono[2];
 
 /* operations */
 static atomic_ulong n_open_own, n_close_own, n_open_up, n_close_up, n_fail;
-typedef struct { gt_seq_t seq; int cmd; int from_goose; int ok; int64_t plant_t_ns; double goose_to_plant_us; } lastop_t;
+typedef struct { gt_seq_t seq; int cmd; int from_goose; int relay; int ok; int64_t plant_t_ns; double goose_to_plant_us; } lastop_t;
 static lastop_t lastop;
 static gt_hist_t op_hist;   /* GOOSE in to plant reply, per mechanism command */
 
@@ -114,7 +117,7 @@ static void apply_state(const gt_plant_reply_t *r)
     int32_t vals[GT_BG_N] = { st_own, st_up, st_jam };
     if (!atomic_load(&gpub_ready)) {
         gt_gpub_cfg_t gc = { inst->brk_gocbref, inst->brk_datset, inst->brk_goid, inst->brk_appid, { 0 }, GT_BG_N,
-                             { GT_GV_BOOL, GT_GV_BOOL, GT_GV_BOOL }, 60, -1 };
+                             { GT_GV_BOOL, GT_GV_BOOL, GT_GV_BOOL }, 60, -1, 0 };
         memcpy(gc.dst, inst->brk_dst, 6);
         if (gt_gpub_init(&gpub, ifname, &gc, vals) != 0) { GT_LOGE("breaker GOOSE could not start"); exit(1); }
         atomic_store(&gpub_ready, 1);
@@ -153,7 +156,7 @@ static const char *cmd_name(int c)
     }
 }
 
-static int operate(gt_brk_cmd_t cmd, int from_goose, uint64_t rx_cyc)
+static int operate(gt_brk_cmd_t cmd, int from_goose, uint64_t rx_cyc, int relay)
 {
     gt_plant_reply_t r;
     int ok = plant_cmd(cmd, &r) == 0;
@@ -167,7 +170,7 @@ static int operate(gt_brk_cmd_t cmd, int from_goose, uint64_t rx_cyc)
     }
     if (!ok) atomic_fetch_add(&n_fail, 1);
     gt_seq_write_begin(&lastop.seq);
-    lastop.cmd = cmd; lastop.from_goose = from_goose; lastop.ok = ok;
+    lastop.cmd = cmd; lastop.from_goose = from_goose; lastop.relay = relay; lastop.ok = ok;
     lastop.plant_t_ns = ok ? r.t_ns : -1; lastop.goose_to_plant_us = us;
     gt_seq_write_end(&lastop.seq);
     if (from_goose && ok) {
@@ -176,7 +179,8 @@ static int operate(gt_brk_cmd_t cmd, int from_goose, uint64_t rx_cyc)
         pthread_mutex_unlock(&block);
     }
     if (ok) apply_state(&r);
-    if (ok) GT_LOGI("%s sent to the plant (%s), %.1f us after the GOOSE", cmd_name(cmd), from_goose ? "relay GOOSE" : "operator", us);
+    if (ok) GT_LOGI("%s sent to the plant (%s), %.1f us after the GOOSE", cmd_name(cmd),
+                    from_goose ? (relay ? "relay b GOOSE" : "relay a GOOSE") : "operator", us);
     else GT_LOGE("%s could not reach the plant", cmd_name(cmd));
     return ok ? 0 : -1;
 }
@@ -221,21 +225,21 @@ static void *plant_thread(void *arg)
 
 /* ---------------- relay GOOSE ---------------- */
 
-static int prev_trip, prev_close, prev_bf;
+static int prev_trip[2], prev_close[2], prev_bf[2];
 static uint64_t goose_rx_cyc;
 
 static void relay_listener(GooseSubscriber s, void *arg)
 {
-    (void)arg;
+    int k = arg ? 1 : 0;
     if (!GooseSubscriber_isValid(s)) return;
     int32_t trip, close, bf, el, lk;
     if (!gt_gsub_val(s, GT_RG_TRIP, &trip) || !gt_gsub_val(s, GT_RG_CLOSE, &close) || !gt_gsub_val(s, GT_RG_BFTRIP, &bf) ||
         !gt_gsub_val(s, GT_RG_ELEMENT, &el) || !gt_gsub_val(s, GT_RG_LOCKOUT, &lk)) return;
-    atomic_store(&rg_trip, trip); atomic_store(&rg_close, close); atomic_store(&rg_bf, bf);
-    atomic_store(&rg_el, el); atomic_store(&rg_lock, lk); atomic_store(&rg_valid, 1);
-    atomic_fetch_add(&rg_rx, 1);
-    atomic_store(&rg_stnum, GooseSubscriber_getStNum(s));
-    atomic_store(&rg_last_mono, gt_mono_ns());
+    atomic_store(&rg_trip[k], trip); atomic_store(&rg_close[k], close); atomic_store(&rg_bf[k], bf);
+    atomic_store(&rg_el[k], el); atomic_store(&rg_lock[k], lk); atomic_store(&rg_valid[k], 1);
+    atomic_fetch_add(&rg_rx[k], 1);
+    atomic_store(&rg_stnum[k], GooseSubscriber_getStNum(s));
+    atomic_store(&rg_last_mono[k], gt_mono_ns());
     /* Trip and BFTrip act like energised trip coils: on the rising edge, and
      * again on any later frame (retransmission, heartbeat) while the command
      * is still true and that breaker still reports closed and free, e.g. after
@@ -243,13 +247,13 @@ static void relay_listener(GooseSubscriber s, void *arg)
     pthread_mutex_lock(&block);
     int own = st_own, up = st_up, jam = st_jam;
     pthread_mutex_unlock(&block);
-    static int64_t last_open, last_bf;
+    static int64_t last_open[2], last_bf[2];
     int64_t now = gt_mono_ns();
     const int64_t again = 200000000LL;    /* a mechanism needs 40 ms to open; repeat at most every 200 ms */
-    if (trip && (!prev_trip || (own && !jam && now - last_open > again))) { last_open = now; operate(GT_BRK_OPEN_OWN, 1, goose_rx_cyc); }
-    if (close && !prev_close) operate(GT_BRK_CLOSE_OWN, 1, goose_rx_cyc);
-    if (bf && (!prev_bf || (up && now - last_bf > again))) { last_bf = now; operate(GT_BRK_OPEN_UPSTREAM, 1, goose_rx_cyc); }
-    prev_trip = trip; prev_close = close; prev_bf = bf;
+    if (trip && (!prev_trip[k] || (own && !jam && now - last_open[k] > again))) { last_open[k] = now; operate(GT_BRK_OPEN_OWN, 1, goose_rx_cyc, k); }
+    if (close && !prev_close[k]) operate(GT_BRK_CLOSE_OWN, 1, goose_rx_cyc, k);
+    if (bf && (!prev_bf[k] || (up && now - last_bf[k] > again))) { last_bf[k] = now; operate(GT_BRK_OPEN_UPSTREAM, 1, goose_rx_cyc, k); }
+    prev_trip[k] = trip; prev_close[k] = close; prev_bf[k] = bf;
 }
 
 static void *goose_rx_thread(void *arg)
@@ -259,17 +263,21 @@ static void *goose_rx_thread(void *arg)
     if (gt_l2_open(&l2, ifname, GT_GOOSE_ETHERTYPE)) exit(1);
     GooseReceiver gr = GooseReceiver_create();
     static const gt_gv_type_t types[GT_RG_N] = { GT_GV_BOOL, GT_GV_BOOL, GT_GV_BOOL, GT_GV_INT32, GT_GV_BOOL };
-    uint8_t dst[6];
+    uint8_t dst[6], dstb[6] = GT_RELAYB_DST;
     memcpy(dst, inst->relay_dst, 6);
     GooseSubscriber s = gt_gsub_create(inst->relay_gocbref, inst->relay_appid, dst, GT_RG_N, types, relay_listener, NULL);
     GooseReceiver_addSubscriber(gr, s);
-    GT_LOGI("relay GOOSE subscriber on %s: %s", ifname, inst->relay_gocbref);
+    if (inst->n == 1) {   /* the hot standby relay of R1 (gt-relay -R standby) publishes on its own control block */
+        GooseSubscriber sb = gt_gsub_create(GT_RELAYB_GOCBREF, GT_RELAYB_APPID, dstb, GT_RG_N, types, relay_listener, (void *)1);
+        GooseReceiver_addSubscriber(gr, sb);
+    }
+    GT_LOGI("relay GOOSE subscriber on %s: %s%s", ifname, inst->relay_gocbref, inst->n == 1 ? " and its standby " GT_RELAYB_GOCBREF : "");
     while (!gt_stop) {
         if (gt_l2_wait(&l2, 100) <= 0) continue;
         int n;
         while ((n = gt_l2_recv(&l2)) > 0) {
             goose_rx_cyc = ClockCycles();
-            GooseReceiver_handleMessage(gr, l2.buf, n);
+            if (gt_gauth_check(l2.buf, n)) GooseReceiver_handleMessage(gr, l2.buf, n);
         }
     }
     gt_l2_close(&l2);
@@ -300,16 +308,18 @@ static int render(void *ctx, char *buf, int cap)
     GJ_INT(&j, "state_known", known);
     GJ_INT(&j, "plant_link", atomic_load(&plant_link));
     GJ_INT(&j, "plant_t_ns", pt);
-    int64_t age = atomic_load(&rg_valid) ? gt_mono_ns() - atomic_load(&rg_last_mono) : -1;
-    gt_json_key(&j, "relay_goose"); gt_json_obj(&j);
-    GJ_INT(&j, "valid", atomic_load(&rg_valid) && age >= 0 && age < 2LL * GT_GOOSE_TAL_MS * 1000000LL);
-    GJ_UINT(&j, "rx", atomic_load(&rg_rx));
-    GJ_UINT(&j, "st_num", atomic_load(&rg_stnum));
-    GJ_NUM(&j, "age_ms", age >= 0 ? age / 1e6 : -1.0, 1);
-    GJ_INT(&j, "trip", atomic_load(&rg_trip)); GJ_INT(&j, "close", atomic_load(&rg_close));
-    GJ_INT(&j, "bf_trip", atomic_load(&rg_bf)); GJ_INT(&j, "element", atomic_load(&rg_el));
-    GJ_INT(&j, "lockout", atomic_load(&rg_lock));
-    gt_json_end(&j);
+    for (int k = 0; k < 2; k++) {
+        int64_t age = atomic_load(&rg_valid[k]) ? gt_mono_ns() - atomic_load(&rg_last_mono[k]) : -1;
+        gt_json_key(&j, k ? "relay_goose_b" : "relay_goose"); gt_json_obj(&j);
+        GJ_INT(&j, "valid", atomic_load(&rg_valid[k]) && age >= 0 && age < 2LL * GT_GOOSE_TAL_MS * 1000000LL);
+        GJ_UINT(&j, "rx", atomic_load(&rg_rx[k]));
+        GJ_UINT(&j, "st_num", atomic_load(&rg_stnum[k]));
+        GJ_NUM(&j, "age_ms", age >= 0 ? age / 1e6 : -1.0, 1);
+        GJ_INT(&j, "trip", atomic_load(&rg_trip[k])); GJ_INT(&j, "close", atomic_load(&rg_close[k]));
+        GJ_INT(&j, "bf_trip", atomic_load(&rg_bf[k])); GJ_INT(&j, "element", atomic_load(&rg_el[k]));
+        GJ_INT(&j, "lockout", atomic_load(&rg_lock[k]));
+        gt_json_end(&j);
+    }
     gt_json_key(&j, "ops"); gt_json_obj(&j);
     GJ_UINT(&j, "open_own", atomic_load(&n_open_own)); GJ_UINT(&j, "close_own", atomic_load(&n_close_own));
     GJ_UINT(&j, "open_upstream", atomic_load(&n_open_up)); GJ_UINT(&j, "close_upstream", atomic_load(&n_close_up));
@@ -320,6 +330,7 @@ static int render(void *ctx, char *buf, int cap)
         gt_json_obj(&j);
         GJ_STR(&j, "cmd", cmd_name(lo.cmd));
         GJ_STR(&j, "source", lo.from_goose ? "relay_goose" : "operator");
+        if (lo.from_goose) GJ_STR(&j, "relay", lo.relay ? "b" : "a");
         GJ_INT(&j, "ok", lo.ok);
         GJ_INT(&j, "plant_t_ns", lo.plant_t_ns);
         if (lo.from_goose) GJ_NUM(&j, "goose_to_plant_us", lo.goose_to_plant_us, 1);
@@ -336,6 +347,7 @@ static int render(void *ctx, char *buf, int cap)
     GJ_INT(&j, "enabled", gpio_own >= 0);
     GJ_INT(&j, "own_pin", gpio_own); GJ_INT(&j, "up_pin", gpio_up);
     gt_json_end(&j);
+    gt_gauth_json(&j);
     gt_rm_cmd_json(rm, node_brk, &j);
     gt_json_end(&j);
     return gt_json_len(&j);
@@ -350,7 +362,7 @@ static int command(void *ctx, const char *line, char *why, int wl)
     else if (!strcmp(line, "close_own")) c = GT_BRK_CLOSE_OWN;
     else { snprintf(why, wl, "Use open_own, close_own or close_upstream."); return EINVAL; }
     if (!atomic_load(&plant_link)) { snprintf(why, wl, "The breaker has no link to the plant, so it cannot operate."); return EIO; }
-    if (operate(c, 0, 0) != 0) { snprintf(why, wl, "The plant did not answer the breaker command."); return EIO; }
+    if (operate(c, 0, 0, 0) != 0) { snprintf(why, wl, "The plant did not answer the breaker command."); return EIO; }
     if (inst->n == 2) snprintf(why, wl, "%s %s sent by the operator.", c == GT_BRK_CLOSE_UPSTREAM ? "Feeder breaker Q1" : "Sectionalising breaker Q2",
                                c == GT_BRK_OPEN_OWN ? "open" : "close");
     else snprintf(why, wl, c == GT_BRK_CLOSE_UPSTREAM ? "Upstream breaker close sent by the operator." :
@@ -363,12 +375,13 @@ static int command(void *ctx, const char *line, char *why, int wl)
 static void usage(void)
 {
     fprintf(stderr,
-        "usage: gt-breaker -i <ifname> [-n 1|2] [-g own_pin,up_pin] [-G] [-v]\n"
+        "usage: gt-breaker -i <ifname> [-n 1|2] [-g own_pin,up_pin] [-G] [-K key_file] [-v]\n"
         "  -i  network interface for GOOSE (vtnet0 on QEMU)\n"
         "  -g  Raspberry Pi only: BCM GPIO numbers of the own and upstream breaker lamps\n"
         "  -G  GPIO outputs are active low (typical relay modules)\n"
         "  -n  IED instance: 1 Q1's (default), 2 Q2's on the sectionalised feeder (relay GOOSE GTRELAY02 in,\n"
         "      GTBRK02 out, /dev/gridtrip/breaker2; own breaker Q2, upstream breaker Q1)\n"
+        "  -K  GOOSE key file: sign the breaker GOOSE, act only on signed relay GOOSE\n"
         "  -v  also log to stderr\n");
     exit(2);
 }
@@ -376,12 +389,13 @@ static void usage(void)
 int main(int argc, char **argv)
 {
     int c, opt_inst = 1;
-    while ((c = getopt(argc, argv, "i:g:Gn:v")) != -1) {
+    while ((c = getopt(argc, argv, "i:g:Gn:K:v")) != -1) {
         switch (c) {
         case 'n': opt_inst = atoi(optarg); break;
         case 'i': ifname = optarg; break;
         case 'g': if (sscanf(optarg, "%d,%d", &gpio_own, &gpio_up) != 2 || gpio_own < 0 || gpio_up < 0 || gpio_own > 57 || gpio_up > 57) usage(); break;
         case 'G': gpio_active_low = 1; break;
+        case 'K': opt_key = optarg; break;
         case 'v': gt_log_stderr = 1; break;
         default: usage();
         }
@@ -390,6 +404,11 @@ int main(int argc, char **argv)
     if (!ifname || !inst) usage();
     gt_rt_init();
     gt_log_init(inst->n == 2 ? "gt-breaker2" : "gt-breaker");
+    if (opt_key && gt_gauth_load(opt_key) != 0) return 1;
+    {
+        uint16_t ids[2] = { inst->relay_appid, GT_RELAYB_APPID };
+        gt_gauth_rx_appids(ids, inst->n == 1 ? 2 : 1);
+    }
     gt_signals_block();
     GT_LOGI("housekeeping threads on cpu mask 0x%x", gt_housekeeping_cpus());
     gt_mutex_init_pi(&block);

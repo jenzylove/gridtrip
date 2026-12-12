@@ -71,7 +71,7 @@ static void *retx_thread(void *arg)
         int r = MsgReceivePulse(p->chid, &pl, sizeof pl, NULL);
         if (r == -1 && errno == ETIMEDOUT) {
             pthread_mutex_lock(&p->lock);
-            send_locked(p);
+            if (!atomic_load(&p->silent)) send_locked(p);
             pthread_mutex_unlock(&p->lock);
             interval *= 2;
             if (interval > (int64_t)GT_GOOSE_HB_MS * 1000000LL) interval = (int64_t)GT_GOOSE_HB_MS * 1000000LL;
@@ -119,12 +119,15 @@ int gt_gpub_init(gt_gpub_t *p, const char *ifname, const gt_gpub_cfg_t *cfg, con
     p->coid = ConnectAttach(0, 0, p->chid, _NTO_SIDE_CHANNEL, 0);
     if (p->chid == -1 || p->coid == -1) { GT_LOGE("GOOSE channel: %s", strerror(errno)); return -1; }
 
-    /* first frame: stNum 1, then the heartbeat runs */
-    pthread_mutex_lock(&p->lock);
-    GoosePublisher_increaseStNum(p->pub);
-    send_locked(p);
-    pthread_mutex_unlock(&p->lock);
-    atomic_store(&p->st_num, 1);
+    /* first frame: stNum 1, then the heartbeat runs (a silent standby sends nothing yet) */
+    atomic_store(&p->silent, cfg->start_silent ? 1 : 0);
+    if (!cfg->start_silent) {
+        pthread_mutex_lock(&p->lock);
+        GoosePublisher_increaseStNum(p->pub);
+        send_locked(p);
+        pthread_mutex_unlock(&p->lock);
+        atomic_store(&p->st_num, 1);
+    }
     return gt_thread_start(&p->thr, "goose-retx", cfg->retx_prio, cfg->retx_cpu, retx_thread, p);
 }
 
@@ -135,6 +138,7 @@ uint64_t gt_gpub_update(gt_gpub_t *p, const int32_t *vals)
     if (!changed) return 0;
     pthread_mutex_lock(&p->lock);
     for (int k = 0; k < p->cfg.n; k++) { p->cur[k] = vals[k]; set_val(p, k, vals[k]); }
+    if (atomic_load(&p->silent)) { pthread_mutex_unlock(&p->lock); return 0; }
     GoosePublisher_increaseStNum(p->pub);
     send_locked(p);
     uint64_t t = ClockCycles();
@@ -143,6 +147,28 @@ uint64_t gt_gpub_update(gt_gpub_t *p, const int32_t *vals)
     atomic_fetch_add(&p->changes, 1);
     MsgSendPulse(p->coid, -1, PC_CHANGED, 0);
     return t;
+}
+
+uint64_t gt_gpub_enable(gt_gpub_t *p)
+{
+    pthread_mutex_lock(&p->lock);
+    if (!atomic_load(&p->silent)) { pthread_mutex_unlock(&p->lock); return 0; }
+    atomic_store(&p->silent, 0);
+    GoosePublisher_increaseStNum(p->pub);
+    send_locked(p);
+    uint64_t t = ClockCycles();
+    pthread_mutex_unlock(&p->lock);
+    atomic_fetch_add(&p->st_num, 1);
+    atomic_fetch_add(&p->changes, 1);
+    MsgSendPulse(p->coid, -1, PC_CHANGED, 0);
+    return t;
+}
+
+void gt_gpub_silence(gt_gpub_t *p)
+{
+    pthread_mutex_lock(&p->lock);
+    atomic_store(&p->silent, 1);
+    pthread_mutex_unlock(&p->lock);
 }
 
 void gt_gpub_stop(gt_gpub_t *p)

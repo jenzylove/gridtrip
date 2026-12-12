@@ -59,6 +59,7 @@ typedef struct {
     int n;
     gt_gv_type_t type[GT_GPUB_MAXV];
     int retx_prio, retx_cpu;                   /* retransmission thread */
+    int start_silent;                          /* hot standby: track the values, send nothing until gt_gpub_enable() */
 } gt_gpub_cfg_t;
 
 typedef struct {
@@ -72,12 +73,19 @@ typedef struct {
     pthread_t thr;
     atomic_uint st_num;
     atomic_ullong tx, changes;
+    atomic_int silent;                         /* 1: values tracked, nothing sent (standby) */
 } gt_gpub_t;
 
 int     gt_gpub_init(gt_gpub_t *p, const char *ifname, const gt_gpub_cfg_t *cfg, const int32_t *initial);
 /* Publishes now if any value differs. Returns ClockCycles() after the send, 0 if unchanged. */
 uint64_t gt_gpub_update(gt_gpub_t *p, const int32_t *vals);
 void    gt_gpub_stop(gt_gpub_t *p);
+/* Hot standby. enable: send the current values at once as a new state
+ * (stNum + 1) and resume retransmission; returns ClockCycles() after the
+ * send, 0 if it was already sending. silence: stop sending (values are still
+ * tracked by gt_gpub_update). */
+uint64_t gt_gpub_enable(gt_gpub_t *p);
+void    gt_gpub_silence(gt_gpub_t *p);
 
 /* ---- GOOSE subscription with a typed dataset template (no allocation per frame) ---- */
 GooseSubscriber gt_gsub_create(const char *gocbref, uint16_t appid, const uint8_t dst[6],

@@ -40,6 +40,15 @@
 #define GT_RELAY_DST        { 0x01, 0x0C, 0xCD, 0x01, 0x00, 0x01 }
 enum { GT_RG_TRIP, GT_RG_CLOSE, GT_RG_BFTRIP, GT_RG_ELEMENT, GT_RG_LOCKOUT, GT_RG_N };
 
+/* Hot standby relay (gt-relay -R, docs/SPEC_RUNTIME.md "Standby relay"):
+ * instance b publishes the same dataset on a control block of its own, and
+ * only while it is the active relay. */
+#define GT_RELAYB_GOCBREF   "GTRELAY1BLD0/LLN0$GO$Trip"
+#define GT_RELAYB_DATSET    "GTRELAY1BLD0/LLN0$TripDs"
+#define GT_RELAYB_GOID      "GTRELAY1B"
+#define GT_RELAYB_APPID     0x0011
+#define GT_RELAYB_DST       { 0x01, 0x0C, 0xCD, 0x01, 0x00, 0x11 }
+
 /* Breaker GOOSE: [OwnClosed, UpstreamClosed, Jammed] */
 #define GT_BRK_GOCBREF      "GTBRK01LD0/LLN0$GO$Pos"
 #define GT_BRK_DATSET       "GTBRK01LD0/LLN0$PosDs"

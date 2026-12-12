@@ -74,6 +74,10 @@ if(CMAKE_SYSTEM_NAME STREQUAL "QNX")
     add_executable(gt-${p} ${_src})
     target_link_libraries(gt-${p} gtqnx)
   endforeach()
+  # GOOSE authentication (src/qnx/common/gt_gauth.h): every GOOSE frame
+  # libiec61850 sends passes through __wrap_Ethernet_sendPacket, which signs it.
+  target_link_options(gt-relay PRIVATE -Wl,--wrap=Ethernet_sendPacket)
+  target_link_options(gt-breaker PRIVATE -Wl,--wrap=Ethernet_sendPacket)
 endif()
 
 # gt-attack: runs the attacks S1 to S5 of docs/SECURITY.md from whatever
@@ -81,4 +85,8 @@ endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "QNX")
   add_executable(gt-attack ${CMAKE_SOURCE_DIR}/src/qnx/attack/gt_attack.c)
   target_link_libraries(gt-attack secpol socket)
+  # standby relay tests: gt-failover kills a relay and times the takeover,
+  # gt-keep restarts a process when it dies
+  add_executable(gt-failover ${CMAKE_SOURCE_DIR}/src/qnx/failover/gt_failover.c)
+  add_executable(gt-keep ${CMAKE_SOURCE_DIR}/src/qnx/failover/gt_keep.c)
 endif()

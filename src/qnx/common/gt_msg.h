@@ -45,4 +45,43 @@ typedef struct {
     int32_t  has_q2, q2_closed, q2_jammed, pad2;   /* sectionalised feeder (gt-plant -Q); 0 otherwise */
 } gt_plant_reply_t;
 
+/*
+ * Hot standby relays (gt-relay -R primary|standby). Each instance registers
+ * name_attach("gridtrip/relay-a" or "gridtrip/relay-b"); the standby connects
+ * to the active one with name_open and
+ *
+ *   GT_PEER_MSG_STATUS    asks its role (reply gt_peer_reply_t)
+ *   GT_PEER_MSG_HB        registers a pulse (MsgRegisterEvent); the active
+ *                         relay's SV thread MsgDeliverEvent()s it every few
+ *                         samples: the heartbeat
+ *   GT_PEER_MSG_WATCH     is held unanswered while the peer is active. If
+ *                         the peer process dies the kernel fails this
+ *                         MsgSend at once (death notice); if it stops or
+ *                         steps down it replies.
+ *   GT_PEER_MSG_TAKEOVER  tells a silent (hung) active relay that the
+ *                         standby has taken over: it steps down to standby.
+ */
+#define GT_RELAY_PEER_A      "gridtrip/relay-a"
+#define GT_RELAY_PEER_B      "gridtrip/relay-b"
+#define GT_PEER_MSG_STATUS   0x5711
+#define GT_PEER_MSG_HB       0x5712
+#define GT_PEER_MSG_WATCH    0x5713
+#define GT_PEER_MSG_TAKEOVER 0x5714
+
+enum { GT_PEER_ROLE_OFF = 0, GT_PEER_ROLE_ACTIVE = 1, GT_PEER_ROLE_STANDBY = 2 };
+enum { GT_PEER_END_STOPPING = 1, GT_PEER_END_STEPPED_DOWN = 2 };   /* WATCH reply */
+
+typedef struct {
+    uint16_t type;
+    uint16_t pad;
+    struct sigevent ev;     /* GT_PEER_MSG_HB only */
+} gt_peer_msg_t;
+
+typedef struct {
+    int32_t role;           /* GT_PEER_ROLE_* */
+    int32_t pid;
+    int32_t end;            /* WATCH reply: GT_PEER_END_* */
+    int32_t pad;
+} gt_peer_reply_t;
+
 #endif
