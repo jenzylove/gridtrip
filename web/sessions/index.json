@@ -142,7 +142,165 @@
           "say": "Applied a temporary three phase fault at 5.0 km."
         }
       ]
+    },
+    {
+      "id": "coord-beyond-q2",
+      "stack": "coord",
+      "title": "Fault beyond Q2: only R2 trips",
+      "description": "A sectionalised feeder with a second breaker Q2 at 5 km and its own relay R2. A permanent phase A to ground fault at 7.5 km is beyond Q2: R2 trips Q2 on its faster setting, R1 at the substation only picks up, and the first section with the tap load keeps power.",
+      "recorded_at": "2026-12-12T23:03:21.978Z",
+      "target": "QNX 8.0 x86_64 QEMU",
+      "commit": "93f3e05",
+      "duration_ms": 15113,
+      "file": "coord-beyond-q2.json",
+      "bytes": 1105761,
+      "steps": [
+        {
+          "t": 3003,
+          "part": "plant",
+          "cmd": "fault AG 0.75 0 0 perm",
+          "say": "Applied a permanent phase A to ground fault at 7.5 km, beyond Q2."
+        },
+        {
+          "t": 9001,
+          "part": "plant",
+          "cmd": "clear",
+          "say": "Operator cleared the fault from the line."
+        },
+        {
+          "t": 10502,
+          "part": "target",
+          "cmd": "echo close_own > /dev/gridtrip/breaker2",
+          "say": "Operator closed Q2."
+        }
+      ]
+    },
+    {
+      "id": "coord-q2-jammed",
+      "stack": "coord",
+      "title": "Q2 jammed: R1 backs up after the grading margin",
+      "description": "The same fault beyond Q2, but Q2 is jammed. R2 trips and Q2 stays shut, so R1 at the substation trips Q1 after the grading margin and the whole line goes dead. The operator frees Q2 and restores both breakers.",
+      "recorded_at": "2026-12-12T23:04:55.060Z",
+      "target": "QNX 8.0 x86_64 QEMU",
+      "commit": "93f3e05",
+      "duration_ms": 17097,
+      "file": "coord-q2-jammed.json",
+      "bytes": 1346021,
+      "steps": [
+        {
+          "t": 2000,
+          "part": "plant",
+          "cmd": "jam 1 q2",
+          "say": "Jammed breaker Q2."
+        },
+        {
+          "t": 3501,
+          "part": "plant",
+          "cmd": "fault AG 0.75 0 0 perm",
+          "say": "Applied a permanent phase A to ground fault at 7.5 km, beyond Q2."
+        },
+        {
+          "t": 9001,
+          "part": "plant",
+          "cmd": "clear",
+          "say": "Operator cleared the fault from the line."
+        },
+        {
+          "t": 9998,
+          "part": "plant",
+          "cmd": "jam 0 q2",
+          "say": "Operator freed Q2."
+        },
+        {
+          "t": 11501,
+          "part": "breaker",
+          "cmd": "close_own",
+          "say": "Operator closed Q1."
+        },
+        {
+          "t": 13001,
+          "part": "target",
+          "cmd": "echo close_own > /dev/gridtrip/breaker2",
+          "say": "Operator closed Q2."
+        }
+      ]
+    },
+    {
+      "id": "standby-kill",
+      "stack": "standby",
+      "title": "Active relay killed mid fault, the standby trips",
+      "description": "Two relays watch the same feeder; only the active one speaks. During a three phase fault at 5 km the active relay is killed. The standby notices through the QNX kernel, takes over and trips on the curve as if nothing happened; the killed relay comes back as the new standby.",
+      "recorded_at": "2026-12-12T23:07:39.398Z",
+      "target": "QNX 8.0 x86_64 QEMU",
+      "commit": "93f3e05",
+      "duration_ms": 20074,
+      "file": "standby-kill.json",
+      "bytes": 1372446,
+      "steps": [
+        {
+          "t": 3001,
+          "part": "target",
+          "cmd": "P=$(sed -n 's/.*\"pid\":\\([0-9]*\\).*/\\1/p' /dev/gridtrip/relay | head -1); echo 'fault 3PH 0.50 0.01 0 temp' > /dev/gridtrip/plant && /data/gridtrip/bin/gt-failover -d 150 -w /dev/gridtrip/relay-b $P",
+          "say": "Applied a temporary three phase fault at 5.0 km and killed the active relay A 150 ms later. Relay B took over in 0.7 ms (kill to its first GOOSE, emulated)."
+        }
+      ]
+    },
+    {
+      "id": "goose-attack",
+      "stack": "standby",
+      "title": "Forged and replayed trips refused",
+      "description": "An attacker on the station bus without the key sends forged trip GOOSE frames and replays a real, signed trip. The breaker refuses every one and says why, while a real fault still trips and recloses.",
+      "recorded_at": "2026-12-12T23:10:53.083Z",
+      "target": "QNX 8.0 x86_64 QEMU",
+      "commit": "",
+      "duration_ms": 27053,
+      "file": "goose-attack.json",
+      "bytes": 1725932,
+      "steps": [
+        {
+          "t": 2000,
+          "part": "host",
+          "cmd": "python3 deploy/goose_attack.py 172.31.3.10 --if br2",
+          "say": "Started the GOOSE attack from the host on the station bus."
+        },
+        {
+          "t": 9493,
+          "part": "host",
+          "cmd": "output",
+          "say": "A1 forged trip, no MAC REFUSED: the breaker stayed closed; breaker counters moved: {'no_mac': 3, 'accepted': 2}"
+        },
+        {
+          "t": 11708,
+          "part": "host",
+          "cmd": "output",
+          "say": "A2 forged trip, captured trailer kept (stale MAC) REFUSED: the breaker stayed closed; breaker counters moved: {'bad_mac': 3, 'accepted': 1}"
+        },
+        {
+          "t": 13575,
+          "part": "host",
+          "cmd": "output",
+          "say": "A3 forged trip signed with a made up key, same key id REFUSED: the breaker stayed closed; breaker counters moved: {'bad_mac': 3, 'accepted': 1}"
+        },
+        {
+          "t": 17325,
+          "part": "host",
+          "cmd": "output",
+          "say": "-- real fault: relay trips over GOOSE, then recloses WORKED: opened once, reclosed; breaker counters moved: {'accepted': 26}"
+        },
+        {
+          "t": 20434,
+          "part": "host",
+          "cmd": "output",
+          "say": "A4 replay of the captured real trip, unchanged REFUSED: the breaker stayed closed; breaker counters moved: {'replay': 3, 'accepted': 2}"
+        },
+        {
+          "t": 20862,
+          "part": "host",
+          "cmd": "done",
+          "say": "The attack tool finished."
+        }
+      ]
     }
   ],
-  "generated_at": "2026-12-08T22:25:26.125Z"
+  "generated_at": "2026-12-12T23:11:20.226Z"
 }

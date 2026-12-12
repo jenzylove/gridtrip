@@ -3,7 +3,8 @@
  * gt-record: records a scripted run of a live GridTrip system, exactly as the
  * front panel receives it, so the panel can play it back where QNX cannot run.
  *
- *   node tools/gt-record/record.js [--api http://localhost:8091] [--out web/sessions] [scenario ...]
+ *   node tools/gt-record/record.js [--api http://localhost:8091] [--out web/sessions]
+ *        [--ssh root@<target>] [--key ~/.ssh/id_ed25519] [scenario ...]
  *
  * For each scenario it brings the plant and relay to a known state (not
  * recorded), then records from a clean start:
@@ -15,19 +16,87 @@
  * up: when a session file would exceed the size limit, state snapshots that
  * carry nothing new for the panel are dropped, never interpolated.
  *
+ * --ssh adds what the panel API does not carry yet but the target does:
+ * relay b's node (/dev/gridtrip/relay-b, standby pair) merged into each state
+ * snapshot as "relay_b", and the event streams of R2 (/dev/gridtrip/events2)
+ * and relay b (events-b), each line tagged with "src". Scenario steps can also
+ * run a command on the target over ssh, or on this host (for example the GOOSE
+ * attack tool); their output is kept with the step.
+ *
  * No dependencies beyond Node.js.
  */
 'use strict';
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
-const { execSync } = require('child_process');
+const { execSync, spawn } = require('child_process');
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(k); if (i < 0) return d; const v = args[i + 1]; args.splice(i, 2); return v; };
 const API = new URL(opt('--api', 'http://localhost:8091'));
 const OUT = opt('--out', path.join(__dirname, '..', '..', 'web', 'sessions'));
+const SSH = opt('--ssh', '');
+const KEY = opt('--key', '');
 const MAX_BYTES = 2 * 1024 * 1024;
+const sshArgs = () => [...(KEY ? ['-i', KEY] : []), '-o', 'StrictHostKeyChecking=no', '-o', 'UserKnownHostsFile=/dev/null', '-o', 'LogLevel=ERROR', '-o', 'BatchMode=yes', SSH];
+// one ssh shell kept open, so a step runs on the target at once (an ssh connection takes seconds to set up)
+let tsh = null, tshBuf = '', tshWait = null, tshN = 0;
+function targetShell() {
+  if (tsh) return tsh;
+  tsh = spawn('ssh', [...sshArgs(), 'sh']);
+  tsh.stdout.on('data', (c) => { tshBuf += c; if (tshWait) tshWait(); });
+  tsh.stderr.on('data', (c) => { tshBuf += c; });
+  tsh.on('close', () => { tsh = null; });
+  return tsh;
+}
+function onTarget(cmd, timeoutMs = 30000) {
+  if (SSH) {
+    return new Promise((resolve) => {
+      const sh = targetShell();
+      const mark = '__gt_done_' + (++tshN) + '__';
+      tshBuf = '';
+      const to = setTimeout(() => { tshWait = null; resolve({ ok: false, out: tshBuf.trim() }); }, timeoutMs);
+      tshWait = () => {
+        const k = tshBuf.indexOf(mark);
+        if (k < 0) return;
+        clearTimeout(to); tshWait = null;
+        const rc = parseInt(tshBuf.slice(k + mark.length), 10);
+        resolve({ ok: rc === 0, out: tshBuf.slice(0, k).trim() });
+      };
+      sh.stdin.write('{ ' + cmd + '\n} 2>&1; echo ' + mark + ' $?\n');
+    });
+  }
+  return onTargetOnce(cmd, timeoutMs);
+}
+function onTargetOnce(cmd, timeoutMs = 30000) {
+  return new Promise((resolve) => {
+    if (!SSH) { resolve({ ok: false, out: 'no --ssh target' }); return; }
+    const p = spawn('ssh', [...sshArgs(), cmd]);
+    let out = '';
+    p.stdout.on('data', (c) => { out += c; });
+    p.stderr.on('data', (c) => { out += c; });
+    const to = setTimeout(() => p.kill(), timeoutMs);
+    p.on('close', (code) => { clearTimeout(to); resolve({ ok: code === 0, out: out.trim() }); });
+  });
+}
+function onHost(cmd, onLine) {
+  return new Promise((resolve) => {
+    const p = spawn('bash', ['-c', cmd], { cwd: path.join(__dirname, '..', '..') });
+    let buf = '', out = '';
+    const feed = (c) => { buf += c; out += c; let k; while ((k = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, k); buf = buf.slice(k + 1); if (onLine) onLine(l); } };
+    p.stdout.on('data', feed); p.stderr.on('data', feed);
+    p.on('close', (code) => resolve({ ok: code === 0, out: out.trim() }));
+  });
+}
+// a long running command on the target whose output lines come back as they appear
+function stream(cmd, onLine) {
+  if (!SSH) return () => {};
+  const p = spawn('ssh', [...sshArgs(), cmd]);
+  let buf = '';
+  p.stdout.on('data', (c) => { buf += c; let k; while ((k = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, k); buf = buf.slice(k + 1); onLine(l); } });
+  p.on('error', () => {});
+  return () => { try { p.kill(); } catch (e) { /* gone */ } };
+}
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function req(method, p, body) {
@@ -95,13 +164,68 @@ const SCENARIOS = {
   },
 };
 
+/* Scenarios on the sectionalised feeder (deploy/start-coord.sh) and on the standby pair
+   (GT_STANDBY=1 deploy/start.sh), both with GOOSE authentication (-K, GT_KEY=1). */
+Object.assign(SCENARIOS, {
+  'coord-beyond-q2': {
+    stack: 'coord',
+    title: 'Fault beyond Q2: only R2 trips',
+    description: 'A sectionalised feeder with a second breaker Q2 at 5 km and its own relay R2. A permanent phase A to ground fault at 7.5 km is beyond Q2: R2 trips Q2 on its faster setting, R1 at the substation only picks up, and the first section with the tap load keeps power.',
+    steps: [
+      { at: 3000, part: 'plant', cmd: 'fault AG 0.75 0 0 perm', say: 'Applied a permanent phase A to ground fault at 7.5 km, beyond Q2.' },
+      { at: 9000, part: 'plant', cmd: 'clear', say: 'Operator cleared the fault from the line.' },
+      { at: 10500, ssh: 'echo close_own > /dev/gridtrip/breaker2', say: 'Operator closed Q2.' },
+    ],
+    duration: 15000,
+  },
+  'coord-q2-jammed': {
+    stack: 'coord',
+    title: 'Q2 jammed: R1 backs up after the grading margin',
+    description: 'The same fault beyond Q2, but Q2 is jammed. R2 trips and Q2 stays shut, so R1 at the substation trips Q1 after the grading margin and the whole line goes dead. The operator frees Q2 and restores both breakers.',
+    steps: [
+      { at: 2000, part: 'plant', cmd: 'jam 1 q2', say: 'Jammed breaker Q2.' },
+      { at: 3500, part: 'plant', cmd: 'fault AG 0.75 0 0 perm', say: 'Applied a permanent phase A to ground fault at 7.5 km, beyond Q2.' },
+      { at: 9000, part: 'plant', cmd: 'clear', say: 'Operator cleared the fault from the line.' },
+      { at: 10000, part: 'plant', cmd: 'jam 0 q2', say: 'Operator freed Q2.' },
+      { at: 11500, part: 'breaker', cmd: 'close_own', say: 'Operator closed Q1.' },
+      { at: 13000, ssh: 'echo close_own > /dev/gridtrip/breaker2', say: 'Operator closed Q2.' },
+    ],
+    duration: 17000,
+  },
+  'standby-kill': {
+    stack: 'standby',
+    title: 'Active relay killed mid fault, the standby trips',
+    description: 'Two relays watch the same feeder; only the active one speaks. During a three phase fault at 5 km the active relay is killed. The standby notices through the QNX kernel, takes over and trips on the curve as if nothing happened; the killed relay comes back as the new standby.',
+    steps: [
+      { at: 3000, ssh: "P=$(sed -n 's/.*\"pid\":\\([0-9]*\\).*/\\1/p' /dev/gridtrip/relay | head -1); echo 'fault 3PH 0.50 0.01 0 temp' > /dev/gridtrip/plant && /data/gridtrip/bin/gt-failover -d 150 -w /dev/gridtrip/relay-b $P",
+        say: (out) => { let j = null; try { j = JSON.parse(out.split('\n').pop()); } catch (e) { j = null; }
+          return 'Applied a temporary three phase fault at 5.0 km and killed the active relay A 150 ms later.' + (j && j.kill_to_goose_us != null ? ' Relay B took over in ' + (j.kill_to_goose_us / 1000).toFixed(1) + ' ms (kill to its first GOOSE, emulated).' : ''); } },
+    ],
+    duration: 20000,
+  },
+  'goose-attack': {
+    stack: 'standby',
+    title: 'Forged and replayed trips refused',
+    description: 'An attacker on the station bus without the key sends forged trip GOOSE frames and replays a real, signed trip. The breaker refuses every one and says why, while a real fault still trips and recloses.',
+    steps: [
+      { at: 2000, host: 'python3 deploy/goose_attack.py ' + (SSH.split('@')[1] || '') + ' --if br2', say: 'Started the GOOSE attack from the host on the station bus.',
+        lines: (l) => /^(A\d|--) /.test(l.trim()) ? l.trim().replace(/\s{2,}/g, ' ') : null },
+    ],
+    duration: 27000,
+  },
+});
+
 async function knownState() {
   for (const [p, c] of [['plant', 'clear'], ['plant', 'jam 0'], ['plant', 'load 5'], ['relay', 'reset_lockout'], ['breaker', 'close_upstream']]) { await cmd(p, c); await sleep(300); }
   await sleep(500);
   await cmd('breaker', 'close_own');
+  const st0 = (await get('/api/state')).json;
+  if (st0 && st0.plant && st0.plant.q2) { await cmd('plant', 'jam 0 q2'); await sleep(300); await onTarget('echo close_own > /dev/gridtrip/breaker2'); }
   for (let i = 0; i < 60; i++) {
     const s = (await get('/api/state')).json;
-    if (s && s.relay && s.plant && s.relay.ar_state === 'READY' && s.plant.own_closed && s.plant.up_closed && !s.plant.fault_active && !s.relay.trip) return true;
+    const q2ok = !s || !s.plant || !s.plant.q2 || (s.plant.q2.closed && !s.plant.q2.jammed);
+    if (s && s.relay && s.plant && s.relay.ar_state === 'READY' && s.plant.own_closed && s.plant.up_closed && !s.plant.fault_active && !s.relay.trip && q2ok) return true;
+    if (s && s.plant && s.plant.q2 && !s.plant.q2.closed && i % 4 === 3) await onTarget('echo close_own > /dev/gridtrip/breaker2');
     await sleep(500);
   }
   return false;
@@ -130,6 +254,7 @@ async function record(id) {
   if (!sc) throw new Error('no scenario ' + id);
   process.stdout.write(id + ': preparing ... ');
   if (!(await knownState())) console.log('(the system did not settle; recording anyway)');
+  if (SSH) await onTarget('true');
   await sleep(2000);
   const t0 = Date.now();
   const now = () => Date.now() - t0;
@@ -146,6 +271,16 @@ async function record(id) {
     S.events.push({ t: now(), line });
     try { const o = JSON.parse(line); if (o.type === 'RECORD' && o.name && now() > 1500) fetchRecord(o.name); } catch (e) { /* keep the raw line */ }
   });
+  // side channel over ssh: relay b's node, and the R2 and relay b event streams
+  S.side = [];
+  const stops = [];
+  if (SSH) {
+    stops.push(stream("[ -e /dev/gridtrip/relay-b ] || exit 0; while :; do echo '@@'; while IFS= read -r l || [ -n \"$l\" ]; do echo \"$l\"; done < /dev/gridtrip/relay-b; echo; sleep 0.5; done", (() => { let acc = ''; return (l) => {
+      if (l === '@@') { const txt = acc.trim(); acc = ''; if (txt.startsWith('{')) { try { S.side.push({ t: now(), relay_b: JSON.parse(txt) }); } catch (e) { /* partial */ } } } else acc += l + '\n'; }; })()));
+    for (const [src, node] of [['2', 'events2'], ['b', 'events-b']]) {
+      stops.push(stream('[ -e /dev/gridtrip/' + node + ' ] && exec cat /dev/gridtrip/' + node, (l) => { if (l.trim().startsWith('{')) S.events.push({ t: now(), line: l.trim(), src }); }));
+    }
+  }
   const statePoll = (async () => {
     while (!stop) {
       const t = now();
@@ -172,8 +307,18 @@ async function record(id) {
   for (const st of sc.steps) {
     const wait = st.at - now();
     if (wait > 0) await sleep(wait);
-    const r = await cmd(st.part, st.cmd);
-    S.steps.push({ t: now(), part: st.part, cmd: st.cmd, say: st.say, ok: r.status === 200, answer: r.json && r.json.message });
+    const t1 = now();
+    if (st.ssh) {
+      const r = await onTarget(st.ssh);
+      S.steps.push({ t: t1, part: 'target', cmd: st.ssh, say: typeof st.say === 'function' ? st.say(r.out) : st.say, ok: r.ok, answer: r.out.slice(-600) });
+    } else if (st.host) {
+      S.steps.push({ t: t1, part: 'host', cmd: st.host, say: st.say, ok: true });
+      const r = await onHost(st.host, (l) => { const say = st.lines && st.lines(l); if (say) S.steps.push({ t: now(), part: 'host', cmd: 'output', say, ok: true }); });
+      S.steps.push({ t: now(), part: 'host', cmd: 'done', say: r.ok ? 'The attack tool finished.' : 'The attack tool stopped with an error.', ok: r.ok, answer: r.out.slice(-2000) });
+    } else {
+      const r = await cmd(st.part, st.cmd);
+      S.steps.push({ t: t1, part: st.part, cmd: st.cmd, say: st.say, ok: r.status === 200, answer: r.json && r.json.message });
+    }
   }
   await sleep(Math.max(0, sc.duration - now()));
   // one last look for records written near the end
@@ -181,6 +326,20 @@ async function record(id) {
   if (lr.json && Array.isArray(lr.json.records)) for (const x of lr.json.records) if (!S.baseline || !S.baseline.has(x.name)) await fetchRecord(x.name);
   stop = true;
   closeEv();
+  for (const f of stops) f();
+  if (tsh) { try { tsh.stdin.end(); tsh.kill(); } catch (e) { /* gone */ } tsh = null; }
+  // merge relay b's node into the state snapshots (latest reading at or before each snapshot)
+  if (S.side.length) { let k = -1; for (const st of S.states) { while (k + 1 < S.side.length && S.side[k + 1].t <= st.t) k++; if (k >= 0) st.d.relay_b = S.side[k].relay_b; } }
+  S.events.sort((a, b) => a.t - b.t);
+  // recording quality: samples lost and measurement holds over the run, per relay
+  const q = {};
+  const f0 = S.states[0] && S.states[0].d, f1 = S.states[S.states.length - 1] && S.states[S.states.length - 1].d;
+  for (const k of ['relay', 'relay2', 'relay_b']) {
+    const a = f0 && f0[k] && f0[k].sv, b = f1 && f1[k] && f1[k].sv;
+    if (a && b) q[k] = { lost: (b.lost || 0) - (a.lost || 0), holds: (b.holds || 0) - (a.holds || 0), gaps_unfilled: (b.gaps_unfilled || 0) - (a.gaps_unfilled || 0) };
+    if (q[k]) { const at = []; let prev = null; for (const st of S.states) { const h = st.d[k] && st.d[k].sv ? st.d[k].sv.holds : null; if (prev != null && h != null && h !== prev) at.push(st.t); if (h != null) prev = h; } q[k].hold_at_ms = at; }
+  }
+  S.quality = q;
   await statePoll; await recPoll;
   const duration = now();
 
@@ -189,12 +348,14 @@ async function record(id) {
   const session = {
     version: 1, id, title: sc.title, description: sc.description,
     recorded_at: new Date(t0).toISOString(), target: 'QNX 8.0 x86_64 QEMU', commit, duration_ms: duration,
-    poll_ms: 100, steps: S.steps, states: S.states, events: S.events, record_lists: S.record_lists, records: S.records,
+    poll_ms: 100, quality: S.quality, side_channel: SSH ? ['relay_b from /dev/gridtrip/relay-b', 'events2 (src 2)', 'events-b (src b)'] : [], steps: S.steps, states: S.states, events: S.events, record_lists: S.record_lists, records: S.records,
   };
   let json = JSON.stringify(session);
   // size limit: drop snapshots that change nothing the panel shows, oldest duplicates first, never invent one
   const sig = (d) => JSON.stringify([d.relay && [d.relay.ar_state, d.relay.trip, d.relay.bf_trip, d.relay.picked50, d.relay.picked51, d.relay.blocked, d.relay.shot, d.relay.trips],
-    d.plant && [d.plant.own_closed, d.plant.up_closed, d.plant.fault_active, d.plant.jammed, d.plant.load_mva], d.parts]);
+    d.plant && [d.plant.own_closed, d.plant.up_closed, d.plant.fault_active, d.plant.jammed, d.plant.load_mva, d.plant.q2 && [d.plant.q2.closed, d.plant.q2.jammed]],
+    d.relay2 && [d.relay2.trip, d.relay2.picked50, d.relay2.picked51], d.relay_b && d.relay_b.redundancy && d.relay_b.redundancy.role,
+    d.relay && d.relay.redundancy && d.relay.redundancy.role, d.breaker && d.breaker.auth && d.breaker.auth.refused, d.parts]);
   let keepEvery = 2;
   while (Buffer.byteLength(json) > MAX_BYTES && keepEvery <= 10) {
     session.states = S.states.filter((s, i) => i % keepEvery === 0 || i === 0 || sig(s.d) !== sig(S.states[i - 1].d));
@@ -205,8 +366,8 @@ async function record(id) {
   fs.mkdirSync(OUT, { recursive: true });
   fs.writeFileSync(path.join(OUT, id + '.json'), json);
   console.log('recorded ' + (duration / 1000).toFixed(1) + ' s, ' + session.states.length + ' states, ' + S.events.length + ' event lines, ' +
-    Object.keys(S.records).length + ' records, ' + (Buffer.byteLength(json) / 1024).toFixed(0) + ' KB');
-  return { id, title: sc.title, description: sc.description, recorded_at: session.recorded_at, target: session.target, commit,
+    Object.keys(S.records).length + ' records, ' + (Buffer.byteLength(json) / 1024).toFixed(0) + ' KB, quality ' + JSON.stringify(S.quality));
+  return { id, stack: sc.stack || 'single', title: sc.title, description: sc.description, recorded_at: session.recorded_at, target: session.target, commit,
     duration_ms: duration, file: id + '.json', bytes: Buffer.byteLength(json), steps: S.steps.map((s) => ({ t: s.t, part: s.part, cmd: s.cmd, say: s.say })) };
 }
 
@@ -222,7 +383,7 @@ async function record(id) {
     index.sessions = index.sessions.filter((s) => s.id !== id);
     index.sessions.push(meta);
   }
-  const order = Object.keys(SCENARIOS);
+  const order = ['temp-3ph-2km', 'perm-bc-6km', 'jammed-breaker', 'inrush', 'timed-51-5km', 'coord-beyond-q2', 'coord-q2-jammed', 'standby-kill', 'goose-attack'];
   index.sessions.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
   index.generated_at = new Date().toISOString();
   fs.writeFileSync(idxPath, JSON.stringify(index, null, 2));

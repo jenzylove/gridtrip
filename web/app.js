@@ -85,7 +85,48 @@
 
   function partUp(k) { return serverUp && S && S.parts && S.parts[k] ? !!S.parts[k].up : false; }
 
+  // the relay that speaks for the feeder: relay a, or relay b of a standby pair when b is the active one
+  function relayNode() {
+    const a = partUp('relay') && S.relay ? S.relay : null;
+    const b = S && S.relay_b ? S.relay_b : null;
+    const role = (n) => n && n.redundancy ? n.redundancy.role : null;
+    if (b && role(b) === 'active' && role(a) !== 'active') return b;
+    return a;
+  }
+  const q2Of = () => (S && S.plant && S.plant.q2 && typeof S.plant.q2 === 'object') ? S.plant.q2 : null;
+  const hasTrip = (s) => !!s && (s.tripsBy.length > 0 || s.bf != null || !!(s.r2 && s.r2.trip));
+  // what the panel itself saw, poll by poll: CT2 and the tap load for the replay (the records hold CT1 only)
+  const hist = [];
+  function keepHist() {
+    const q2 = q2Of(), r2 = S && S.relay2, P0 = S && S.plant;
+    if (!P0) return;
+    const t = num(P0.t_ns); if (t == null) return;
+    if (hist.length && hist[hist.length - 1].t === t) return;
+    const a = partUp('relay') && S.relay ? S.relay : null, b = S.relay_b || null;
+    const ra = a && a.redundancy, rb = b && b.redundancy;
+    hist.push({ t, i2: !q2 ? null : r2 && Array.isArray(r2.i_rms) ? r2.i_rms.map(num) : (Array.isArray(q2.i_rms) ? q2.i_rms.map(num) : null),
+      pair: ra || rb ? { a: !a ? 'stopped' : ra && ra.role === 'active' ? 'active' : 'standby', b: rb && rb.role === 'active' ? 'active' : (!a || (ra && ra.role === 'standby')) ? 'active' : 'standby' } : null });
+    if (hist.length > 1200) hist.shift();
+  }
+  // R2's events are not on the panel's event stream yet; when they are missing, its trip and Q2's moves come from their nodes
+  let ev2Seen = false, r2TripKey = '', q2OpKey = '';
+  function deriveR2() {
+    if (ev2Seen || PB.on || !S) return;
+    const lt = S.relay2 && S.relay2.last_trip;
+    if (lt && num(lt.t_trip_ns) != null) {
+      const k = String(lt.t_trip_ns);
+      if (k !== r2TripKey) { const first = !r2TripKey; r2TripKey = k; if (!first) addEvent({ t: num(lt.t_trip_ns), type: 'TRIP', el: String(lt.element || ''), ph: typeof lt.phase === 'string' ? PH.indexOf(lt.phase) : -1, v: num(lt.i_a), tf: num(lt.t_fault_ns), op_ms: num(lt.operate_ms), dev: '2', name: '', text: '', at: Date.now() }); }
+    }
+    const lo = S.breaker2 && S.breaker2.last_op;
+    if (lo && num(lo.plant_t_ns) != null && (lo.cmd === 'open_own' || lo.cmd === 'close_own')) {
+      const k = lo.cmd + lo.plant_t_ns;
+      if (k !== q2OpKey) { const first = !q2OpKey; q2OpKey = k; if (!first) addEvent({ t: num(lo.plant_t_ns), type: lo.cmd === 'open_own' ? 'BREAKER_OPEN' : 'BREAKER_CLOSED', el: '', ph: -1, dev: '2', name: '', text: '', at: Date.now() }); }
+    }
+  }
+
   function render() {
+    keepHist();
+    deriveR2();
     renderProcs();
     noteFault();
     renderStrip();
@@ -150,7 +191,7 @@
   }
 
   function renderStrip() {
-    const R = partUp('relay') && S.relay ? S.relay : null;
+    const R = relayNode();
     $('plate').classList.toggle('relay-down', !R);
     const seq = activeSeq() || (R && R.ar_state === 'LOCKOUT' ? lastSeq() : null);
     for (let p = 0; p < 3; p++) {
@@ -171,10 +212,65 @@
     $('shot').textContent = R && st && num(st.en79) === 0 ? 'off' : (R && shots != null ? 'shot ' + (num(R.shot) || 0) + ' of ' + shots : '');
     $('resetBtn').classList.toggle('armed', !!R && (R.ar_state === 'LOCKOUT' || !!R.bf_trip));
     $('resetBtn').disabled = !R;
+    renderPair();
+    renderAuth();
+  }
+
+  const TAKE_WHY = { peer_died: 'Relay A stopped.', peer_stopped: 'Relay A was stopped.', peer_silent: 'Relay A went silent.', no_active_peer: 'No relay was active.', both_standby: 'Both relays were standby.' };
+  function paintPair(pa, pb) {
+    setLed('rel_a', pa === 'active'); setLed('rel_b', pb === 'active');
+    $('pairGrp').querySelector('[data-led="rel_a"]').parentElement.lastChild.textContent = 'A ' + pa;
+    $('pairGrp').querySelector('[data-led="rel_b"]').parentElement.lastChild.textContent = 'B ' + pb;
+  }
+  function renderPair() {
+    if (replay && replay.pairAt) return;   // the replay shows the pair as it was at the playhead
+    const a = partUp('relay') && S.relay ? S.relay : null, b = S && S.relay_b ? S.relay_b : null;
+    const ra = a && a.redundancy ? a.redundancy : null, rb = b && b.redundancy ? b.redundancy : null;
+    const on = !!(ra || rb);
+    $('pairGrp').hidden = !on;
+    let note = '';
+    if (on) {
+      const aActive = ra && ra.role === 'active', bActive = (rb && rb.role === 'active') || (!aActive && ra && ra.role === 'standby');
+      paintPair(!a ? 'stopped' : aActive ? 'active' : 'standby', bActive ? 'active' : 'standby');
+      const lt = rb && rb.last_takeover;
+      const recent = lt && num(lt.age_ms) != null && num(lt.age_ms) < 60000 && lt.reason !== 'no_active_peer';
+      if (recent) {
+        const ms = PB.on && PB.takeMs != null ? PB.takeMs : (num(lt.detect_to_goose_us) != null ? num(lt.detect_to_goose_us) / 1000 : null);
+        note = (TAKE_WHY[lt.reason] || 'Relay A stopped.') + ' Relay B took over' + (ms != null ? ' in ' + (ms < 10 ? ms.toFixed(1) : Math.round(ms)) + ' ms' + (PB.on && PB.takeMs != null ? '' : ' after noticing') : '') + '.' + (a && ra && ra.role === 'standby' ? ' Relay A is back as the standby.' : '');
+      } else if (!a && bActive) note = 'Relay A stopped. Relay B is protecting the feeder.';
+    }
+    pairNote = note;
+    paintNote();
+  }
+  const REFUSE_WHY = { no_mac: 'it carried no signature', bad_mac: 'its signature did not match', bad_key: 'it was signed with an unknown key', replay: 'it was a replay of an earlier frame', stale: 'it was too old' };
+  let authCount = -1, pairNote = '', authNote = '';
+  function renderAuth() {
+    const bs = [S && S.breaker, S && S.breaker2].filter((b) => b && b.auth && num(b.auth.enabled));
+    $('authGrp').hidden = !bs.length;
+    if (!bs.length) { authNote = ''; return; }
+    let n = 0, last = null;
+    for (const b of bs) {
+      const r = b.auth.refused || {};
+      for (const k of Object.keys(r)) n += num(r[k]) || 0;
+      const lr = b.auth.last_refused;
+      if (lr && (last == null || num(lr.age_ms) < num(last.age_ms))) last = lr;
+    }
+    $('authTxt').textContent = 'Forged trips refused: ' + n;
+    const g = $('authGrp');
+    if (authCount >= 0 && n > authCount) { g.classList.remove('hit'); void g.offsetWidth; g.classList.add('hit'); setTimeout(() => g.classList.remove('hit'), 3000); }
+    authCount = n;
+    authNote = last && num(last.age_ms) < 20000 ? 'The breaker refused a trip frame because ' + (REFUSE_WHY[last.why] || 'it did not check out') + ', ' + fmtS1(num(last.age_ms) * 1e6) + ' ago.' : '';
+    paintNote();
+  }
+  function paintNote() {
+    const t = [pairNote, authNote].filter(Boolean).join(' ');
+    const el = $('stripNote');
+    if (el.textContent !== t) el.textContent = t;
+    el.hidden = !t;
   }
 
   function renderStats() {
-    const R = partUp('relay') && S.relay ? S.relay : null;
+    const R = relayNode();
     $('stTrips').textContent = R && num(R.trips) != null ? String(R.trips) : 'n/a';
     const lt = R && R.last_trip;
     const op = lt ? num(lt.operate_ms) : null;
@@ -222,7 +318,7 @@
 
   function renderMimic() {
     const P = partUp('plant') && S.plant ? S.plant : null;
-    const R = partUp('relay') && S.relay ? S.relay : null;
+    const R = relayNode();
     $('plate').classList.toggle('plant-down', !P);
     const up = P ? !!num(P.up_closed) : false;
     const own = P ? !!num(P.own_closed) : false;
@@ -257,14 +353,59 @@
     $('relayBox').classList.toggle('tripping', tripping || !!(R && R.bf_trip));
     $('wireBf').classList.toggle('on', !!(R && R.bf_trip));
     $('mimicHint').textContent = !P && serverUp ? 'The plant process is not running, so the feeder state is unknown.' : '';
+    renderQ2(P, R, lineLive, f, fx);
+  }
+
+  // second section: Q2 at its place on the line, R2 above it, the tap load before it
+  function q2Geom(q2) { const loc = Math.min(0.95, Math.max(0.05, num(q2.location) || 0.5)); return LX0 + (LX1 - LX0) * loc; }
+  function layoutQ2(q2) {
+    const qx = q2Geom(q2), dx = qx - 665;
+    $('q2Group').setAttribute('transform', 'translate(' + dx.toFixed(1) + ' 0)');
+    $('segLine').setAttribute('d', 'M438 180 H' + (qx - 18).toFixed(1));
+    $('segLine2').setAttribute('d', 'M' + (qx + 18).toFixed(1) + ' 180 H880');
+    return qx;
+  }
+  function setCur(id, txt) { const a = $(id), b = $('m-' + id); if (a.textContent !== txt) a.textContent = txt; if (b && b.textContent !== txt) b.textContent = txt; }
+  function renderQ2(P, R, lineLive, f, fx) {
+    const q2 = P ? q2Of() : null;
+    const on = !!q2;
+    $('mimicSvg').classList.toggle('coord', on);
+    $('mimic').classList.toggle('coord', on);
+    $('curLine').hidden = !on;
+    $('relay1Name').textContent = on ? 'R1' : 'Relay';
+    if (!on) { $('segLine').setAttribute('d', 'M438 180 H880'); return; }
+    const qx = layoutQ2(q2);
+    const q2c = !!num(q2.closed);
+    const live2 = lineLive && q2c;
+    setLive('segLine2', live2); setLive('segLoad', live2); $('load').classList.toggle('live', live2);
+    setLive('segTap', lineLive); $('tapLoad').classList.toggle('live', lineLive);
+    $('tapWord').textContent = 'tap ' + (num(q2.tap_load_mva) != null ? num(q2.tap_load_mva).toFixed(1) + ' MVA' : '');
+    setBrk('brkQ2', q2c, !!num(q2.jammed), true);
+    const R2 = S && S.relay2 ? S.relay2 : null;
+    const pick2 = R2 && (anyBits(R2.picked50) || anyBits(R2.picked51));
+    $('relay2Lamp').setAttribute('class', 'rlamp' + (R2 && R2.trip ? ' red' : pick2 ? ' amber' : ''));
+    $('wireTrip2').classList.toggle('on', !!(R2 && R2.trip));
+    $('relay2Box').classList.toggle('tripping', !!(R2 && R2.trip));
+    // fault current path: to the fault, through Q2 only when the fault is beyond it and Q2 is shut
+    if (f) {
+      const beyond = fx > qx;
+      $('segFault').setAttribute('d', 'M88 180 H150 M186 180 H246 M254 180 H402 M438 180 H' + (beyond ? (qx - 18).toFixed(1) + ' M' + (qx + 18).toFixed(1) + ' 180 H' : '') + fx.toFixed(1));
+      $('segFault').classList.toggle('on', lineLive && (!beyond || q2c));
+      $('faultMark').classList.toggle('active', lineLive && (!beyond || q2c));
+    }
+    const i1 = R && Array.isArray(R.i_rms) ? R.i_rms : (Array.isArray(P.i_rms) ? P.i_rms : null);
+    const i2 = R2 && Array.isArray(R2.i_rms) ? R2.i_rms : (Array.isArray(q2.i_rms) ? q2.i_rms : null);
+    ['A', 'B', 'C'].forEach((ph, p) => { setCur('c1' + ph, i1 ? fmtA(num(i1[p])) : 'n/a'); setCur('c2' + ph, i2 ? fmtA(num(i2[p])) : 'n/a'); });
   }
 
   /* ----------------------------------------------------------- status */
-  let tripSince = 0;
+  let tripSince = 0, trip2Since = 0;
+  const tripSince2 = () => trip2Since ? Date.now() - trip2Since : 0;
   function renderStatus() {
-    const R = partUp('relay') && S.relay ? S.relay : null;
+    const R = relayNode();
     const P = partUp('plant') && S.plant ? S.plant : null;
     if (R && R.trip) { if (!tripSince) tripSince = Date.now(); } else tripSince = 0;
+    if (S && S.relay2 && S.relay2.trip) { if (!trip2Since) trip2Since = Date.now(); } else trip2Since = 0;
     const st = R && R.settings ? R.settings : {};
     let main = '', sub = '', tone = 'green', alarm = false;
     const now = R ? num(R.t_ns) : null;
@@ -276,7 +417,7 @@
     const why = (t) => (t.ph >= 0 ? 'Phase ' + PH[t.ph] + ' at ' : '') + (t.i != null ? fmtA(t.i) + ' A, ' : '') + (t.el === '50' ? 'above the high set.' : 'timed on the ' + curveNames[curveKey(st.curve)] + ' curve.');
 
     if (!serverUp) { main = 'The panel has lost contact with the relay box.'; sub = 'Nothing on this page is live until it answers again.'; tone = 'red'; alarm = true; }
-    else if (!R) { main = 'The relay is not running. The feeder has no protection.'; sub = P ? 'The plant is still reporting, so the diagram stays live.' : ''; tone = 'red'; alarm = true; }
+    else if (!R) { main = S && S.relay_b ? 'Relay A is not running and relay B is not active yet.' : 'The relay is not running. The feeder has no protection.'; sub = P ? 'The plant is still reporting, so the diagram stays live.' : ''; tone = 'red'; alarm = true; }
     else if (R.bf_trip || (seq && !seq.ended && seq.bf != null)) {
       main = 'The breaker would not open. The upstream breaker cleared the fault.';
       sub = (seq && seq.bf != null ? '50BF tripped Q0 ' + fmtMs(seq.bf - ref) + ' after the fault. ' : '') + (P && !num(P.up_closed) ? 'The bus is dead. Free the breaker, reset the lockout, then close Q0.' : 'Reset the lockout once the breaker is free.');
@@ -318,10 +459,24 @@
       main = 'Transformer inrush, not a fault. The relay holds back.';
       sub = 'The second harmonic on phase ' + words(phasesOf(R.blocked)) + ' says this is magnetising current.';
       tone = 'amber';
+    } else if (S && S.relay2 && S.relay2.trip) {
+      const q2 = q2Of();
+      main = 'Fault beyond Q2. R2 tripped.'; sub = q2 && num(q2.closed) ? (tripSince2() > 1500 ? 'Q2 has not opened. R1 will back up after the grading margin.' : 'Waiting for Q2 to open.') : 'Q2 is open.'; tone = 'red'; alarm = true;
+    } else if (q2Of() && !num(q2Of().closed) && P && num(P.own_closed) && num(P.up_closed)) {
+      const s2 = seq && seq.r2 && seq.r2.trip ? seq.r2.trip : null;
+      main = 'Q2 is open. The first section keeps power.';
+      sub = (s2 ? 'R2 tripped by ' + elName(s2.el) + (s2.op_ms != null ? ' in ' + fmtMs(s2.op_ms * 1e6) : '') + '. ' : '') + 'The line beyond ' + (num(q2Of().location) * 10).toFixed(1) + ' km is dead; the tap load still has power.';
+      tone = 'amber';
     } else if (P && !num(P.up_closed)) {
       main = 'The upstream breaker is open. The bus is dead.'; sub = 'Close Q0 from the bench when the feeder is safe.'; tone = 'red'; alarm = true;
     } else if (P && !num(P.own_closed)) {
       main = 'The feeder breaker is open.'; sub = 'Nothing flows to the load. Close Q1 from the bench when the line is safe.'; tone = 'amber';
+      if (seq && seq.r2 && seq.r2.trip && seq.tripsBy.length) {
+        const a = seq.r2.trip, b = seq.tripsBy[0], oa = tripOpMs(a), ob = tripOpMs(b);
+        main = 'Q2 did not open. R1 backed up and opened Q1.';
+        sub = 'R2 tripped in ' + (oa != null ? fmtMs(oa * 1e6) : 'time') + ', R1 in ' + (ob != null ? fmtMs(ob * 1e6) : 'time') + (oa != null && ob != null ? ', ' + fmtMs((ob - oa) * 1e6) + ' later, the grading margin.' : '.') + ' The whole line is dead.';
+        tone = 'red'; alarm = true;
+      }
     } else if (seq && seq.ended && seq.reclaimOk != null && now != null && now - seq.reclaimOk < 30e9) {
       main = 'Back in service. The fault was temporary.';
       sub = seq.tripsBy.length ? tripTxt(seq.tripsBy[0]) + (seq.firstCleared != null ? ' Cleared in ' + fmtMs(seq.firstCleared - ref) + '.' : '') + ' Power came back and held.' : '';
@@ -353,6 +508,19 @@
     const tries = evs.filter((e) => e.t <= t && e.type === 'RECLOSE').length;   // power tries, not trips
     const secs = (ns) => fmtS1(Math.max(0, ns));
     if (t < ref || !last) return ['In service. No fault on the line.', 'Replay starts a moment before the fault.', 'green', false];
+    if (last.dev === '2') {
+      const q2km = q2Of() ? (num(q2Of().location) * 10).toFixed(1) + ' km' : 'Q2';
+      switch (last.type) {
+        case 'PICKUP': return ['Fault beyond Q2.', 'R2 and R1 both see it; R2 is set to trip first.', 'amber', false];
+        case 'TRIP': return ['Fault beyond Q2. R2 tripped.', 'R2 tripped by ' + elName(last.el) + (last.op_ms != null ? ' in ' + fmtMs(last.op_ms * 1e6) : '') + '. Q2 opening.', 'red', true];
+        case 'BREAKER_OPEN': return ['Q2 open. The first section keeps power.', 'Power stops at ' + q2km + '; the tap load still has it.', 'amber', false];
+        case 'BREAKER_CLOSED': return ['Q2 closed. Power is back beyond ' + q2km + '.', '', 'green', false];
+        default: {
+          const opened = evs.filter((e) => e.dev === '2' && e.t <= t && (e.type === 'BREAKER_OPEN' || e.type === 'BREAKER_CLOSED')).pop();
+          return opened && opened.type === 'BREAKER_OPEN' ? ['Q2 open. The first section keeps power.', 'The fault current beyond ' + q2km + ' is gone.', 'amber', false] : ['Fault beyond Q2.', 'R2 is timing.', 'amber', false];
+        }
+      }
+    }
     switch (last.type) {
       case 'PICKUP': case 'INRUSH_BLOCK': case 'DROPOUT':
         return last.type === 'INRUSH_BLOCK' ? ['Transformer inrush, not a fault. The relay holds back.', 'Inrush blocking held 51 back.', 'amber', false]
@@ -380,8 +548,8 @@
   /* ------------------------------------------------ what just happened */
   let hapShown = false;
   function renderHappened() {
-    const R = partUp('relay') && S.relay ? S.relay : null;
-    const show = seqs.some((s) => s.tripsBy.length) || (!PB.on && R && num(R.trips) > 0) || trips.length > 0;
+    const R = relayNode();
+    const show = seqs.some((s) => hasTrip(s)) || (!PB.on && R && num(R.trips) > 0) || trips.length > 0;
     if (show !== hapShown) {
       hapShown = show;
       $('hapBody').hidden = !show;
@@ -389,7 +557,7 @@
     }
     $('story').textContent = storyLine();
     const ls = lastSeq();
-    $('storyReplay').hidden = !(ls && (ls.tripsBy.length || ls.bf != null));
+    $('storyReplay').hidden = !hasTrip(ls);
   }
   function storyLine() {
     const s = lastSeq();
@@ -401,6 +569,14 @@
     else if (s.tripsBy.length) bits.push('Fault on the line.');
     else if (s.inrush) bits.push('Transformer energised.');
     const t0 = s.tripsBy[0];
+    if (s.r2 && s.r2.trip) {
+      const a = s.r2.trip, oa = tripOpMs(a);
+      bits.push('R2 tripped by ' + elName(a.el) + (oa != null ? ' in ' + fmtMs(oa * 1e6) : '') + '.');
+      if (!t0) bits.push(s.r2.open != null ? 'Q2 opened; R1 only picked up and the first section kept power.' : 'Q2 has not opened yet.');
+      else { const ob = tripOpMs(t0); bits.push('Q2 stayed shut, so R1 backed up' + (ob != null ? ' in ' + fmtMs(ob * 1e6) : '') + (oa != null && ob != null ? ', ' + fmtMs((ob - oa) * 1e6) + ' later' : '') + '.'); }
+      if (s.r2.closed != null && s.r2.open != null && s.r2.closed > s.r2.open) bits.push('Q2 closed again.');
+      return 'Incident ' + s.n + '. ' + bits.join(' ');
+    }
     if (t0) { const op = tripOpMs(t0); bits.push('Tripped by ' + elName(t0.el) + (op != null ? ' in ' + fmtMs(op * 1e6) : '') + '.'); }
     if (s.bf != null) bits.push('The breaker stuck and 50BF opened the upstream breaker in ' + fmtMs(s.bf - ref) + '.');
     else if (s.firstCleared != null) bits.push('Cleared in ' + fmtMs(s.firstCleared - ref) + '.');
@@ -426,11 +602,12 @@
     const tf = num(o.t_fault_ns);
     return { t, type, el: el === '0' ? '' : el, ph, v: num(o.i_a != null ? o.i_a : o.value_a), shot: num(o.shot),
       tf: tf != null && tf >= 0 ? tf : null, op_ms: num(o.operate_ms),
-      name: typeof o.name === 'string' ? o.name : '', text: typeof o.text === 'string' ? o.text : '', sq: num(o.seq) };
+      name: typeof o.name === 'string' ? o.name : '', text: typeof o.text === 'string' ? o.text : '', sq: num(o.seq), dev: '1' };
   }
 
   function addEvent(e) {
-    const key = e.t + '|' + e.type + '|' + e.ph + '|' + e.el + '|' + (e.sq != null ? e.sq : '') + '|' + e.name;
+    // relay a and relay b of a standby pair report the same protection events: one row each; R2's are its own
+    const key = (e.dev === '2' ? 'R2|' : '') + e.t + '|' + e.type + '|' + e.ph + '|' + e.el + '|' + (e.text ? (e.sq != null ? e.sq : '') : '') + '|' + (e.dev === 'b' && e.text ? 'b' : '') + e.name;
     if (evKeys.has(key)) return false;
     evKeys.add(key);
     e.key = key;
@@ -455,6 +632,13 @@
     if (e.text && !EVT[e.type] && e.seq && e.seq.lockout == null && e.seq.bf == null) e.seq = null;
     if (!s || !e.seq) return true;
     if (!e.text) s.end = e.t;
+    if (e.dev === '2') {
+      s.r2 = s.r2 || { trip: null, open: null, closed: null };
+      if (e.type === 'TRIP' && !s.r2.trip) { s.r2.trip = { el: e.el, ph: e.ph, i: e.v, t: e.t, tf: e.tf, op_ms: e.op_ms, seq: s }; if (e.tf != null && s.tf == null) s.tf = e.tf; s.ended = false; }
+      if (e.type === 'BREAKER_OPEN') s.r2.open = e.t;
+      if (e.type === 'BREAKER_CLOSED') s.r2.closed = e.t;
+      return true;
+    }
     switch (e.type) {
       case 'TRIP': {
         const tp = { el: e.el, ph: e.ph, i: e.v, t: e.t, tf: e.tf, op_ms: e.op_ms, seq: s, again: s.closedAgain != null };
@@ -503,10 +687,10 @@
       // the stream health lines (SV_VALID, SV_INVALID) are kept out of the operator's event list
       if (/^SV_/.test(e.type)) continue;
       const r = rows[rows.length - 1];
-      if (r && e.ph >= 0 && r.ph.length && r.type === e.type && r.el === e.el && r.seq === e.seq && e.t - r.t < 25e6 && !r.ph.includes(e.ph)) {
+      if (r && e.ph >= 0 && r.ph.length && r.type === e.type && r.el === e.el && r.dev === e.dev && r.seq === e.seq && e.t - r.t < 25e6 && !r.ph.includes(e.ph)) {
         r.ph.push(e.ph); if (e.v != null && (r.v == null || e.v > r.v)) r.v = e.v; if (e.at > r.at) r.at = e.at; continue;
       }
-      rows.push({ t: e.t, type: e.type, el: e.el, ph: e.ph >= 0 ? [e.ph] : [], v: e.v, seq: e.seq, at: e.at, shot: e.shot, text: e.text, name: e.name, op_ms: e.op_ms });
+      rows.push({ t: e.t, type: e.type, el: e.el, ph: e.ph >= 0 ? [e.ph] : [], v: e.v, seq: e.seq, at: e.at, shot: e.shot, text: e.text, name: e.name, op_ms: e.op_ms, dev: e.dev });
     }
     let lastSeqObj;
     for (let k = rows.length - 1; k >= 0; k--) {
@@ -514,7 +698,7 @@
       if (e.seq !== lastSeqObj && e.seq) {
         const sep = document.createElement('li'); sep.className = 'ev-sep';
         sep.textContent = 'Incident ' + e.seq.n;
-        if (e.seq.tripsBy.length || e.seq.bf != null) { const b = document.createElement('button'); b.type = 'button'; b.className = 'rp-btn'; b.dataset.replay = e.seq.n; b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Replay'; sep.appendChild(b); }
+        if (hasTrip(e.seq)) { const b = document.createElement('button'); b.type = 'button'; b.className = 'rp-btn'; b.dataset.replay = e.seq.n; b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Replay'; sep.appendChild(b); }
         frag.appendChild(sep);
       } else if (!e.seq && lastSeqObj) {
         const sep = document.createElement('li'); sep.className = 'ev-sep';
@@ -532,7 +716,7 @@
       const b = document.createElement('span'); b.className = 'ev-body';
       const tag = document.createElement('span'); tag.className = 'ev-tag'; tag.textContent = d[0];
       b.appendChild(tag);
-      b.appendChild(document.createTextNode(d[2](e)));
+      b.appendChild(document.createTextNode(e.dev === '2' ? 'R2: ' + d[2](e).replace('Feeder breaker', 'Q2') : d[2](e)));
       if (e.ph.length) {
         b.appendChild(document.createTextNode(e.ph.length > 1 ? ', phases ' : ', phase '));
         e.ph.sort().forEach((p, j) => {
@@ -554,13 +738,17 @@
       let o; try { o = JSON.parse(m.data); } catch (e) { return; }
       const e = normEv(o);
       if (!e) return;
+      if (m.src === '2') { e.dev = '2'; ev2Seen = true; } else if (m.src === 'b') e.dev = 'b';
+      // records and notes of R2 and relay b are not served by the panel; their protection events are
+      if (e.dev !== '1' && (e.type === 'RECORD' || e.text)) return;
       e.at = Date.now();
       if (addEvent(e)) {
         freshUntil = Date.now() + 1200;
         if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; renderEvents(); }); }
         if (e.type === 'RECORD' && e.name && e.seq) { (e.seq.recs = e.seq.recs || []).push(e.name); if (replay && replay.s === e.seq) { const sq = e.seq, k = sq.recs.length - 1; getRecord(e.name).then((rc) => { const an = recordAnchors(sq)[k]; if (rc && an != null && replay && replay.s === sq && !replay.recs.includes(rc)) { rc.anchor = an; replay.recs.push(rc); $('rpTraceBox').hidden = false; } }); } }
         // auto play only for an incident happening now, not for the backlog a fresh page receives
-        const nowT = S && S.relay ? num(S.relay.t_ns) : null;
+        const nn = relayNode() || (S && S.relay_b) || (S && S.plant);
+        const nowT = nn ? num(nn.t_ns) : null;
         if ((e.type === 'FAULT_CLEARED' || e.type === 'LOCKOUT') && e.seq && nowT != null && Math.abs(nowT - e.t) < 3e9 && Date.now() - evOpenedAt > 1500) maybeAutoReplay(e.seq);
         if (e.type === 'PICKUP' && e.seq && !e.seq.fault) quickState();
         if (e.type === 'RECORD' && e.name) { recPinned = false; pollRecords().then(() => { if (!recPinned) loadRecord(e.name); }); }
@@ -628,7 +816,7 @@
 
   function renderBench() {
     const P = partUp('plant') && S.plant ? S.plant : null;
-    const R0 = partUp('relay') && S.relay ? S.relay : null;
+    const R0 = relayNode();
     for (const id of ['applyFault', 'inrush', 'loadStep', 'jam', 'resetPlant']) $(id).disabled = !P;
     const upOpen = P && !num(P.up_closed), ownOpen = P && !num(P.own_closed);
     $('closeBrk').disabled = !partUp('breaker') || !P || (!upOpen && !ownOpen) || (R0 && R0.ar_state !== 'READY' && !upOpen);
@@ -786,7 +974,7 @@
 
   /* ------------------------------------------------------------ curve */
   function trackTrips() {
-    const R = partUp('relay') && S.relay ? S.relay : null;
+    const R = relayNode();
     const lt = R && R.last_trip;
     if (!lt || partUp('events')) return;
     const tt = num(lt.t_trip_ns), i = num(lt.i_a), op = num(lt.operate_ms);
@@ -804,7 +992,7 @@
     const cv = $('curve');
     const { c, w, h } = setupCanvas(cv);
     if (w < 50 || h < 50) return;
-    const R = S && partUp('relay') && S.relay ? S.relay : null;
+    const R = S && relayNode();
     const st = R && R.settings ? R.settings : null;
     const ink = css('--ink'), ink2 = css('--ink-2'), ink3 = css('--ink-3'), grat = css('--grat'), gratHi = css('--grat-hi'), bg = css('--scope-bg');
     c.fillStyle = bg; c.fillRect(0, 0, w, h);
@@ -1070,8 +1258,8 @@
     const evs = seqEvents(s), out = [];
     let armed = true;
     for (const e of evs) {
-      if (e.type === 'BREAKER_CLOSED') armed = true;
-      else if (armed && (e.type === 'PICKUP' || e.type === 'TRIP')) { out.push(e.t); armed = false; }
+      if (e.type === 'BREAKER_CLOSED' && e.dev !== '2') armed = true;
+      else if (armed && e.dev !== '2' && (e.type === 'PICKUP' || e.type === 'TRIP')) { out.push(e.t); armed = false; }
     }
     return out;
   }
@@ -1105,8 +1293,9 @@
     $('mimic').classList.remove('replaying');
     $('replay').hidden = true;
     $('rpTraceBox').hidden = true;
-    for (const id of ['wireTrip', 'wireBf']) $(id).classList.remove('pulse');
+    for (const id of ['wireTrip', 'wireBf', 'wireTrip2']) $(id).classList.remove('pulse');
     $('relayLamp').setAttribute('class', 'rlamp');
+    $('relay2Lamp').setAttribute('class', 'rlamp');
     const hc = $('waveHead'); hc.getContext('2d').clearRect(0, 0, hc.width, hc.height);
     for (const k of Object.keys(brkState)) delete brkState[k];
     if (!quiet && S) { renderMimic(); renderStatus(); }
@@ -1176,10 +1365,15 @@
     const s = r.s, t = r.t, ref = r.ref;
     // breaker and fault state from the events up to t
     let own = true, up = true, pick = false, trip = false, bf = false, last = null, cleared = null, bfSeen = false;
+    let q2c = true, pick2 = false, trip2 = false;
     const evI = [null, null, null];   // the current the relay reported with its pickups and trips, per phase
     for (const e of evs) {
       if (e.t > t) break;
       last = e;
+      if (e.dev === '2') {
+        if (e.type === 'PICKUP') pick2 = true; else if (e.type === 'TRIP') trip2 = true; else if (e.type === 'BREAKER_OPEN') { q2c = false; trip2 = false; pick2 = false; } else if (e.type === 'BREAKER_CLOSED') q2c = true; else if (e.type === 'DROPOUT' || e.type === 'FAULT_CLEARED') pick2 = false;
+        continue;
+      }
       switch (e.type) {
         case 'PICKUP': case 'INRUSH_BLOCK': pick = true; if (e.ph >= 0 && e.v != null) evI[e.ph] = e.v; break;
         case 'TRIP': trip = true; if (e.ph >= 0 && e.v != null) evI[e.ph] = e.v; break;
@@ -1193,7 +1387,8 @@
     }
     const live = own && up;
     const perm = s.fault ? !!num(s.fault.permanent) : s.lockout != null;
-    const faultOn = t >= ref && (perm || s.firstCleared == null || t < s.firstCleared) && (s.tripsBy.length || s.bf != null);
+    const clr = s.firstCleared != null ? s.firstCleared : (s.r2 && s.r2.open != null ? s.r2.open : null);
+    const faultOn = t >= ref && (perm || clr == null || t < clr) && hasTrip(s);
     const f = s.fault;
 
     // conductors and breakers
@@ -1212,6 +1407,24 @@
     // the fault current path: to the fault if the plant told us where it is, else as far as the relay can see
     setAttr(r, 'fpD', $('segFault'), 'd', 'M88 180 H150 M186 180 H246 M254 180 H402 M438 180 H' + (loc != null ? fx.toFixed(1) : '470'));
     setCls(r, 'fpOn', $('segFault'), 'on', faultOn && live);
+    const q2 = q2Of();
+    if (q2) {
+      const qx = layoutQ2(q2), beyond = loc != null && fx > qx, live2 = live && q2c;
+      for (const [id, on] of [['segLine2', live2], ['segLoad', live2], ['segTap', live]]) setCls(r, id, $(id), 'live', on);
+      setCls(r, 'loadL', $('load'), 'live', live2);
+      setCls(r, 'tapL', $('tapLoad'), 'live', live);
+      setBrk('brkQ2', q2c, s.r2 && s.r2.trip && s.tripsBy.length > 0, true);
+      setAttr(r, 'fpD', $('segFault'), 'd', 'M88 180 H150 M186 180 H246 M254 180 H402 M438 180 H' + (beyond ? (qx - 18).toFixed(1) + ' M' + (qx + 18).toFixed(1) + ' 180 H' : '') + (loc != null ? fx.toFixed(1) : '470'));
+      setCls(r, 'fpOn', $('segFault'), 'on', faultOn && live && (!beyond || q2c));
+      setCls(r, 'fmA', fm, 'active', faultOn && live && (!beyond || q2c));
+      setAttr(r, 'lamp2', $('relay2Lamp'), 'class', 'rlamp' + (trip2 ? ' red' : pick2 ? ' amber' : ''));
+      setCls(r, 'tw2', $('wireTrip2'), 'on', trip2);
+      setCls(r, 'tw2p', $('wireTrip2'), 'pulse', trip2);
+      setCls(r, 'rb2', $('relay2Box'), 'tripping', trip2);
+      // CT2 as the panel saw it, poll by poll (no record of CT2 reaches the panel)
+      let h = null; for (let k = hist.length - 1; k >= 0; k--) if (hist[k].t <= t) { h = hist[k]; break; }
+      ['A', 'B', 'C'].forEach((ph, p) => setCur('c2' + ph, !live2 ? '0.0' : h && h.i2 ? fmtA(h.i2[p]) : 'n/a'));
+    }
 
     // relay lamp and trip wires
     setAttr(r, 'lamp', $('relayLamp'), 'class', 'rlamp' + (trip || bf ? ' red' : pick ? ' amber' : ''));
@@ -1231,6 +1444,7 @@
       else if (first && (t < first.anchor || !faultOn)) v = first.pre[p];
       else if (faultOn && evI[p] != null) v = evI[p];
       setTxt(r, ['fA', 'fB', 'fC'][p], v == null ? 'n/a' : fmtA(v));
+      if (q2) setCur('c1' + PH[p], v == null ? 'n/a' : fmtA(v));
     }
 
     // bar: label, time, head, ticks, step text
@@ -1250,7 +1464,16 @@
     const key = stepTag + stepTxt;
     if (r.cache.step !== key) { r.cache.step = key; const el = $('rpStep'); el.replaceChildren(); const b = document.createElement('b'); b.textContent = stepTag; el.append(b, stepTxt); }
 
-    const hl = replayHeadline(r, evs, t, last);
+    const hl = replayHeadline(r, evs, t, last).slice();
+    // a standby pair as it was at the playhead, from what the panel saw poll by poll
+    let hp = null; for (let k = hist.length - 1; k >= 0; k--) if (hist[k].t <= t) { hp = hist[k]; break; }
+    if (hp && hp.pair) {
+      r.pairAt = true;
+      const pk = hp.pair.a + hp.pair.b;
+      if (r.cache.pair !== pk) { r.cache.pair = pk; paintPair(hp.pair.a, hp.pair.b); }
+      if (hp.pair.a === 'stopped') hl[1] = 'Relay A stopped. Relay B carries on' + (hp.pair.b === 'active' ? ' as the active relay.' : '.') + (hl[1] ? ' ' + hl[1] : '');
+      else if (hp.pair.b === 'active' && hp.pair.a === 'standby') hl[1] = 'Relay B is the active relay now; relay A came back as the standby.' + (hl[1] ? ' ' + hl[1] : '');
+    }
     const hk = hl.join('|');
     if (r.cache.hl !== hk) { r.cache.hl = hk; paintStatus(hl[0], hl[1], hl[2], hl[3], true); }
 
@@ -1304,9 +1527,9 @@
     const done = new Set();
     for (const e of evs) {
       const k = TICK[e.type]; if (!k) continue;
-      const key = e.type + Math.round(e.t / 5e6);
+      const key = e.dev + e.type + Math.round(e.t / 5e6);
       if (done.has(key)) continue; done.add(key);
-      add(e.t, k[0], k[1]);
+      add(e.t, k[0], e.dev === '2' ? (e.type === 'TRIP' ? 'R2 trip' : e.type === 'BREAKER_OPEN' ? 'Q2 open' : e.type === 'BREAKER_CLOSED' ? 'Q2 shut' : 'R2') : k[1]);
     }
   }
 
@@ -1387,7 +1610,7 @@
 
   // auto play once, right after an incident's fault current is gone (or it locks out), unless someone is using the panel
   function maybeAutoReplay(s) {
-    if (!s || s.autoPlayed || (!s.tripsBy.length && s.bf == null)) return;
+    if (!s || s.autoPlayed || !hasTrip(s)) return;
     s.autoPlayed = true;
     const go = (tries) => {
       if (replay || drawerOpen) return;
@@ -1440,7 +1663,7 @@
     while (PB.evI < ev.length && ev[PB.evI].t <= t) {
       const l = ev[PB.evI++].line;
       if (PB.t0ns != null) { let o = null; try { o = JSON.parse(l); } catch (e) { o = null; } if (o && Number(o.t_ns) < PB.t0ns) continue; }
-      if (PB.onLine) PB.onLine({ data: l });
+      if (PB.onLine) PB.onLine({ data: l, src: PB.s.events[PB.evI - 1].src || '' });
     }
     const st = PB.s.steps;
     while (PB.stepI < st.length && st[PB.stepI].t <= t) pbStep(st[PB.stepI++]);
@@ -1452,6 +1675,8 @@
   const fmtClock = (ms) => { const s = Math.floor(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
   // the recorded operator steps show on the bench as they happened
   function pbStep(st) {
+    const tk = st.answer && /"kill_to_goose_us":([\d.]+)/.exec(st.answer);
+    if (tk) PB.takeMs = +tk[1] / 1000;
     benchMsg('Recorded step: ' + (st.say || st.cmd), false);
     $('runStep').textContent = 'Recorded step: ' + (st.say || st.cmd);
     const m = /^fault (\w+) ([\d.]+) [\d.]+ [\d.]+ (temp|perm)$/.exec(st.cmd);
@@ -1486,6 +1711,10 @@
     'jammed-breaker': 'The breaker sticks, and 50BF opens the upstream breaker.',
     'inrush': 'A transformer comes on and the relay holds back on purpose.',
     'timed-51-5km': '51 times the fault on the curve and trips in about 0.4 s.',
+    'coord-beyond-q2': 'Two breakers in a row: only R2 trips, the first section keeps power.',
+    'coord-q2-jammed': 'Q2 is jammed, so R1 backs up after the grading margin.',
+    'standby-kill': 'The active relay is killed mid fault; the standby trips anyway.',
+    'goose-attack': 'Forged and replayed trips are refused; a real fault still trips.',
   };
   function buildRunSel(runs, active) {
     $('benchLive').hidden = true;
