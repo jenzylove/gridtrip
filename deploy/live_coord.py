@@ -297,6 +297,10 @@ def s_jammed(t, ev1, ev2):
 
 
 def s_r2_out(t, ev1, ifname, r2_normal_ms, r2_normal_timed):
+    # R2's command line as it runs now (with -K when GOOSE authentication is on),
+    # so the restart below brings it back the same way and breaker2 accepts its frames
+    _, r2_args, _ = t.sh("pidin -F '%A' | grep 'gt-relay' | grep -- '-n 2' | head -1")
+    r2_args = r2_args.strip() if r2_args.strip().startswith("./gt-relay") else f"./gt-relay -i {ifname} -n 2"
     # stop only R2's process (SIGTERM, clean shutdown): R1 keeps running untouched
     _, killed, _ = t.sh("for p in $(pidin -F '%a %A' | grep 'gt-relay' | grep -- '-n 2' | awk '{print $1}'); do kill $p && echo $p; done")
     wait_for(lambda: "relay2" not in t.sh("ls /dev/gridtrip")[1].split(), 10)
@@ -323,7 +327,7 @@ def s_r2_out(t, ev1, ifname, r2_normal_ms, r2_normal_timed):
               "R2's process stopped, permanent AG fault at 7.5 km: nothing trips Q2; R1 backs up on its own curve",
               [("plant", FAULT_BEYOND)], done, judge, 8, relay2=False)
     # R2 back in service
-    t.sh(f"cd /data/gridtrip/bin && (./gt-relay -i {ifname} -n 2 </dev/null >/data/gridtrip/log/gt-relay2.out 2>&1 &) ; sleep 2; ls /dev/gridtrip")
+    t.sh(f"cd /data/gridtrip/bin && ({r2_args} </dev/null >/data/gridtrip/log/gt-relay2.out 2>&1 &) ; sleep 2; ls /dev/gridtrip")
     return res, ev1b
 
 
