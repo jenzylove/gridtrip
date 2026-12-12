@@ -5,7 +5,7 @@
  * libraries. It serves the static front panel and a small JSON API over the
  * resource managers of the other GridTrip processes:
  *
- *   GET  /api/state          {"relay":..,"plant":..,"breaker":..,"parts":{..}}
+ *   GET  /api/state          {"relay":..,"plant":..,"breaker":..,"relay2":..|null,"breaker2":..|null,"parts":{..}}
  *   GET  /api/events         Server Sent Events, one data: line per relay event
  *   GET  /api/records        list of COMTRADE records, newest first
  *   GET  /api/records/<name> one record parsed to JSON arrays
@@ -521,6 +521,19 @@ static void api_state(conn_t *c)
             buf_put(&out, b.p + b0, b1 - b0);
         else
             buf_str(&out, "null");
+        buf_free(&b);
+    }
+    /* Sectionalised feeder (docs/SPEC_RUNTIME.md): R2 and Q2's breaker IED, embedded
+     * when their nodes exist, else null (a single breaker feeder has neither) */
+    static const char *const extra[2] = { "relay2", "breaker2" };
+    for (int i = 0; i < 2; i++) {
+        char path[512];
+        snprintf(path, sizeof path, "%s/%s", cfg.dev, extra[i]);
+        buf_t b = {0};
+        size_t b0 = 0, b1 = 0;
+        buf_printf(&out, ",\"%s\":", extra[i]);
+        if (read_file(path, &b, DEV_READ_MAX) == 0 && looks_like_object(b.p, b.n, &b0, &b1)) buf_put(&out, b.p + b0, b1 - b0);
+        else buf_str(&out, "null");
         buf_free(&b);
     }
     buf_str(&out, ",\"parts\":{");

@@ -23,7 +23,8 @@
 #define GT_PLANT_MSG_CMD     0x5701
 #define GT_PLANT_MSG_NOTIFY  0x5702
 
-typedef enum { GT_BRK_STATUS = 0, GT_BRK_OPEN_OWN, GT_BRK_CLOSE_OWN, GT_BRK_OPEN_UPSTREAM, GT_BRK_CLOSE_UPSTREAM } gt_brk_cmd_t;
+typedef enum { GT_BRK_STATUS = 0, GT_BRK_OPEN_OWN, GT_BRK_CLOSE_OWN, GT_BRK_OPEN_UPSTREAM, GT_BRK_CLOSE_UPSTREAM,
+               GT_BRK_OPEN_Q2, GT_BRK_CLOSE_Q2 /* sectionalising breaker (gt-plant -Q) */ } gt_brk_cmd_t;
 
 typedef struct {
     uint16_t type;          /* GT_PLANT_MSG_CMD */
@@ -32,7 +33,7 @@ typedef struct {
 
 typedef struct {
     uint16_t type;          /* GT_PLANT_MSG_NOTIFY */
-    uint16_t pad;
+    uint16_t pad;           /* breaker IED instance: 0 or 1 = Q1's (gt-breaker), 2 = Q2's (gt-breaker -n 2) */
     struct sigevent ev;     /* registered with MsgRegisterEvent on the plant connection */
 } gt_plant_notify_msg_t;
 
@@ -41,6 +42,7 @@ typedef struct {
     int64_t  t_ns;          /* plant model time of this state */
     uint32_t changes;       /* breaker state changes since the plant started */
     uint32_t pad;
+    int32_t  has_q2, q2_closed, q2_jammed, pad2;   /* sectionalised feeder (gt-plant -Q); 0 otherwise */
 } gt_plant_reply_t;
 
 #endif

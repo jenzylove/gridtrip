@@ -48,6 +48,21 @@ enum { GT_RG_TRIP, GT_RG_CLOSE, GT_RG_BFTRIP, GT_RG_ELEMENT, GT_RG_LOCKOUT, GT_R
 #define GT_BRK_DST          { 0x01, 0x0C, 0xCD, 0x01, 0x00, 0x02 }
 enum { GT_BG_OWN, GT_BG_UP, GT_BG_JAM, GT_BG_N };
 
+/* Sectionalising point Q2 (gt_inst.h): merging unit at CT2, relay R2, breaker IED for Q2 */
+#define GT_SV2_ID           "GTMU02"
+#define GT_SV2_APPID        0x4001
+#define GT_SV2_DST          { 0x01, 0x0C, 0xCD, 0x04, 0x00, 0x02 }
+#define GT_RELAY2_GOCBREF   "GTRELAY02LD0/LLN0$GO$Trip"
+#define GT_RELAY2_DATSET    "GTRELAY02LD0/LLN0$TripDs"
+#define GT_RELAY2_GOID      "GTRELAY02"
+#define GT_RELAY2_APPID     0x0003
+#define GT_RELAY2_DST       { 0x01, 0x0C, 0xCD, 0x01, 0x00, 0x03 }
+#define GT_BRK2_GOCBREF     "GTBRK02LD0/LLN0$GO$Pos"
+#define GT_BRK2_DATSET      "GTBRK02LD0/LLN0$PosDs"
+#define GT_BRK2_GOID        "GTBRK02"
+#define GT_BRK2_APPID       0x0004
+#define GT_BRK2_DST         { 0x01, 0x0C, 0xCD, 0x01, 0x00, 0x04 }
+
 #define GT_GOOSE_CONFREV    1
 
 #endif

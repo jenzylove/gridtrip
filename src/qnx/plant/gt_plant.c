@@ -54,6 +54,7 @@ static const char *ifname;
 static int  opt_cpu = -1, opt_prio = 60, opt_tick_timer = 0, opt_catchup = GT_SPC, opt_spin = 0;
 static atomic_int spin_quit;
 static uint32_t opt_seed = 1;
+static double opt_sect = 0.0;        /* -Q: sectionalising breaker Q2 at this fraction of the line, 0 = single breaker */
 
 /* ---------------- model, under glock ---------------- */
 static pthread_mutex_t glock;
@@ -63,19 +64,25 @@ static int64_t t_model;              /* time of the next sample */
 static int jammed;
 static double load_mva;
 static gt_fault_t fault_now;         /* parameters of the last fault command (type NONE after clear/reset) */
-static rcvid_t notify_rcvid;         /* breaker registered for state change pulses */
-static int notify_scoid;
-static struct sigevent notify_ev;
-static int notify_set;
+/* breaker IEDs registered for state change pulses: slot 0 Q1's, slot 1 Q2's */
+static rcvid_t notify_rcvid[2];
+static int notify_scoid[2];
+static struct sigevent notify_ev[2];
+static int notify_set[2];
 static uint32_t brk_changes;
-static int own_now = 1, up_now = 1;
+static int own_now = 1, up_now = 1, q2_now = 1;
+static int jammed2;
 
 /* ---------------- SV ---------------- */
 static SVPublisher svp;
-#define MAX_ASDU 4
+#define MAX_ASDU 8                   /* IEC 61850-9-2 allows up to 8 ASDUs per APDU */
 static int opt_asdu = 1;             /* ASDUs per frame: 1 is 9-2LE; more cut the per frame cost on slow hosts */
 static SVPublisher_ASDU asdu[MAX_ASDU];
 static int sv_idx[MAX_ASDU][GT_SV_NVAL], sv_q[MAX_ASDU][GT_SV_NVAL];
+/* second merging unit at CT2 (GTMU02), sectionalised feeder only */
+static SVPublisher svp2;
+static SVPublisher_ASDU asdu2[MAX_ASDU];
+static int sv2_idx[MAX_ASDU][GT_SV_NVAL], sv2_q[MAX_ASDU][GT_SV_NVAL];
 
 /* ---------------- statistics, written by the sample thread only ---------------- */
 static gt_hist_t late_hist;          /* release to SV frame sent */
@@ -89,6 +96,9 @@ typedef struct {
     gt_fault_t fault;
     int own, up, jam, fault_active, breaker_link;
     double i_rms[3], v_rms[3], load_mva;
+    int q2, jam2, breaker2_link;                  /* sectionalised feeder */
+    double i2_rms[3], v2_rms[3], tap_rms[3], tap_mva;
+    uint64_t sv2_frames;
     uint64_t samples, late, skipped, sv_frames;
     uint32_t changes;
 } snap_t;
@@ -104,30 +114,44 @@ static int64_t release_cyc(int64_t n)
     return c0 + (n / GT_SV_SMPCNT_WRAP) * cps + (n % GT_SV_SMPCNT_WRAP) * cps / GT_SV_SMPCNT_WRAP;
 }
 
-static void sv_setup(void)
+static SVPublisher sv_make(const char *svid, uint16_t appid, const uint8_t dst[6], SVPublisher_ASDU *as,
+                           int idx[][GT_SV_NVAL], int q[][GT_SV_NVAL])
 {
     CommParameters cp;
-    uint8_t dst[6] = GT_SV_DST;
     memset(&cp, 0, sizeof cp);
-    cp.appId = GT_SV_APPID;
+    cp.appId = appid;
     cp.vlanPriority = GT_SV_VLAN_PRIO;
     cp.vlanId = GT_SV_VLAN_ID;
     memcpy(cp.dstAddress, dst, 6);
-    svp = SVPublisher_create(&cp, ifname);
-    if (!svp) { GT_LOGE("SV publisher on %s failed", ifname); exit(1); }
+    SVPublisher p = SVPublisher_create(&cp, ifname);
+    if (!p) { GT_LOGE("SV publisher %s on %s failed", svid, ifname); exit(1); }
     for (int a = 0; a < opt_asdu; a++) {
-        asdu[a] = SVPublisher_addASDU(svp, GT_SV_ID, NULL, GT_SV_CONFREV);
+        as[a] = SVPublisher_addASDU(p, svid, NULL, GT_SV_CONFREV);
         for (int k = 0; k < GT_SV_NVAL; k++) {
-            sv_idx[a][k] = SVPublisher_ASDU_addINT32(asdu[a]);
-            sv_q[a][k] = SVPublisher_ASDU_addQuality(asdu[a]);
+            idx[a][k] = SVPublisher_ASDU_addINT32(as[a]);
+            q[a][k] = SVPublisher_ASDU_addQuality(as[a]);
         }
     }
-    SVPublisher_setupComplete(svp);              /* allocates the frame; setters below write into it */
+    SVPublisher_setupComplete(p);                /* allocates the frame; setters below write into it */
     for (int a = 0; a < opt_asdu; a++) {
-        SVPublisher_ASDU_setSmpSynch(asdu[a], IEC61850_SV_SMPSYNC_NOT_SYNCHRONIZED);
-        for (int k = 0; k < GT_SV_NVAL; k++) SVPublisher_ASDU_setQuality(asdu[a], sv_q[a][k], 0);
+        SVPublisher_ASDU_setSmpSynch(as[a], IEC61850_SV_SMPSYNC_NOT_SYNCHRONIZED);
+        for (int k = 0; k < GT_SV_NVAL; k++) SVPublisher_ASDU_setQuality(as[a], q[a][k], 0);
+    }
+    return p;
+}
+
+static void sv_setup(void)
+{
+    uint8_t dst[6] = GT_SV_DST;
+    svp = sv_make(GT_SV_ID, GT_SV_APPID, dst, asdu, sv_idx, sv_q);
+    if (opt_sect > 0.0) {
+        uint8_t dst2[6] = GT_SV2_DST;
+        svp2 = sv_make(GT_SV2_ID, GT_SV2_APPID, dst2, asdu2, sv2_idx, sv2_q);
     }
 }
+
+/* one ASDU, 9-2LE order IA IB IC IN VA VB VC VN */
+static void sv_fill(SVPublisher_ASDU a_, const int *ix, const float i[3], const float v[3], uint16_t cnt);
 
 static int32_t sat32(double x)
 {
@@ -142,7 +166,10 @@ static void *sample_thread(void *arg)
 {
     (void)arg;
     double acc_i[3] = {0}, acc_v[3] = {0}, rms_i[3] = {0}, rms_v[3] = {0};
+    double acc_i2[3] = {0}, acc_v2[3] = {0}, rms_i2[3] = {0}, rms_v2[3] = {0};
     int acc_n = 0;
+    uint64_t frames2 = 0;
+    int q2_prev = 1, jam2_prev = 0;
     int64_t n = 0;
     uint64_t samples = 0, late = 0, skipped = 0, frames = 0;
     int fill = 0;
@@ -206,58 +233,61 @@ static void *sample_thread(void *arg)
         }
         for (; n <= last_due; n++) {
             int send = last_due - n < opt_catchup;
-            float i[3], v[3];
-            int own, up;
+            float i[3], v[3], i2[3] = { 0, 0, 0 }, v2[3] = { 0, 0, 0 };
+            int own, up, q2 = 0;
+            double tap[3] = { 0, 0, 0 };
             int64_t t = n * GT_TS_NS;
 
             uint64_t c_a = ClockCycles();
             pthread_mutex_lock(&glock);
             gt_grid_step(grid, t, i, &own, &up);
             gt_grid_bus_voltage(grid, v);
+            if (svp2) {
+                gt_grid_q2_sample(grid, i2, &q2);
+                gt_grid_q2_voltage(grid, v2);
+                gt_grid_steady_rms_tap(grid, tap);
+            }
             int fa = gt_grid_fault_active(grid);
             int64_t ft = gt_grid_fault_inception_ns(grid);
-            int jam = jammed;
-            double lm = load_mva;
+            int jam = jammed, jam2 = jammed2;
+            double lm = load_mva, tm = svp2 ? gt_grid_tap_load_mva(grid) : 0.0;
             t_model = t + GT_TS_NS;
-            own_now = own; up_now = up;
-            if (own != own_prev || up != up_prev || jam != jam_prev) {
+            own_now = own; up_now = up; q2_now = q2;
+            if (own != own_prev || up != up_prev || jam != jam_prev || q2 != q2_prev || jam2 != jam2_prev) {
                 brk_changes++;
-                if (notify_set) MsgDeliverEvent(notify_rcvid, &notify_ev);
+                for (int b = 0; b < 2; b++) if (notify_set[b]) MsgDeliverEvent(notify_rcvid[b], &notify_ev[b]);
             }
             uint32_t chg = brk_changes;
-            int link = notify_set;
+            int link = notify_set[0], link2 = notify_set[1];
             pthread_mutex_unlock(&glock);
-            own_prev = own; up_prev = up; jam_prev = jam;
+            own_prev = own; up_prev = up; jam_prev = jam; q2_prev = q2; jam2_prev = jam2;
             uint64_t c_b = ClockCycles();
 
             /* RMS over every model sample, sent or not */
-            for (int k = 0; k < 3; k++) { acc_i[k] += (double)i[k] * i[k]; acc_v[k] += (double)v[k] * v[k]; }
+            for (int k = 0; k < 3; k++) {
+                acc_i[k] += (double)i[k] * i[k]; acc_v[k] += (double)v[k] * v[k];
+                acc_i2[k] += (double)i2[k] * i2[k]; acc_v2[k] += (double)v2[k] * v2[k];
+            }
             acc_n++;
             if (acc_n == GT_SPC) {
-                for (int k = 0; k < 3; k++) { rms_i[k] = sqrt(acc_i[k] / GT_SPC); rms_v[k] = sqrt(acc_v[k] / GT_SPC); acc_i[k] = acc_v[k] = 0; }
+                for (int k = 0; k < 3; k++) {
+                    rms_i[k] = sqrt(acc_i[k] / GT_SPC); rms_v[k] = sqrt(acc_v[k] / GT_SPC); acc_i[k] = acc_v[k] = 0;
+                    rms_i2[k] = sqrt(acc_i2[k] / GT_SPC); rms_v2[k] = sqrt(acc_v2[k] / GT_SPC); acc_i2[k] = acc_v2[k] = 0;
+                }
                 acc_n = 0;
             }
             int slot = (int)(n % opt_asdu);
             if (!send) { skipped++; skipped += (uint64_t)fill; fill = 0; continue; }
             if (slot != fill) { skipped++; continue; }   /* frames stay aligned on smpCnt; wait for slot 0 */
-            /* SV ASDU: 9-2LE order IA IB IC IN VA VB VC VN */
-            SVPublisher_ASDU a_ = asdu[slot];
-            const int *ix = sv_idx[slot];
-            double in = (double)i[0] + i[1] + i[2], vn = (double)v[0] + v[1] + v[2];
-            SVPublisher_ASDU_setINT32(a_, ix[0], sat32(i[0] * GT_SV_I_SCALE));
-            SVPublisher_ASDU_setINT32(a_, ix[1], sat32(i[1] * GT_SV_I_SCALE));
-            SVPublisher_ASDU_setINT32(a_, ix[2], sat32(i[2] * GT_SV_I_SCALE));
-            SVPublisher_ASDU_setINT32(a_, ix[3], sat32(in * GT_SV_I_SCALE));
-            SVPublisher_ASDU_setINT32(a_, ix[4], sat32(v[0] * GT_SV_V_SCALE));
-            SVPublisher_ASDU_setINT32(a_, ix[5], sat32(v[1] * GT_SV_V_SCALE));
-            SVPublisher_ASDU_setINT32(a_, ix[6], sat32(v[2] * GT_SV_V_SCALE));
-            SVPublisher_ASDU_setINT32(a_, ix[7], sat32(vn * GT_SV_V_SCALE));
-            SVPublisher_ASDU_setSmpCnt(a_, (uint16_t)(n % GT_SV_SMPCNT_WRAP));
+            /* SV ASDU: 9-2LE order IA IB IC IN VA VB VC VN; CT2 the same in GTMU02 */
+            sv_fill(asdu[slot], sv_idx[slot], i, v, (uint16_t)(n % GT_SV_SMPCNT_WRAP));
+            if (svp2) sv_fill(asdu2[slot], sv2_idx[slot], i2, v2, (uint16_t)(n % GT_SV_SMPCNT_WRAP));
             fill++;
             gt_hist_add(&step_hist, gt_cyc_to_ns((int64_t)(c_b - c_a)));
             if (fill < opt_asdu) continue;               /* frame not full yet */
             fill = 0;
             SVPublisher_publish(svp);
+            if (svp2) { SVPublisher_publish(svp2); frames2++; }   /* lateness below counts both frames sent */
             uint64_t c_c = ClockCycles();
             gt_hist_add(&pub_hist, gt_cyc_to_ns((int64_t)(c_c - c_b)));
             frames++;
@@ -277,11 +307,27 @@ static void *sample_thread(void *arg)
             snap.late = late; snap.skipped = skipped; snap.max_late_ns = max_late; snap.changes = chg;
             snap.breaker_link = link;
             for (int k = 0; k < 3; k++) { snap.i_rms[k] = rms_i[k]; snap.v_rms[k] = rms_v[k]; }
+            snap.q2 = q2; snap.jam2 = jam2; snap.breaker2_link = link2; snap.tap_mva = tm; snap.sv2_frames = frames2;
+            for (int k = 0; k < 3; k++) { snap.i2_rms[k] = rms_i2[k]; snap.v2_rms[k] = rms_v2[k]; snap.tap_rms[k] = tap[k]; }
             gt_seq_write_end(&snap.seq);
         }
     }
     if (!opt_spin) timer_delete(tick_timer);
     return NULL;
+}
+
+static void sv_fill(SVPublisher_ASDU a_, const int *ix, const float i[3], const float v[3], uint16_t cnt)
+{
+    double in = (double)i[0] + i[1] + i[2], vn = (double)v[0] + v[1] + v[2];
+    SVPublisher_ASDU_setINT32(a_, ix[0], sat32(i[0] * GT_SV_I_SCALE));
+    SVPublisher_ASDU_setINT32(a_, ix[1], sat32(i[1] * GT_SV_I_SCALE));
+    SVPublisher_ASDU_setINT32(a_, ix[2], sat32(i[2] * GT_SV_I_SCALE));
+    SVPublisher_ASDU_setINT32(a_, ix[3], sat32(in * GT_SV_I_SCALE));
+    SVPublisher_ASDU_setINT32(a_, ix[4], sat32(v[0] * GT_SV_V_SCALE));
+    SVPublisher_ASDU_setINT32(a_, ix[5], sat32(v[1] * GT_SV_V_SCALE));
+    SVPublisher_ASDU_setINT32(a_, ix[6], sat32(v[2] * GT_SV_V_SCALE));
+    SVPublisher_ASDU_setINT32(a_, ix[7], sat32(vn * GT_SV_V_SCALE));
+    SVPublisher_ASDU_setSmpCnt(a_, cnt);
 }
 
 /* ---------------- breaker message server ---------------- */
@@ -291,6 +337,7 @@ static void fill_reply(gt_plant_reply_t *r)
     r->own_closed = own_now; r->up_closed = up_now; r->jammed = jammed;
     r->fault_active = gt_grid_fault_active(grid);
     r->t_ns = t_model; r->changes = brk_changes; r->pad = 0;
+    r->has_q2 = gt_grid_has_q2(grid); r->q2_closed = r->has_q2 ? q2_now : 0; r->q2_jammed = jammed2; r->pad2 = 0;
 }
 
 static void *server_thread(void *arg)
@@ -307,7 +354,8 @@ static void *server_thread(void *arg)
         if (rcvid == 0) {
             if (m.pulse.code == _PULSE_CODE_DISCONNECT) {
                 pthread_mutex_lock(&glock);
-                if (notify_set && m.pulse.scoid == notify_scoid) { notify_set = 0; GT_LOGI("breaker disconnected"); }
+                for (int b = 0; b < 2; b++)
+                    if (notify_set[b] && m.pulse.scoid == notify_scoid[b]) { notify_set[b] = 0; GT_LOGI("breaker IED %d disconnected", b + 1); }
                 pthread_mutex_unlock(&glock);
                 ConnectDetach(m.pulse.scoid);
             } else if (m.pulse.code == PC_QUIT) break;
@@ -324,6 +372,8 @@ static void *server_thread(void *arg)
             case GT_BRK_CLOSE_OWN:      gt_grid_cmd(grid, t, 0, 1, 0); break;
             case GT_BRK_OPEN_UPSTREAM:  gt_grid_cmd(grid, t, 0, 0, 1); break;
             case GT_BRK_CLOSE_UPSTREAM: gt_grid_close_upstream(grid, t); break;
+            case GT_BRK_OPEN_Q2:        gt_grid_cmd_q2(grid, t, 1, 0); break;
+            case GT_BRK_CLOSE_Q2:       gt_grid_cmd_q2(grid, t, 0, 1); break;
             default: break;
             }
             fill_reply(&r);
@@ -332,10 +382,11 @@ static void *server_thread(void *arg)
             MsgReply(rcvid, EOK, &r, sizeof r);
         } else if (m.type == GT_PLANT_MSG_NOTIFY) {
             pthread_mutex_lock(&glock);
-            notify_rcvid = rcvid; notify_ev = m.nt.ev; notify_set = 1; notify_scoid = info.scoid;
+            int b = m.nt.pad == 2 ? 1 : 0;
+            notify_rcvid[b] = rcvid; notify_ev[b] = m.nt.ev; notify_set[b] = 1; notify_scoid[b] = info.scoid;
             fill_reply(&r);
             pthread_mutex_unlock(&glock);
-            GT_LOGI("breaker registered for state change pulses");
+            GT_LOGI("breaker IED %d registered for state change pulses", b + 1);
             MsgReply(rcvid, EOK, &r, sizeof r);
         } else MsgError(rcvid, ENOSYS);
     }
@@ -397,6 +448,24 @@ static int render(void *ctx, char *buf, int cap)
     GJ_UINT(&j, "sv_frames", s.sv_frames);
     GJ_INT(&j, "breaker_link", s.breaker_link);
     GJ_UINT(&j, "breaker_changes", s.changes);
+    /* sectionalised feeder: Q2, CT2 (the R2 merging unit GTMU02) and the tap load before Q2 */
+    gt_json_key(&j, "q2");
+    if (opt_sect > 0.0) {
+        gt_json_obj(&j);
+        GJ_NUM(&j, "location", opt_sect, 3);
+        GJ_INT(&j, "closed", s.q2);
+        GJ_INT(&j, "jammed", s.jam2);
+        gt_json_key(&j, "i_rms"); gt_json_arr(&j); for (int k = 0; k < 3; k++) gt_json_num(&j, s.i2_rms[k], 1); gt_json_end(&j);
+        gt_json_key(&j, "v_rms"); gt_json_arr(&j); for (int k = 0; k < 3; k++) gt_json_num(&j, s.v2_rms[k], 1); gt_json_end(&j);
+        gt_json_key(&j, "tap_i_rms"); gt_json_arr(&j); for (int k = 0; k < 3; k++) gt_json_num(&j, s.tap_rms[k], 1); gt_json_end(&j);
+        GJ_NUM(&j, "tap_load_mva", s.tap_mva, 2);
+        gt_json_key(&j, "fault_side");
+        if (s.fault_active && s.fault.type != GT_FT_NONE) gt_json_str(&j, s.fault.location >= opt_sect ? "beyond_q2" : "before_q2");
+        else gt_json_null(&j);
+        GJ_UINT(&j, "sv_frames", s.sv2_frames);
+        GJ_INT(&j, "breaker_link", s.breaker2_link);
+        gt_json_end(&j);
+    } else gt_json_null(&j);
     gt_rm_cmd_json(rm, node_plant, &j);
     gt_json_end(&j);
     return gt_json_len(&j);
@@ -466,6 +535,27 @@ static int command(void *ctx, const char *line, char *why, int wl)
         snprintf(why, wl, "Load set to %.2f MVA.", mva);
         return 0;
     }
+    if (!strcmp(tok[0], "jam") && nt == 3 && !strcmp(tok[2], "q2")) {
+        if (strcmp(tok[1], "0") && strcmp(tok[1], "1")) { snprintf(why, wl, "Use jam 1 q2 to jam Q2 or jam 0 q2 to free it."); return EINVAL; }
+        if (opt_sect <= 0.0) { snprintf(why, wl, "This feeder has no sectionalising breaker Q2 (start gt-plant with -Q)."); return EINVAL; }
+        int j = tok[1][0] == '1';
+        pthread_mutex_lock(&glock);
+        gt_grid_jam_q2(grid, j);
+        jammed2 = j;
+        pthread_mutex_unlock(&glock);
+        snprintf(why, wl, j ? "Q2 is jammed: it will ignore open commands." : "The Q2 mechanism is free again.");
+        return 0;
+    }
+    if (!strcmp(tok[0], "tap_load")) {
+        double mva;
+        if (opt_sect <= 0.0) { snprintf(why, wl, "This feeder has no tap load before Q2 (start gt-plant with -Q)."); return EINVAL; }
+        if (nt != 2 || !parse_double(tok[1], &mva) || mva < 0 || mva > 30) { snprintf(why, wl, "The tap load must be from 0 to 30 MVA."); return EINVAL; }
+        pthread_mutex_lock(&glock);
+        gt_grid_set_tap_load(grid, mva);
+        pthread_mutex_unlock(&glock);
+        snprintf(why, wl, "Tap load before Q2 set to %.2f MVA.", mva);
+        return 0;
+    }
     if (!strcmp(tok[0], "jam")) {
         if (nt != 2 || (strcmp(tok[1], "0") && strcmp(tok[1], "1"))) { snprintf(why, wl, "Use jam 1 to jam the breaker or jam 0 to free it."); return EINVAL; }
         int j = tok[1][0] == '1';
@@ -490,9 +580,11 @@ static int command(void *ctx, const char *line, char *why, int wl)
         gt_grid_init(grid, &gcfg, opt_seed);
         fault_now.type = GT_FT_NONE;
         jammed = 0;
+        jammed2 = 0;
         load_mva = gcfg.load_mva;
         pthread_mutex_unlock(&glock);
-        snprintf(why, wl, "Plant model reset: both breakers closed, no fault, %.1f MVA load.", gcfg.load_mva);
+        if (opt_sect > 0.0) snprintf(why, wl, "Plant model reset: every breaker closed, no fault, %.1f MVA before Q2 and %.1f MVA beyond it.", gcfg.tap_load_mva, gcfg.load_mva);
+        else snprintf(why, wl, "Plant model reset: both breakers closed, no fault, %.1f MVA load.", gcfg.load_mva);
         return 0;
     }
     if (!strcmp(tok[0], "stats_reset") && nt == 1) {
@@ -500,7 +592,8 @@ static int command(void *ctx, const char *line, char *why, int wl)
         snprintf(why, wl, "Sample timing statistics cleared.");
         return 0;
     }
-    snprintf(why, wl, "Unknown command. Use fault, inrush, load, jam, clear, reset or stats_reset.");
+    snprintf(why, wl, opt_sect > 0.0 ? "Unknown command. Use fault, inrush, load, tap_load, jam, clear, reset or stats_reset." :
+                                       "Unknown command. Use fault, inrush, load, jam, clear, reset or stats_reset.");
     return EINVAL;
 }
 
@@ -509,15 +602,17 @@ static int command(void *ctx, const char *line, char *why, int wl)
 static void usage(void)
 {
     fprintf(stderr,
-        "usage: gt-plant -i <ifname> [-c cpu] [-p prio] [-s | -T] [-a asdu] [-b samples] [-R seed] [-v]\n"
+        "usage: gt-plant -i <ifname> [-c cpu] [-p prio] [-s | -T] [-a asdu] [-b samples] [-R seed] [-Q fraction] [-v]\n"
         "  -i  network interface for Sampled Values (vtnet0 on QEMU)\n"
         "  -c  CPU for the sample thread runmask (default: second to last CPU)\n"
         "  -p  sample thread priority, SCHED_FIFO (default 60)\n"
         "  -s  spin pacing: busy wait on ClockCycles to each sample deadline on the pinned CPU\n"
         "  -T  pace with the ordinary system tick timer instead of the high resolution timer\n"
-        "  -a  ASDUs per Sampled Values frame (default 1, as in 9-2LE)\n"
+        "  -a  ASDUs per Sampled Values frame, 1 to 8 (default 1, as in 9-2LE)\n"
         "  -b  how many samples late the plant may catch up before skipping (default one cycle)\n"
         "  -R  seed for the measurement noise\n"
+        "  -Q  sectionalised feeder: breaker Q2 at this fraction of the line (e.g. 0.5) with a tap load\n"
+        "      before it, and a second merging unit GTMU02 for its CT (relay R2)\n"
         "  -v  also log to stderr\n");
     exit(2);
 }
@@ -525,7 +620,7 @@ static void usage(void)
 int main(int argc, char **argv)
 {
     int c;
-    while ((c = getopt(argc, argv, "i:c:p:sTa:b:R:v")) != -1) {
+    while ((c = getopt(argc, argv, "i:c:p:sTa:b:R:Q:v")) != -1) {
         switch (c) {
         case 'i': ifname = optarg; break;
         case 'c': opt_cpu = atoi(optarg); break;
@@ -535,6 +630,7 @@ int main(int argc, char **argv)
         case 'b': opt_catchup = atoi(optarg); if (opt_catchup < 1) opt_catchup = 1; break;
         case 's': opt_spin = 1; break;
         case 'R': opt_seed = (uint32_t)strtoul(optarg, NULL, 0); break;
+        case 'Q': opt_sect = atof(optarg); if (!(opt_sect > 0.0 && opt_sect < 1.0)) usage(); break;
         case 'v': gt_log_stderr = 1; break;
         default: usage();
         }
@@ -548,7 +644,8 @@ int main(int argc, char **argv)
 
     GT_LOGI("system tick %u ns (set at boot by procnto -C; QNX 8.0 cannot change it at run time)", gt_clock_period_ns());
 
-    gt_grid_cfg_default(&gcfg);
+    if (opt_sect > 0.0) { gt_grid_cfg_sectionalised(&gcfg); gcfg.sect_location = opt_sect; }
+    else gt_grid_cfg_default(&gcfg);
     grid = malloc(gt_grid_size());
     if (!grid) { GT_LOGE("out of memory"); return 1; }
     gt_grid_init(grid, &gcfg, opt_seed);
@@ -559,6 +656,7 @@ int main(int argc, char **argv)
     snap.last_fault_t_ns = -1;
     snap.load_mva = load_mva;
     snap.own = snap.up = 1;
+    snap.q2 = opt_sect > 0.0;
 
     sv_setup();
 
@@ -574,6 +672,7 @@ int main(int argc, char **argv)
     if (gt_thread_start(&tsrv, "brk-server", 0, -1, server_thread, NULL)) return 1;
     if (gt_thread_start(&ts, "sample", opt_prio, opt_cpu, sample_thread, NULL)) return 1;
     GT_LOGI("gt-plant running on %s: SV %s appId 0x%04x, 4000 samples/s, %d ASDU per frame", ifname, GT_SV_ID, GT_SV_APPID, opt_asdu);
+    if (svp2) GT_LOGI("sectionalised feeder: Q2 at %.3f of the line, second merging unit SV %s appId 0x%04x", opt_sect, GT_SV2_ID, GT_SV2_APPID);
 
     gt_signals_main();
     gt_rm_run(rm);
@@ -583,5 +682,6 @@ int main(int argc, char **argv)
     MsgSendPulse(coid_tick, -1, PC_QUIT, 0);
     pthread_join(ts, NULL);
     SVPublisher_destroy(svp);
+    if (svp2) SVPublisher_destroy(svp2);
     return 0;
 }

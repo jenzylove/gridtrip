@@ -30,6 +30,7 @@
 
 #include "gt_goose.h"
 #include "gt_iec.h"
+#include "gt_inst.h"
 #include "gt_json.h"
 #include "gt_msg.h"
 #include "gt_rm.h"
@@ -40,6 +41,7 @@
 #define PC_QUIT  (_PULSE_CODE_MINAVAIL + 1)
 
 static const char *ifname;
+static const gt_inst_t *inst;   /* -n: 1 the IED of Q1 (default), 2 the IED of Q2 whose upstream breaker is Q1 (gt_inst.h) */
 static int gpio_own = -1, gpio_up = -1, gpio_active_low = 0;
 
 /* ---------------- state ---------------- */
@@ -106,14 +108,17 @@ static void gpio_set(int pin, int on) { (void)pin; (void)on; }
 static void apply_state(const gt_plant_reply_t *r)
 {
     pthread_mutex_lock(&block);
-    st_own = r->own_closed; st_up = r->up_closed; st_jam = r->jammed; st_plant_t = r->t_ns; st_known = 1;
+    if (inst->n == 2) { st_own = r->q2_closed; st_up = r->own_closed; st_jam = r->q2_jammed; }   /* own Q2, upstream Q1 */
+    else { st_own = r->own_closed; st_up = r->up_closed; st_jam = r->jammed; }
+    st_plant_t = r->t_ns; st_known = 1;
     int32_t vals[GT_BG_N] = { st_own, st_up, st_jam };
     if (!atomic_load(&gpub_ready)) {
-        gt_gpub_cfg_t gc = { GT_BRK_GOCBREF, GT_BRK_DATSET, GT_BRK_GOID, GT_BRK_APPID, GT_BRK_DST, GT_BG_N,
+        gt_gpub_cfg_t gc = { inst->brk_gocbref, inst->brk_datset, inst->brk_goid, inst->brk_appid, { 0 }, GT_BG_N,
                              { GT_GV_BOOL, GT_GV_BOOL, GT_GV_BOOL }, 60, -1 };
+        memcpy(gc.dst, inst->brk_dst, 6);
         if (gt_gpub_init(&gpub, ifname, &gc, vals) != 0) { GT_LOGE("breaker GOOSE could not start"); exit(1); }
         atomic_store(&gpub_ready, 1);
-        GT_LOGI("breaker GOOSE %s started from the plant state", GT_BRK_GOCBREF);
+        GT_LOGI("breaker GOOSE %s started from the plant state", inst->brk_gocbref);
     }
     pthread_mutex_unlock(&block);
     gt_gpub_update(&gpub, vals);
@@ -126,7 +131,10 @@ static int plant_cmd(gt_brk_cmd_t cmd, gt_plant_reply_t *r)
 {
     int coid = atomic_load(&plant_coid);
     if (coid == -1) return -1;
-    gt_plant_cmd_msg_t m = { GT_PLANT_MSG_CMD, (uint16_t)cmd };
+    /* own and upstream mean this IED's breakers: instance 2 drives Q2 and, as upstream, Q1 */
+    uint16_t pc = cmd == GT_BRK_OPEN_OWN ? inst->open_own : cmd == GT_BRK_CLOSE_OWN ? inst->close_own :
+                  cmd == GT_BRK_OPEN_UPSTREAM ? inst->open_up : cmd == GT_BRK_CLOSE_UPSTREAM ? inst->close_up : (uint16_t)cmd;
+    gt_plant_cmd_msg_t m = { GT_PLANT_MSG_CMD, pc };
     if (MsgSend(coid, &m, sizeof m, r, sizeof *r) == -1) {
         atomic_store(&plant_link, 0);
         return -1;
@@ -190,6 +198,7 @@ static void *plant_thread(void *arg)
             gt_plant_notify_msg_t nm;
             memset(&nm, 0, sizeof nm);
             nm.type = GT_PLANT_MSG_NOTIFY;
+            nm.pad = (uint16_t)inst->n;     /* the plant keeps one pulse per breaker IED */
             nm.ev = ev;
             gt_plant_reply_t r;
             if (MsgSend(coid, &nm, sizeof nm, &r, sizeof r) == -1) { name_close(coid); usleep(200000); continue; }
@@ -250,10 +259,11 @@ static void *goose_rx_thread(void *arg)
     if (gt_l2_open(&l2, ifname, GT_GOOSE_ETHERTYPE)) exit(1);
     GooseReceiver gr = GooseReceiver_create();
     static const gt_gv_type_t types[GT_RG_N] = { GT_GV_BOOL, GT_GV_BOOL, GT_GV_BOOL, GT_GV_INT32, GT_GV_BOOL };
-    uint8_t dst[6] = GT_RELAY_DST;
-    GooseSubscriber s = gt_gsub_create(GT_RELAY_GOCBREF, GT_RELAY_APPID, dst, GT_RG_N, types, relay_listener, NULL);
+    uint8_t dst[6];
+    memcpy(dst, inst->relay_dst, 6);
+    GooseSubscriber s = gt_gsub_create(inst->relay_gocbref, inst->relay_appid, dst, GT_RG_N, types, relay_listener, NULL);
     GooseReceiver_addSubscriber(gr, s);
-    GT_LOGI("relay GOOSE subscriber on %s: %s", ifname, GT_RELAY_GOCBREF);
+    GT_LOGI("relay GOOSE subscriber on %s: %s", ifname, inst->relay_gocbref);
     while (!gt_stop) {
         if (gt_l2_wait(&l2, 100) <= 0) continue;
         int n;
@@ -341,8 +351,10 @@ static int command(void *ctx, const char *line, char *why, int wl)
     else { snprintf(why, wl, "Use open_own, close_own or close_upstream."); return EINVAL; }
     if (!atomic_load(&plant_link)) { snprintf(why, wl, "The breaker has no link to the plant, so it cannot operate."); return EIO; }
     if (operate(c, 0, 0) != 0) { snprintf(why, wl, "The plant did not answer the breaker command."); return EIO; }
-    snprintf(why, wl, c == GT_BRK_CLOSE_UPSTREAM ? "Upstream breaker close sent by the operator." :
-                      c == GT_BRK_OPEN_OWN ? "Feeder breaker open sent by the operator." : "Feeder breaker close sent by the operator.");
+    if (inst->n == 2) snprintf(why, wl, "%s %s sent by the operator.", c == GT_BRK_CLOSE_UPSTREAM ? "Feeder breaker Q1" : "Sectionalising breaker Q2",
+                               c == GT_BRK_OPEN_OWN ? "open" : "close");
+    else snprintf(why, wl, c == GT_BRK_CLOSE_UPSTREAM ? "Upstream breaker close sent by the operator." :
+                           c == GT_BRK_OPEN_OWN ? "Feeder breaker open sent by the operator." : "Feeder breaker close sent by the operator.");
     return 0;
 }
 
@@ -351,19 +363,22 @@ static int command(void *ctx, const char *line, char *why, int wl)
 static void usage(void)
 {
     fprintf(stderr,
-        "usage: gt-breaker -i <ifname> [-g own_pin,up_pin] [-G] [-v]\n"
+        "usage: gt-breaker -i <ifname> [-n 1|2] [-g own_pin,up_pin] [-G] [-v]\n"
         "  -i  network interface for GOOSE (vtnet0 on QEMU)\n"
         "  -g  Raspberry Pi only: BCM GPIO numbers of the own and upstream breaker lamps\n"
         "  -G  GPIO outputs are active low (typical relay modules)\n"
+        "  -n  IED instance: 1 Q1's (default), 2 Q2's on the sectionalised feeder (relay GOOSE GTRELAY02 in,\n"
+        "      GTBRK02 out, /dev/gridtrip/breaker2; own breaker Q2, upstream breaker Q1)\n"
         "  -v  also log to stderr\n");
     exit(2);
 }
 
 int main(int argc, char **argv)
 {
-    int c;
-    while ((c = getopt(argc, argv, "i:g:Gv")) != -1) {
+    int c, opt_inst = 1;
+    while ((c = getopt(argc, argv, "i:g:Gn:v")) != -1) {
         switch (c) {
+        case 'n': opt_inst = atoi(optarg); break;
         case 'i': ifname = optarg; break;
         case 'g': if (sscanf(optarg, "%d,%d", &gpio_own, &gpio_up) != 2 || gpio_own < 0 || gpio_up < 0 || gpio_own > 57 || gpio_up > 57) usage(); break;
         case 'G': gpio_active_low = 1; break;
@@ -371,9 +386,10 @@ int main(int argc, char **argv)
         default: usage();
         }
     }
-    if (!ifname) usage();
+    inst = gt_inst_get(opt_inst);
+    if (!ifname || !inst) usage();
     gt_rt_init();
-    gt_log_init("gt-breaker");
+    gt_log_init(inst->n == 2 ? "gt-breaker2" : "gt-breaker");
     gt_signals_block();
     GT_LOGI("housekeeping threads on cpu mask 0x%x", gt_housekeeping_cpus());
     gt_mutex_init_pi(&block);
@@ -382,14 +398,14 @@ int main(int argc, char **argv)
 
     rm = gt_rm_create();
     if (!rm) return 1;
-    node_brk = gt_rm_add_node(rm, "/dev/gridtrip/breaker", render, command, NULL);
+    node_brk = gt_rm_add_node(rm, inst->dev_breaker, render, command, NULL);
     if (node_brk < 0) return 1;
     gt_rm_set_gate(rm, node_brk, gt_secpol_gate_breaker);   /* S4: writes need a policy permission */
 
     pthread_t tp, tg;
     if (gt_thread_start(&tp, "plant-mon", 61, -1, plant_thread, NULL)) return 1;
     if (gt_thread_start(&tg, "goose-rx", 62, -1, goose_rx_thread, NULL)) return 1;
-    GT_LOGI("gt-breaker running on %s: relay GOOSE in, %s out", ifname, GT_BRK_GOCBREF);
+    GT_LOGI("gt-breaker instance %d running on %s: relay GOOSE %s in, %s out", inst->n, ifname, inst->relay_gocbref, inst->brk_gocbref);
 
     gt_signals_main();
     gt_rm_run(rm);

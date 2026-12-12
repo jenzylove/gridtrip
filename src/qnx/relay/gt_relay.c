@@ -33,9 +33,11 @@
 #include <sys/stat.h>
 
 #include "comtrade.h"
+#include "coord.h"
 #include "relay.h"
 #include "gt_goose.h"
 #include "gt_iec.h"
+#include "gt_inst.h"
 #include "gt_json.h"
 #include "gt_rm.h"
 #include "gt_secpol.h"
@@ -55,6 +57,8 @@
 static const char *ifname;
 static int opt_cpu = -1, opt_prio = 63;
 static const char *rec_dir = "/data/gridtrip/records";
+static const gt_inst_t *inst;                      /* -n: IED identities (gt_inst.h), instance 1 by default */
+static int opt_graded;                              /* -k: start with the graded settings of src/core/coord.h */
 
 /* ---------------- relay object ---------------- */
 static pthread_mutex_t rlock;
@@ -269,7 +273,7 @@ static void sv_listener(SVSubscriber sub, void *arg, SVSubscriber_ASDU a)
     uint64_t rx = rx_cyc;
     if (SVSubscriber_ASDU_getDataSize(a) < GT_SV_NVAL * 8) return;
     const char *id = SVSubscriber_ASDU_getSvId(a);
-    if (!id || strcmp(id, GT_SV_ID) != 0) return;
+    if (!id || strcmp(id, inst->sv_id) != 0) return;
 
     uint16_t cnt = SVSubscriber_ASDU_getSmpCnt(a);
     float i[3];
@@ -339,11 +343,12 @@ static void *sv_thread(void *arg)
     gt_l2_t l2;
     if (gt_l2_open(&l2, ifname, GT_SV_ETHERTYPE)) exit(1);
     SVReceiver r = SVReceiver_create();
-    uint8_t dst[6] = GT_SV_DST;
-    SVSubscriber s = SVSubscriber_create(dst, GT_SV_APPID);
+    uint8_t dst[6];
+    memcpy(dst, inst->sv_dst, 6);
+    SVSubscriber s = SVSubscriber_create(dst, inst->sv_appid);
     SVSubscriber_setListener(s, sv_listener, NULL);
     SVReceiver_addSubscriber(r, s);
-    GT_LOGI("SV subscriber on %s: svID %s appId 0x%04x", ifname, GT_SV_ID, GT_SV_APPID);
+    GT_LOGI("SV subscriber on %s: svID %s appId 0x%04x", ifname, inst->sv_id, inst->sv_appid);
     int64_t next_stats = 0;
     while (!gt_stop) {
         int w = gt_l2_wait(&l2, 100);
@@ -385,8 +390,9 @@ static void *goose_rx_thread(void *arg)
     if (gt_l2_open(&l2, ifname, GT_GOOSE_ETHERTYPE)) exit(1);
     GooseReceiver gr = GooseReceiver_create();
     static const gt_gv_type_t types[GT_BG_N] = { GT_GV_BOOL, GT_GV_BOOL, GT_GV_BOOL };
-    uint8_t dst[6] = GT_BRK_DST;
-    GooseSubscriber s = gt_gsub_create(GT_BRK_GOCBREF, GT_BRK_APPID, dst, GT_BG_N, types, brk_listener, NULL);
+    uint8_t dst[6];
+    memcpy(dst, inst->brk_dst, 6);
+    GooseSubscriber s = gt_gsub_create(inst->brk_gocbref, inst->brk_appid, dst, GT_BG_N, types, brk_listener, NULL);
     GooseReceiver_addSubscriber(gr, s);
     while (!gt_stop) {
         if (gt_l2_wait(&l2, 100) <= 0) continue;
@@ -424,7 +430,7 @@ static void *rec_thread(void *arg)
                 GT_LOGI("COMTRADE record %s written (%d rows)", path, gt_rec_rows(rec[k]));
                 MsgSendPulse(gt_rm_coid(rm), -1, pc_record, k);
             } else GT_LOGE("COMTRADE record %s could not be written", path);
-            gt_rec_init(rec[k], REC_PRE, REC_POST_MAX, "GRIDTRIP", "GTRELAY01");
+            gt_rec_init(rec[k], REC_PRE, REC_POST_MAX, "GRIDTRIP", inst->ied);
             gt_rec_set_window(rec[k], REC_POST);
             atomic_store(&rec_state[k], REC_FREE);
         }
@@ -768,21 +774,27 @@ static int command(void *ctx, const char *line, char *why, int wl)
 static void usage(void)
 {
     fprintf(stderr,
-        "usage: gt-relay -i <ifname> [-c cpu] [-p prio] [-f max_fill] [-r record_dir] [-v]\n"
+        "usage: gt-relay -i <ifname> [-n 1|2] [-k] [-c cpu] [-p prio] [-f max_fill] [-r record_dir] [-v]\n"
         "  -i  network interface for SV in and GOOSE in and out (vtnet0 on QEMU)\n"
         "  -c  CPU for the SV thread runmask (default: last CPU)\n"
         "  -p  SV thread priority, SCHED_FIFO (default 63)\n"
         "  -f  bridge smpCnt gaps of up to this many samples by interpolation (default 4, 0 = never)\n"
         "  -r  COMTRADE directory (default /data/gridtrip/records)\n"
+        "  -n  IED instance (gt_inst.h): 1 the substation relay R1 (default), 2 the relay R2 at the\n"
+        "      sectionalising breaker Q2 (SV GTMU02, GOOSE GTRELAY02, /dev/gridtrip/relay2 and events2,\n"
+        "      the graded R2 settings, SV thread on the third to last CPU unless -c)\n"
+        "  -k  instance 1: start with the graded R1 settings of the sectionalised feeder (src/core/coord.h)\n"
         "  -v  also log to stderr\n");
     exit(2);
 }
 
 int main(int argc, char **argv)
 {
-    int c;
-    while ((c = getopt(argc, argv, "i:c:p:f:r:v")) != -1) {
+    int c, opt_inst = 1;
+    while ((c = getopt(argc, argv, "i:c:p:f:r:n:kv")) != -1) {
         switch (c) {
+        case 'n': opt_inst = atoi(optarg); break;
+        case 'k': opt_graded = 1; break;
         case 'i': ifname = optarg; break;
         case 'c': opt_cpu = atoi(optarg); break;
         case 'p': opt_prio = atoi(optarg); break;
@@ -792,15 +804,19 @@ int main(int argc, char **argv)
         default: usage();
         }
     }
-    if (!ifname) usage();
+    inst = gt_inst_get(opt_inst);
+    if (!ifname || !inst) usage();
+    if (inst->n == 2 && !strcmp(rec_dir, "/data/gridtrip/records")) rec_dir = "/data/gridtrip/records2";
     gt_rt_init();
-    gt_log_init("gt-relay");
+    gt_log_init(inst->n == 2 ? "gt-relay2" : "gt-relay");
     gt_signals_block();
     GT_LOGI("housekeeping threads on cpu mask 0x%x", gt_housekeeping_cpus());
-    if (opt_cpu < 0) opt_cpu = gt_num_cpus() - 1;
+    if (opt_cpu < 0) opt_cpu = inst->n == 2 && gt_num_cpus() >= 3 ? gt_num_cpus() - 3 : gt_num_cpus() - 1;
 
     gt_settings_t s;
-    gt_settings_default(&s);
+    if (inst->n == 2) gt_coord_settings_r2(&s);
+    else if (opt_graded) gt_coord_settings_r1(&s);
+    else gt_settings_default(&s);
     relay = aligned_alloc(16, (gt_relay_size() + 15) & ~(size_t)15);
     if (!relay) { GT_LOGE("out of memory"); return 1; }
     gt_relay_init(relay, &s);
@@ -814,7 +830,7 @@ int main(int argc, char **argv)
     for (int k = 0; k < 2; k++) {
         rec[k] = aligned_alloc(16, rsz);
         if (!rec[k]) { GT_LOGE("out of memory"); return 1; }
-        gt_rec_init(rec[k], REC_PRE, REC_POST_MAX, "GRIDTRIP", "GTRELAY01");
+        gt_rec_init(rec[k], REC_PRE, REC_POST_MAX, "GRIDTRIP", inst->ied);
         gt_rec_set_window(rec[k], REC_POST);
     }
     chid_rec = ChannelCreate(_NTO_CHF_PRIVATE);
@@ -822,15 +838,16 @@ int main(int argc, char **argv)
 
     rm = gt_rm_create();
     if (!rm) return 1;
-    node_relay = gt_rm_add_node(rm, "/dev/gridtrip/relay", render, command, NULL);
-    node_events = gt_rm_add_stream(rm, "/dev/gridtrip/events", 100);
+    node_relay = gt_rm_add_node(rm, inst->dev_relay, render, command, NULL);
+    node_events = gt_rm_add_stream(rm, inst->dev_events, 100);
     if (node_relay < 0 || node_events < 0) return 1;
     gt_rm_set_gate(rm, node_relay, gt_secpol_gate_relay);   /* S4: writes need a policy permission */
     pc_events = gt_rm_pulse_attach(rm, on_events, NULL);
     pc_record = gt_rm_pulse_attach(rm, on_record, NULL);
 
-    gt_gpub_cfg_t gc = { GT_RELAY_GOCBREF, GT_RELAY_DATSET, GT_RELAY_GOID, GT_RELAY_APPID, GT_RELAY_DST, GT_RG_N,
+    gt_gpub_cfg_t gc = { inst->relay_gocbref, inst->relay_datset, inst->relay_goid, inst->relay_appid, { 0 }, GT_RG_N,
                          { GT_GV_BOOL, GT_GV_BOOL, GT_GV_BOOL, GT_GV_INT32, GT_GV_BOOL }, 61, -1 };
+    memcpy(gc.dst, inst->relay_dst, 6);
     int32_t init[GT_RG_N] = { 0, 0, 0, 0, 0 };
     if (gt_gpub_init(&gpub, ifname, &gc, init)) return 1;
 
@@ -838,7 +855,8 @@ int main(int argc, char **argv)
     if (gt_thread_start(&trec, "comtrade", 10, -1, rec_thread, NULL)) return 1;
     if (gt_thread_start(&tgr, "goose-rx", 62, -1, goose_rx_thread, NULL)) return 1;
     if (gt_thread_start(&tsv, "sv", opt_prio, opt_cpu, sv_thread, NULL)) return 1;
-    GT_LOGI("gt-relay running on %s: SV in, GOOSE %s out, breaker GOOSE in", ifname, GT_RELAY_GOCBREF);
+    GT_LOGI("gt-relay instance %d running on %s: SV %s in, GOOSE %s out, breaker GOOSE %s in", inst->n, ifname,
+            inst->sv_id, inst->relay_gocbref, inst->brk_gocbref);
 
     gt_signals_main();
     gt_rm_run(rm);
