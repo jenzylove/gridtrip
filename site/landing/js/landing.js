@@ -580,7 +580,7 @@
     dsv.append(Object.assign(mk('text', { x: X(v) + 8, y: 16, class: 'd-val' }), { textContent: v + ' ms, all 20 runs' }));
     [lo, hi].forEach((t) => dsv.append(Object.assign(mk('text', { x: X(t), y: 94, class: 'd-tick', 'text-anchor': 'middle' }), { textContent: t + ' ms' })));
     $('sbDots').append(dsv);
-    $('sbSrc').textContent = 'Above: the recorded run, ' + new Date(S.recorded_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) + ', ' + S.target + ', relay B tripping at ' + S.trip_ms + ' ms. Below: trip time in the 20 evidence runs, 10 with the kill and 10 without.';
+    $('sbSrc').textContent = 'Above, this recording: ' + new Date(S.recorded_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) + ', ' + S.target + ', relay B tripping at ' + S.trip_ms + ' ms. Below: trip time in the 20 evidence runs, 10 with the kill and 10 without.';
     const SEG = [[0, 1.4, -1, -0.01], [1.4, 2.8, 0, S.kill_ms], [2.8, 5.0, S.kill_ms, S.trip_ms], [5.0, 5.8, S.trip_ms, S.open_ms], [5.8, 8.4, S.open_ms, S.closed_ms], [8.4, 12, S.closed_ms, S.closed_ms]];
     player($('sbFig'), SEG, 12.4, (t) => {
       const f = t != null && t >= 0;
@@ -620,7 +620,7 @@
       tabs.forEach((b) => { b.classList.toggle('on', b.dataset.case === k); b.setAttribute('aria-selected', b.dataset.case === k); });
       drawTl(c);
       $('coWatch').href = '/app/?s=' + c.session;
-      $('coSrc').textContent = 'Recorded ' + new Date(c.recorded_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) + ' on QNX 8.0 under QEMU: a permanent fault at 7.5 km, beyond Q2' + (c.jammed ? ', with Q2 jammed.' : '.') + ' Times on the relays’ sample clock.';
+      $('coSrc').textContent = 'This recording, ' + new Date(c.recorded_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) + ', QNX 8.0 under QEMU: a permanent fault at 7.5 km, beyond Q2' + (c.jammed ? ', with Q2 jammed.' : '.') + ' Times on the relays’ sample clock.';
     }
     tabs.forEach((b) => b.addEventListener('click', () => { setCase(b.dataset.case); restart(); }));
     let raf = 0, t0 = 0, on = false;
@@ -677,6 +677,8 @@
       st.append(b, w); li.append(a, st); return li;
     }));
     const lis = [...list.children]; let timers = [];
+    const refused = G.rows.reduce((n, r) => n + (r.verdict === 'REFUSED' ? (r.counters.no_mac || 0) + (r.counters.bad_mac || 0) + (r.counters.replay || 0) : 0), 0);
+    $('sgSrc').textContent = 'This recording, ' + new Date(G.recorded_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) + ': ' + refused + ' of ' + refused + ' forged and replayed frames refused.';
     const settle = (li, r) => { li.classList.remove('trying'); li.classList.add(r.ok ? 'worked' : 'no'); li.querySelector('b').textContent = r.ok ? 'Worked' : 'Refused'; li.querySelector('i').textContent = r.msg; };
     btn.addEventListener('click', () => {
       timers.forEach(clearTimeout); timers = [];

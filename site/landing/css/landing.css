@@ -387,10 +387,13 @@ main > section { padding: clamp(56px, 6.5vw, 96px) var(--pad); max-width: calc(v
 /* ------------------------------------------------------------ proof strip, under the hero */
 .proofs { padding-top: clamp(28px, 4vw, 48px) !important; padding-bottom: clamp(28px, 4vw, 48px) !important; }
 .proof-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
-.proof-list li { display: grid; grid-template-columns: minmax(170px, 2.2fr) minmax(0, 7fr) auto; gap: 8px 28px; align-items: baseline; padding: 18px 0; border-bottom: 1px solid var(--rule); }
+.proof-list li { display: grid; grid-template-columns: minmax(170px, 2.2fr) minmax(0, 7fr) 190px; gap: 8px 28px; align-items: baseline; padding: 18px 0; border-bottom: 1px solid var(--rule); }
 .pf-n { font: 400 clamp(30px, 3vw, 44px)/1 var(--f-disp); letter-spacing: .01em; color: var(--ink); white-space: nowrap; }
 .pf-t { font-size: clamp(16px, 1.35vw, 19px); color: var(--ink-2); }
 .proofs .src-note { margin-top: 14px; }
+.pf-ev { display: inline-flex; gap: 14px; }
+.proof-list li > .ev, .pf-ev { justify-self: end; }
+#sgSrc { margin-top: 12px; }
 
 /* ------------------------------------------------------------ feature sections */
 .fig { margin: 0; border-top: 1px solid var(--rule); padding-top: 18px; }

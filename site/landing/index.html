@@ -123,7 +123,7 @@
 <section class="proofs" id="proof" aria-label="Measured results">
   <ol class="proof-list">
     <li class="reveal"><span class="pf-n">403.75 ms</span><span class="pf-t">Kill the relay mid fault: the standby trips on time (403.75 ms, 10 of 10).</span><a class="ev" href="https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-12-standby.json">Evidence</a></li>
-    <li class="reveal"><span class="pf-n">597 ms</span><span class="pf-t">Two relays, one feeder: the nearest trips first, the other backs up 597 ms later.</span><a class="ev" href="https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-12-coordination.json">Evidence</a></li>
+    <li class="reveal"><span class="pf-n">588.75 ms</span><span class="pf-t">Two relays, one feeder: the nearest trips first, the other backs up at least 588.75 ms later (0.3 s required).</span><span class="pf-ev"><a class="ev" href="https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-12-coordination.json">Evidence</a><a class="ev" href="https://github.com/jenzylove/gridtrip/blob/main/web/sessions/coord-q2-jammed.json">Recording</a></span></li>
     <li class="reveal"><span class="pf-n">15 of 15</span><span class="pf-t">Forged and replayed trips refused: 15 of 15.</span><a class="ev" href="https://github.com/jenzylove/gridtrip/blob/main/evidence/security/2026-12-12-goose-auth.txt">Evidence</a></li>
     <li class="reveal"><span class="pf-n">23 of 24</span><span class="pf-t">Attacks from a hijacked panel refused: 23 of 24.</span><a class="ev" href="https://github.com/jenzylove/gridtrip/blob/main/evidence/security/2026-12-12-attack-full.txt">Evidence</a></li>
   </ol>
@@ -251,7 +251,7 @@
     <figcaption class="scene-src" id="sbSrc"></figcaption>
   </figure>
   <div class="feat-foot reveal">
-    <p class="src-note">Evidence: the active relay killed 150 ms into a timed fault, 10 times; the trip landed at 403.75 ms every time, the same as 10 runs with no kill. <a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-12-standby.json">The standby runs</a></p>
+    <p class="src-note">Evidence: the active relay killed 150 ms into a timed fault, 10 times; the trip landed at 403.75 ms on the relay's clock every time, the same as 10 runs with no kill. This recording: 404 ms. <a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-12-standby.json">The standby runs</a></p>
     <a class="btn btn-solid btn-sm" href="/app/?s=standby-kill">Watch it in the relay</a>
   </div>
 </section>
@@ -291,7 +291,7 @@
     <figcaption class="scene-src" id="coSrc"></figcaption>
   </figure>
   <div class="feat-foot reveal">
-    <p class="src-note">Evidence run: R2 trips at 260.25 ms, and with Q2 jammed R1 backs up at 857.25 ms, a 597 ms margin; 285 of 285 coordination cases pass offline. <a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-12-coordination.json">The coordination runs</a></p>
+    <p class="src-note">Across the live runs, with Q2 jammed R1 backed up 588.75 to 597 ms after R2 (0.3 s required); 285 of 285 coordination cases pass offline. <a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-12-coordination.json">The coordination runs</a></p>
     <a class="btn btn-solid btn-sm" id="coWatch" href="/app/?s=coord-beyond-q2">Watch it in the relay</a>
   </div>
 </section>
@@ -313,6 +313,7 @@
     </div>
     <p class="hack-prompt" id="sgPrompt">Press Send them to replay the recorded attack.</p>
     <ol class="hack-list" id="sgList" aria-live="polite"></ol>
+    <p class="scene-src" id="sgSrc"></p>
   </div>
   <div class="feat-foot reveal">
     <p class="src-note">Evidence run: a fifth attack, a replay to a freshly restarted breaker, was refused too, 15 of 15 frames in all; real trips still worked. <a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/security/2026-12-12-goose-auth.txt">The signed trip run</a></p>
