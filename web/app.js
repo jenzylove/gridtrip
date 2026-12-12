@@ -350,7 +350,7 @@
   function replayHeadline(r, evs, t, last) {
     const ref = r.ref;
     const nextOf = (type) => evs.find((e) => e.t > t && e.type === type);
-    const trips = evs.filter((e) => e.t <= t && e.type === 'TRIP').length;
+    const tries = evs.filter((e) => e.t <= t && e.type === 'RECLOSE').length;   // power tries, not trips
     const secs = (ns) => fmtS1(Math.max(0, ns));
     if (t < ref || !last) return ['In service. No fault on the line.', 'Replay starts a moment before the fault.', 'green', false];
     switch (last.type) {
@@ -371,7 +371,7 @@
       }
       case 'RECLAIM_OK': return ['Back in service. The fault was temporary.', 'Power came back and held.', 'green', false];
       case 'BF_TRIP': return ['The breaker would not open. The upstream breaker cleared the fault.', '50BF tripped Q0 ' + fmtMs(last.t - ref) + ' after the fault.', 'red', true];
-      case 'LOCKOUT': return ['The fault is still there after ' + trips + ' tr' + (trips === 1 ? 'y' : 'ies') + '. Locked out.', 'The relay will not try again.', 'red', true];
+      case 'LOCKOUT': return [tries ? 'The fault is still there after ' + tries + ' tr' + (tries === 1 ? 'y' : 'ies') + '. Locked out.' : 'Locked out. The relay will not try again.', 'The relay will not try again.', 'red', true];
       case 'RESET': return ['Lockout reset by the operator.', '', 'green', false];
       default: return ['In service. No fault on the line.', '', 'green', false];
     }
