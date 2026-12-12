@@ -137,6 +137,22 @@ void   gt_grid_jam_breaker(gt_grid_t *g, int jammed);   /* own breaker ignores o
 void   gt_grid_step(gt_grid_t *g, int64_t t_ns, float i_abc[3], int *own_closed, int *upstream_closed);
 ```
 
+### Sectionalised feeder (opt in)
+
+`cfg.sect_location` in (0, 1) adds a second breaker Q2 with its own CT part way along the line and a tap load on the source side of Q2 (`tap_load_mva`, `tap_load_pf`); `load_mva` is then the far load beyond Q2. 0 (the default) keeps the single breaker model and its numbers bit for bit. Same exact solution with four three phase branches (12 states); method and assumptions in `grid.h`. `gt_grid_cfg_sectionalised()` gives Q2 at 5 km, 2.5 MVA before and 2.5 MVA beyond it.
+
+```c
+void gt_grid_cfg_sectionalised(gt_grid_cfg_t *c);
+int  gt_grid_has_q2(const gt_grid_t *g);
+void gt_grid_cmd_q2(gt_grid_t *g, int64_t t_ns, int open, int close);
+void gt_grid_jam_q2(gt_grid_t *g, int jammed);
+void gt_grid_set_tap_load(gt_grid_t *g, double mva);
+void gt_grid_q2_sample(const gt_grid_t *g, float i_abc[3], int *q2_closed); /* CT2 after gt_grid_step */
+void gt_grid_steady_rms_q2(const gt_grid_t *g, double rms_a[3]);
+void gt_grid_steady_rms_tap(const gt_grid_t *g, double rms_a[3]);
+void gt_grid_q2_voltage(const gt_grid_t *g, float v_abc[3]);              /* node M, the R2 VT */
+```
+
 ## src/core/comtrade.h
 
 ASCII COMTRADE (IEEE C37.111-1999): `.cfg` + `.dat`. Analog channels IA, IB, IC; digital channels TRIP, CLOSE, BRK_CLOSED, BF_TRIP. Ring buffer recorder with pre trigger.

@@ -96,6 +96,33 @@
  *   Resulting bolted fault levels at the relay (no load): 3PH at the bus about
  *   13.1 kA; at the line end 3PH about 1.31 kA, AG about 0.83 kA.
  *
+ * Sectionalised feeder (opt in: cfg.sect_location in (0, 1); 0 keeps the
+ * single breaker model above, unchanged):
+ *
+ *   E --[up]--[Zs]--(CT1)--[Q1]--[ line 0..s ]--(M)--(CT2)--[Q2]--[ line s..1 ]--[ far load ]
+ *                                                |
+ *                                           [ tap load ]   (load before Q2)
+ *
+ *   Q2 is a second breaker part way along the line at fraction s, with its own
+ *   CT (CT2, seen by relay R2) on its source side. The tap load hangs on node M
+ *   on the source side of Q2, so it stays supplied when Q2 opens. A fault at
+ *   location x is in the first section (between Q1 and Q2) when x < s, and
+ *   beyond Q2 when x >= s (a fault at exactly s is on the load side of CT2).
+ *   Both loads are constant impedance stars with unearthed star points, sized
+ *   Z = V_LL^2 / S at the given power factor (nominal voltage at the load; so
+ *   the metered current is slightly below S / (sqrt(3) V) because of the drop
+ *   along the line). load_mva is the far load, tap_load_mva the tap load.
+ *   Same exact method: four three phase branches (12 states), the fault point
+ *   F and node M are resistive nodes (fault network plus leakage at F, leakage
+ *   only at M), giving L x' = -(R + C^T Rsh C) x + [e; 0] with C the node
+ *   incidence. Branch ordering depends on the side of Q2 the fault point is on;
+ *   when a fault moves the point across Q2 the state is carried over through
+ *   the physical currents (Q1, segment, tap, Q2, far). Q2 has the same
+ *   mechanism, arcing and current zero interruption as the own breaker; a fault
+ *   beyond Q2 is also de-energised (a temporary one disappears) when Q2 opens.
+ *   Inrush is injected at CT1 only (transformer at the substation side). CT2
+ *   has its own noise draw (same generator, drawn after CT1's).
+ *
  * All core code: C11, no allocation, no OS calls, no global state.
  */
 #ifndef GT_GRID_H
@@ -123,6 +150,9 @@ typedef struct {
     double src_r0_ohm, src_x0_ohm;   /* zero sequence source impedance */
     double line_r0_ohm, line_x0_ohm; /* full line, zero sequence */
     double noise_a;                  /* CT noise, RMS amperes per phase; 0 = none */
+    /* Sectionalised feeder (see above). sect_location 0 = single breaker model. */
+    double sect_location;            /* Q2 position, fraction of the line, 0 < s < 1 */
+    double tap_load_mva, tap_load_pf;/* load on node M before Q2; pf 0 = same as load_pf */
 } gt_grid_cfg_t;
 
 typedef struct {
@@ -165,5 +195,24 @@ void    gt_grid_close_upstream(gt_grid_t *g, int64_t t_ns);
  * resistance, so an open upstream breaker gives a dead bus. The injected
  * inrush current and CT noise do not appear in the voltage (see above). */
 void    gt_grid_bus_voltage(const gt_grid_t *g, float v_abc[3]);
+
+/* ---- Sectionalised feeder (cfg.sect_location > 0); every call is a no op
+ * (or returns zeros) on the single breaker model. ---- */
+/* Default config plus Q2 at 5 km (s = 0.5), 2.5 MVA tap load before Q2 and
+ * 2.5 MVA far load beyond it (5 MVA in all, as the single breaker default). */
+void    gt_grid_cfg_sectionalised(gt_grid_cfg_t *c);
+int     gt_grid_has_q2(const gt_grid_t *g);
+void    gt_grid_cmd_q2(gt_grid_t *g, int64_t t_ns, int open, int close);
+void    gt_grid_jam_q2(gt_grid_t *g, int jammed);     /* Q2 ignores open commands */
+int     gt_grid_q2_jammed(const gt_grid_t *g);
+void    gt_grid_set_tap_load(gt_grid_t *g, double mva);
+double  gt_grid_tap_load_mva(const gt_grid_t *g);
+/* After gt_grid_step: CT2 phase currents of that step (with noise) and the Q2 aux contact. */
+void    gt_grid_q2_sample(const gt_grid_t *g, float i_abc[3], int *q2_closed);
+/* Steady state RMS at CT2 and in the tap load for the present topology. */
+void    gt_grid_steady_rms_q2(const gt_grid_t *g, double rms_a[3]);
+void    gt_grid_steady_rms_tap(const gt_grid_t *g, double rms_a[3]);
+/* Phase to earth voltage at node M (the R2 VT) at the last stepped instant. */
+void    gt_grid_q2_voltage(const gt_grid_t *g, float v_abc[3]);
 
 #endif

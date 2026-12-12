@@ -4,7 +4,8 @@
 #include <math.h>
 #include <string.h>
 
-#define NS 6                                   /* states: i1_abc, i2_abc */
+#define NS_MAX 12                              /* states: up to four three phase branches */
+#define NS 6                                   /* single breaker model: i1_abc, i2_abc */
 #define GT_PI  3.14159265358979323846264338328
 #define TWO_PI (2.0 * GT_PI)
 #define PERIOD_NS ((int64_t)(1e9 / GT_F0_HZ + 0.5))
@@ -35,11 +36,21 @@ struct gt_grid {
     brk_t own, up;
     int   jammed;
 
+    /* Sectionalised feeder (cfg.sect_location > 0): mid line breaker Q2 and a tap load. */
+    int     sect;            /* 1: four branch model, see grid.h */
+    int     n;               /* number of states in use: NS or NS_MAX */
+    brk_t   mid;
+    int     jammed2;
+    double  tap_mva;
+    int     caseB;           /* 1: fault point beyond Q2 (or no fault yet); 0: fault before Q2 */
+    int     bq2, btap;       /* branch index of the Q2 branch and of the tap load branch */
+    float   i_q2[3];         /* Q2 CT currents of the last step, with noise */
+
     /* Solution for the present topology. */
-    double A[NS * NS];       /* x' = A x + L^-1 [e; 0] */
-    double Phi[NS * NS];     /* expm(A Ts) */
-    double Xr[NS], Xi[NS];   /* steady state phasors, peak amperes */
-    double h[NS];            /* homogeneous part: x = Re{X e^{jwt}} + h */
+    double A[NS_MAX * NS_MAX];   /* x' = A x + L^-1 [e; 0] */
+    double Phi[NS_MAX * NS_MAX]; /* expm(A Ts) */
+    double Xr[NS_MAX], Xi[NS_MAX]; /* steady state phasors, peak amperes */
+    double h[NS_MAX];            /* homogeneous part: x = Re{X e^{jwt}} + h */
 
     /* Inrush injection. */
     int     inr_on;
@@ -74,6 +85,15 @@ void gt_grid_cfg_default(gt_grid_cfg_t *c)
     c->brk_open_ns = 40e6;
     c->brk_close_ns = 60e6;
     c->noise_a = 0.5;
+}
+
+void gt_grid_cfg_sectionalised(gt_grid_cfg_t *c)
+{
+    gt_grid_cfg_default(c);
+    c->sect_location = 0.5;
+    c->tap_load_mva = 2.5;
+    c->tap_load_pf = 0.9;
+    c->load_mva = 2.5;
 }
 
 /* ---------- small dense linear algebra (n <= 6), no allocation ---------- */
@@ -154,43 +174,43 @@ static int solve_complex(int n, double *Mr, double *Mi, double *br, double *bi)
     return 0;
 }
 
-static void matmul(const double *a, const double *b, double *out)
+static void matmul(int n, const double *a, const double *b, double *out)
 {
-    double t[NS * NS];
-    for (int i = 0; i < NS; i++)
-        for (int j = 0; j < NS; j++) {
+    double t[NS_MAX * NS_MAX];
+    for (int i = 0; i < n; i++)
+        for (int j = 0; j < n; j++) {
             double s = 0.0;
-            for (int k = 0; k < NS; k++) s += a[i * NS + k] * b[k * NS + j];
-            t[i * NS + j] = s;
+            for (int k = 0; k < n; k++) s += a[i * n + k] * b[k * n + j];
+            t[i * n + j] = s;
         }
-    memcpy(out, t, sizeof(t));
+    memcpy(out, t, sizeof(double) * n * n);
 }
 
-/* out = expm(A dt): scaling and squaring with a Taylor series on ||A dt / 2^s||_1 <= 0.5. */
-static void expm_dt(const double *A, double dt, double *out)
+/* out = expm(A dt), n x n: scaling and squaring with a Taylor series on ||A dt / 2^s||_1 <= 0.5. */
+static void expm_dt(int n, const double *A, double dt, double *out)
 {
-    double M[NS * NS], term[NS * NS];
+    double M[NS_MAX * NS_MAX], term[NS_MAX * NS_MAX];
     double norm = 0.0;
-    for (int j = 0; j < NS; j++) {
+    for (int j = 0; j < n; j++) {
         double col = 0.0;
-        for (int i = 0; i < NS; i++) col += fabs(A[i * NS + j] * dt);
+        for (int i = 0; i < n; i++) col += fabs(A[i * n + j] * dt);
         if (col > norm) norm = col;
     }
     int s = 0;
     if (norm > 0.5) s = (int)ceil(log2(norm / 0.5));
     double scale = dt / ldexp(1.0, s);
-    for (int i = 0; i < NS * NS; i++) M[i] = A[i] * scale;
+    for (int i = 0; i < n * n; i++) M[i] = A[i] * scale;
 
-    memset(out, 0, sizeof(double) * NS * NS);
-    memset(term, 0, sizeof(term));
-    for (int i = 0; i < NS; i++) { out[i * NS + i] = 1.0; term[i * NS + i] = 1.0; }
+    memset(out, 0, sizeof(double) * n * n);
+    memset(term, 0, sizeof(double) * n * n);
+    for (int i = 0; i < n; i++) { out[i * n + i] = 1.0; term[i * n + i] = 1.0; }
     for (int k = 1; k <= 24; k++) {
-        matmul(term, M, term);
+        matmul(n, term, M, term);
         double tn = 0.0;
-        for (int i = 0; i < NS * NS; i++) { term[i] /= k; out[i] += term[i]; tn += fabs(term[i]); }
+        for (int i = 0; i < n * n; i++) { term[i] /= k; out[i] += term[i]; tn += fabs(term[i]); }
         if (tn < 1e-18) break;
     }
-    for (int i = 0; i < s; i++) matmul(out, out, out);
+    for (int i = 0; i < s; i++) matmul(n, out, out, out);
 }
 
 /* ---------- network ---------- */
@@ -247,7 +267,7 @@ static void fault_resistance(const gt_grid_t *g, double Rf[3][3])
         for (int j = 0; j < 3; j++) Rf[i][j] = I[i * 3 + j];
 }
 
-static void build(gt_grid_t *g)
+static void build_single(gt_grid_t *g)
 {
     const gt_grid_cfg_t *c = &g->c;
     double w = g->w;
@@ -303,7 +323,7 @@ static void build(gt_grid_t *g)
     memcpy(Y, R, sizeof(R));
     solve_real(NS, Lc, Y, NS);
     for (int i = 0; i < NS * NS; i++) g->A[i] = -Y[i];
-    expm_dt(g->A, (double)GT_TS_NS * 1e-9, g->Phi);
+    expm_dt(NS, g->A, (double)GT_TS_NS * 1e-9, g->Phi);
 
     /* (R + jwL) X = [E; 0] */
     double Mr[NS * NS], Mi[NS * NS];
@@ -317,40 +337,179 @@ static void build(gt_grid_t *g)
     solve_complex(NS, Mr, Mi, g->Xr, g->Xi);
 }
 
+/* ---------- sectionalised feeder: four three phase branches ---------- */
+
+/* Load as a star of constant impedance, sized V_LL^2 / S at the nominal voltage. */
+static void load_rl(const gt_grid_cfg_t *c, double mva, double pf, double w, double *r, double *l)
+{
+    if (!(mva > 0.0)) { *r = GT_GRID_R_OPEN_OHM; *l = 0.0; return; }
+    pf = pf > 1.0 ? 1.0 : (pf < 0.0 ? 0.0 : pf);
+    double z = c->v_ll_kv * c->v_ll_kv / mva;
+    *r = z * pf;
+    *l = z * sqrt(1.0 - pf * pf) / w;
+}
+
+/* Adds a 3x3 block M (times k) at branch block (bi, bj) of an n x n matrix. */
+static void add_blk(double *X, int n, int bi, int bj, double M[3][3], double k)
+{
+    for (int i = 0; i < 3; i++)
+        for (int j = 0; j < 3; j++) X[(3 * bi + i) * n + 3 * bj + j] += k * M[i][j];
+}
+
+/* Branches (see grid.h):
+ *   fault before Q2 (caseB 0): b0 E..Q1..line[0,x] -> F, b1 F -> line[x,s] -> M,
+ *                              b2 M -> tap load -> star T, b3 M -> Q2..line[s,1]..far load -> star N
+ *   fault beyond Q2 (caseB 1): b0 E..Q1..line[0,s] -> M, b1 M -> tap load -> star T,
+ *                              b2 M -> Q2..line[s,x] -> F, b3 F -> line[x,1]..far load -> star N
+ * Node voltages: v = Rsh (C i), C the injection incidence (+1 into the node,
+ * -1 out of it), so the branch equations are L i' = e - (R + C^T Rsh C) i. */
+static void build_sect(gt_grid_t *g)
+{
+    const gt_grid_cfg_t *c = &g->c;
+    const int n = NS_MAX;
+    double w = g->w, s = c->sect_location, x = g->loc;
+    double R[NS_MAX * NS_MAX] = {0}, L[NS_MAX * NS_MAX] = {0};
+    double Rs[3][3], Ls[3][3], Ra[3][3], La[3][3], Rb[3][3], Lb[3][3], Rf[3][3], Rm[3][3] = {{0}}, Ones[3][3];
+    for (int i = 0; i < 3; i++)
+        for (int j = 0; j < 3; j++) { Ones[i][j] = GT_GRID_R_LEAK_OHM; Rm[i][j] = i == j ? GT_GRID_R_LEAK_OHM : 0.0; }
+    seq_branch(c->src_r_ohm, c->src_x_ohm, c->src_r0_ohm, c->src_x0_ohm, 1.0, w, Rs, Ls);
+    fault_resistance(g, Rf);
+    double rt, lt, rf_, lf_;
+    load_rl(c, g->tap_mva, c->tap_load_pf > 0.0 ? c->tap_load_pf : c->load_pf, w, &rt, &lt);
+    load_rl(c, g->load_mva, c->load_pf, w, &rf_, &lf_);
+
+    int b0 = 0, bF1, bF2, bM_in, bM_out1, bM_out2, bT, bN;
+    if (!g->caseB) {
+        /* line segments: [0,x] in b0, [x,s] in b1, [s,1] in b3 */
+        seq_branch(c->line_r_ohm, c->line_x_ohm, c->line_r0_ohm, c->line_x0_ohm, x, w, Ra, La);
+        add_blk(R, n, 0, 0, Ra, 1.0); add_blk(L, n, 0, 0, La, 1.0);
+        seq_branch(c->line_r_ohm, c->line_x_ohm, c->line_r0_ohm, c->line_x0_ohm, s - x, w, Rb, Lb);
+        add_blk(R, n, 1, 1, Rb, 1.0); add_blk(L, n, 1, 1, Lb, 1.0);
+        seq_branch(c->line_r_ohm, c->line_x_ohm, c->line_r0_ohm, c->line_x0_ohm, 1.0 - s, w, Rb, Lb);
+        add_blk(R, n, 3, 3, Rb, 1.0); add_blk(L, n, 3, 3, Lb, 1.0);
+        bF1 = 0; bF2 = 1; bM_in = 1; bM_out1 = 2; bM_out2 = 3; bT = 2; bN = 3;
+        g->bq2 = 3; g->btap = 2;
+    } else {
+        /* line segments: [0,s] in b0, [s,x] in b2, [x,1] in b3 */
+        seq_branch(c->line_r_ohm, c->line_x_ohm, c->line_r0_ohm, c->line_x0_ohm, s, w, Ra, La);
+        add_blk(R, n, 0, 0, Ra, 1.0); add_blk(L, n, 0, 0, La, 1.0);
+        seq_branch(c->line_r_ohm, c->line_x_ohm, c->line_r0_ohm, c->line_x0_ohm, x - s, w, Rb, Lb);
+        add_blk(R, n, 2, 2, Rb, 1.0); add_blk(L, n, 2, 2, Lb, 1.0);
+        seq_branch(c->line_r_ohm, c->line_x_ohm, c->line_r0_ohm, c->line_x0_ohm, 1.0 - x, w, Rb, Lb);
+        add_blk(R, n, 3, 3, Rb, 1.0); add_blk(L, n, 3, 3, Lb, 1.0);
+        bM_in = 0; bM_out1 = 1; bM_out2 = 2; bF1 = 2; bF2 = 3; bT = 1; bN = 3;
+        g->bq2 = 2; g->btap = 1;
+    }
+    /* source impedance in b0 */
+    add_blk(R, n, b0, b0, Rs, 1.0); add_blk(L, n, b0, b0, Ls, 1.0);
+    /* fault node F: in bF1 (+1), out bF2 (-1) */
+    add_blk(R, n, bF1, bF1, Rf, 1.0); add_blk(R, n, bF2, bF2, Rf, 1.0);
+    add_blk(R, n, bF1, bF2, Rf, -1.0); add_blk(R, n, bF2, bF1, Rf, -1.0);
+    /* mid node M (leakage only): in bM_in (+1), out bM_out1 and bM_out2 (-1) */
+    {
+        int bs[3] = { bM_in, bM_out1, bM_out2 };
+        double sg[3] = { 1.0, -1.0, -1.0 };
+        for (int a = 0; a < 3; a++)
+            for (int b = 0; b < 3; b++) add_blk(R, n, bs[a], bs[b], Rm, sg[a] * sg[b]);
+    }
+    /* unearthed load star points T and N, each to earth through the leakage */
+    add_blk(R, n, bT, bT, Ones, 1.0);
+    add_blk(R, n, bN, bN, Ones, 1.0);
+    for (int k = 0; k < 3; k++) {
+        R[k * n + k] += pole_r(&g->own, k) + pole_r(&g->up, k);
+        int q = 3 * g->bq2 + k, t = 3 * bT + k, f = 3 * bN + k;
+        R[q * n + q] += pole_r(&g->mid, k);
+        R[t * n + t] += rt;  L[t * n + t] += lt;
+        R[f * n + f] += rf_; L[f * n + f] += lf_;
+        for (int b = 0; b < 4; b++) L[(3 * b + k) * n + 3 * b + k] += GT_GRID_L_MIN_H;
+    }
+
+    double Lc[NS_MAX * NS_MAX], Y[NS_MAX * NS_MAX];
+    memcpy(Lc, L, sizeof(L));
+    memcpy(Y, R, sizeof(R));
+    solve_real(n, Lc, Y, n);
+    for (int i = 0; i < n * n; i++) g->A[i] = -Y[i];
+    expm_dt(n, g->A, (double)GT_TS_NS * 1e-9, g->Phi);
+
+    double Mr[NS_MAX * NS_MAX], Mi[NS_MAX * NS_MAX];
+    for (int i = 0; i < n * n; i++) { Mr[i] = R[i]; Mi[i] = w * L[i]; }
+    for (int k = 0; k < n; k++) { g->Xr[k] = 0.0; g->Xi[k] = 0.0; }
+    for (int k = 0; k < 3; k++) {
+        double ang = -TWO_PI * k / 3.0 - TWO_PI / 4.0;
+        g->Xr[k] = g->vpk * cos(ang);
+        g->Xi[k] = g->vpk * sin(ang);
+    }
+    solve_complex(n, Mr, Mi, g->Xr, g->Xi);
+}
+
+static void build(gt_grid_t *g)
+{
+    if (g->sect) build_sect(g); else build_single(g);
+}
+
 static void steady(const gt_grid_t *g, double ph, double *xp)
 {
     double cp = cos(ph), sp = sin(ph);
-    for (int k = 0; k < NS; k++) xp[k] = g->Xr[k] * cp - g->Xi[k] * sp;
+    for (int k = 0; k < g->n; k++) xp[k] = g->Xr[k] * cp - g->Xi[k] * sp;
 }
 
 static void state(const gt_grid_t *g, int64_t t_ns, double *x)
 {
     steady(g, phase_rad(t_ns), x);
-    for (int k = 0; k < NS; k++) x[k] += g->h[k];
+    for (int k = 0; k < g->n; k++) x[k] += g->h[k];
 }
 
-/* Topology changed at g->t_ns: keep branch currents continuous. */
-static void rebase(gt_grid_t *g)
+/* Sectionalised feeder: physical currents (q1, segment F..M, tap, q2, far)
+ * from the state vector of either branch ordering, and back. */
+static void sect_to_phys(int caseB, const double *x, double p[5][3])
 {
-    double x[NS], xp[NS];
+    for (int k = 0; k < 3; k++) {
+        if (!caseB) { p[0][k] = x[k]; p[1][k] = x[3 + k]; p[2][k] = x[6 + k]; p[3][k] = x[9 + k]; p[4][k] = x[9 + k]; }
+        else        { p[0][k] = x[k]; p[1][k] = x[k];     p[2][k] = x[3 + k]; p[3][k] = x[6 + k]; p[4][k] = x[9 + k]; }
+    }
+}
+
+static void phys_to_sect(int caseB, double p[5][3], double *x)
+{
+    for (int k = 0; k < 3; k++) {
+        if (!caseB) { x[k] = p[0][k]; x[3 + k] = p[1][k]; x[6 + k] = p[2][k]; x[9 + k] = p[3][k]; }
+        else        { x[k] = p[0][k]; x[3 + k] = p[2][k]; x[6 + k] = p[3][k]; x[9 + k] = p[4][k]; }
+    }
+}
+
+/* Topology changed at g->t_ns: keep branch currents continuous. When the
+ * fault point moves to the other side of Q2 the branch ordering changes; the
+ * currents are carried over through the physical branch currents. */
+static void rebase_to(gt_grid_t *g, int new_caseB)
+{
+    double x[NS_MAX], xp[NS_MAX];
     state(g, g->t_ns, x);
+    if (g->sect && new_caseB != g->caseB) {
+        double p[5][3];
+        sect_to_phys(g->caseB, x, p);
+        phys_to_sect(new_caseB, p, x);
+        g->caseB = new_caseB;
+    }
     build(g);
     steady(g, phase_rad(g->t_ns), xp);
-    for (int k = 0; k < NS; k++) g->h[k] = x[k] - xp[k];
+    for (int k = 0; k < g->n; k++) g->h[k] = x[k] - xp[k];
 }
+
+static void rebase(gt_grid_t *g) { rebase_to(g, g->caseB); }
 
 static void advance(gt_grid_t *g, int64_t dt_ns)
 {
     if (dt_ns <= 0) return;
-    double P[NS * NS], hn[NS];
+    const int n = g->n;
+    double P[NS_MAX * NS_MAX], hn[NS_MAX];
     const double *Pp = g->Phi;
-    if (dt_ns != GT_TS_NS) { expm_dt(g->A, (double)dt_ns * 1e-9, P); Pp = P; }
-    for (int i = 0; i < NS; i++) {
+    if (dt_ns != GT_TS_NS) { expm_dt(n, g->A, (double)dt_ns * 1e-9, P); Pp = P; }
+    for (int i = 0; i < n; i++) {
         double s = 0.0;
-        for (int j = 0; j < NS; j++) s += Pp[i * NS + j] * g->h[j];
+        for (int j = 0; j < n; j++) s += Pp[i * n + j] * g->h[j];
         hn[i] = s;
     }
-    memcpy(g->h, hn, sizeof(hn));
+    memcpy(g->h, hn, sizeof(double) * n);
 }
 
 /* ---------- inrush ---------- */
@@ -433,6 +592,11 @@ void gt_grid_init(gt_grid_t *g, const gt_grid_cfg_t *c, uint32_t seed)
     g->last_inception_ns = -1;
     brk_init(&g->own);
     brk_init(&g->up);
+    brk_init(&g->mid);
+    g->sect = c->sect_location > 0.0 && c->sect_location < 1.0;
+    g->n = g->sect ? NS_MAX : NS;
+    g->tap_mva = g->sect ? c->tap_load_mva : 0.0;
+    g->caseB = 1;
     g->rng = seed ? seed : 0x9e3779b9u;
     build(g);   /* h = 0: start in sinusoidal steady state */
 }
@@ -471,6 +635,69 @@ void gt_grid_set_load(gt_grid_t *g, double load_mva)
 }
 
 void gt_grid_jam_breaker(gt_grid_t *g, int jammed) { g->jammed = jammed ? 1 : 0; }
+
+/* ---------- sectionalised feeder API ---------- */
+
+int  gt_grid_has_q2(const gt_grid_t *g) { return g->sect; }
+void gt_grid_jam_q2(gt_grid_t *g, int jammed) { g->jammed2 = jammed ? 1 : 0; }
+int  gt_grid_q2_jammed(const gt_grid_t *g) { return g->jammed2; }
+
+void gt_grid_cmd_q2(gt_grid_t *g, int64_t t_ns, int open, int close)
+{
+    if (!g->sect) return;
+    brk_t *b = &g->mid;
+    if (open && !g->jammed2) {
+        if (b->mech == MECH_CLOSED) { b->mech = MECH_OPENING; b->t_done = t_ns + (int64_t)g->c.brk_open_ns; }
+        else if (b->mech == MECH_CLOSING) b->pending_open = 1;
+    }
+    if (close && b->mech == MECH_OPEN) {
+        b->mech = MECH_CLOSING;
+        b->t_done = t_ns + (int64_t)g->c.brk_close_ns;
+    }
+}
+
+void gt_grid_set_tap_load(gt_grid_t *g, double mva)
+{
+    if (!g->sect) return;
+    g->tap_mva = mva < 0.0 ? 0.0 : mva;
+    rebase(g);
+}
+
+double gt_grid_tap_load_mva(const gt_grid_t *g) { return g->tap_mva; }
+
+void gt_grid_q2_sample(const gt_grid_t *g, float i_abc[3], int *q2_closed)
+{
+    for (int k = 0; k < 3; k++) i_abc[k] = g->sect ? g->i_q2[k] : 0.0f;
+    if (q2_closed) *q2_closed = g->sect && (g->mid.mech == MECH_CLOSED || g->mid.mech == MECH_OPENING);
+}
+
+static void steady_rms_branch(const gt_grid_t *g, int b, double rms_a[3])
+{
+    for (int k = 0; k < 3; k++) rms_a[k] = hypot(g->Xr[3 * b + k], g->Xi[3 * b + k]) / sqrt(2.0);
+}
+
+void gt_grid_steady_rms_q2(const gt_grid_t *g, double rms_a[3])
+{
+    if (!g->sect) { rms_a[0] = rms_a[1] = rms_a[2] = 0.0; return; }
+    steady_rms_branch(g, g->bq2, rms_a);
+}
+
+void gt_grid_steady_rms_tap(const gt_grid_t *g, double rms_a[3])
+{
+    if (!g->sect) { rms_a[0] = rms_a[1] = rms_a[2] = 0.0; return; }
+    steady_rms_branch(g, g->btap, rms_a);
+}
+
+void gt_grid_q2_voltage(const gt_grid_t *g, float v_abc[3])
+{
+    if (!g->sect) { v_abc[0] = v_abc[1] = v_abc[2] = 0.0f; return; }
+    double x[NS_MAX];
+    state(g, g->t_ns, x);
+    /* node M: v = R_leak (current in - currents out) */
+    int bin = g->caseB ? 0 : 1, o1 = g->btap, o2 = g->bq2;
+    for (int k = 0; k < 3; k++)
+        v_abc[k] = (float)(GT_GRID_R_LEAK_OHM * (x[3 * bin + k] - x[3 * o1 + k] - x[3 * o2 + k]));
+}
 
 void gt_grid_cmd(gt_grid_t *g, int64_t t_ns, int open_own, int close_own, int open_upstream)
 {
@@ -514,7 +741,7 @@ static int brk_update(gt_grid_t *g, brk_t *b, int64_t t, const double *x)
             if (b->pole[k] != POLE_CLOSED) changed = 1;
             b->pole[k] = POLE_CLOSED;
         }
-        if (b->pending_open && !(b == &g->own && g->jammed)) {
+        if (b->pending_open && !(b == &g->own && g->jammed) && !(b == &g->mid && g->jammed2)) {
             b->mech = MECH_OPENING;
             b->t_done = t + (int64_t)g->c.brk_open_ns;
         }
@@ -553,19 +780,22 @@ void gt_grid_step(gt_grid_t *g, int64_t t_ns, float i_abc[3], int *own_closed, i
         g->fault_active = 1;
         g->loc = g->f.location;
         g->last_inception_ns = tf;
-        rebase(g);
+        rebase_to(g, g->sect ? g->loc >= g->c.sect_location : 0);
     }
     advance(g, t_ns - g->t_ns);
     if (t_ns > g->t_ns) g->t_ns = t_ns;
 
-    double x[NS];
+    double x[NS_MAX];
     state(g, g->t_ns, x);
     int ch = brk_update(g, &g->own, g->t_ns, x);
     ch |= brk_update(g, &g->up, g->t_ns, x);
+    if (g->sect) ch |= brk_update(g, &g->mid, g->t_ns, x + 3 * g->bq2);
     if (ch) rebase(g);
 
     int dead = all_open(&g->own) || all_open(&g->up);
-    if (dead && g->fault_active && !g->f.permanent) {
+    /* a fault beyond Q2 is also de-energised by Q2 */
+    int fault_dead = dead || (g->sect && g->caseB && all_open(&g->mid));
+    if (fault_dead && g->fault_active && !g->f.permanent) {
         g->fault_active = 0;   /* the arc has nothing to sustain it */
         rebase(g);
     }
@@ -579,6 +809,12 @@ void gt_grid_step(gt_grid_t *g, int64_t t_ns, float i_abc[3], int *own_closed, i
         if (g->c.noise_a > 0.0) v += g->c.noise_a * grand(g);
         i_abc[k] = (float)v;
     }
+    if (g->sect)
+        for (int k = 0; k < 3; k++) {
+            double v = x[3 * g->bq2 + k];
+            if (g->c.noise_a > 0.0) v += g->c.noise_a * grand(g);
+            g->i_q2[k] = (float)v;
+        }
     if (own_closed) *own_closed = (g->own.mech == MECH_CLOSED || g->own.mech == MECH_OPENING);
     if (upstream_closed) *upstream_closed = (g->up.mech == MECH_CLOSED || g->up.mech == MECH_OPENING);
 }
@@ -607,7 +843,7 @@ void gt_grid_bus_voltage(const gt_grid_t *g, float v_abc[3])
     for (int k = 0; k < 3; k++) {
         x[k] = g->Xr[k] * cp - g->Xi[k] * sp + g->h[k];
         dx[k] = -g->w * (g->Xr[k] * sp + g->Xi[k] * cp);
-        for (int j = 0; j < NS; j++) dx[k] += g->A[k * NS + j] * g->h[j];
+        for (int j = 0; j < g->n; j++) dx[k] += g->A[k * g->n + j] * g->h[j];
     }
     for (int k = 0; k < 3; k++) {
         double v = g->vpk * sin(ph - TWO_PI * k / 3.0) - pole_r(&g->up, k) * x[k];
