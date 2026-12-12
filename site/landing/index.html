@@ -64,8 +64,8 @@
     </h1>
     <p class="lede">
       A relay for grid and substation engineers and the power labs that train them.
-      It watches the current on a line, and when a branch or a broken insulator shorts it, it opens the breaker in
-      <b class="num-trip">10.25&nbsp;ms</b>, waits half a second and tries the power again.
+      It watches the current on a line, and when a branch or a broken insulator shorts it, it sends the trip in
+      <b class="num-trip">10.25&nbsp;ms</b>, the breaker opens, it waits half a second and tries the power again.
       If the fault is still there, it locks out and calls a crew.
     </p>
     <div class="ctas">
@@ -188,7 +188,7 @@
       <g class="node n-relay"><rect x="390" y="54" width="160" height="76" rx="6"/><text class="n-t" x="470" y="88" text-anchor="middle">Relay</text><text class="n-s" x="470" y="108" text-anchor="middle">five protection checks</text></g>
       <g class="node n-breaker"><rect x="390" y="292" width="160" height="76" rx="6"/><text class="n-t" x="470" y="326" text-anchor="middle">Breaker</text><text class="n-s" x="470" y="346" text-anchor="middle">opens and closes</text></g>
       <g class="node n-mech"><rect x="10" y="292" width="160" height="76" rx="6"/><text class="n-t" x="90" y="326" text-anchor="middle">Mechanism</text><text class="n-s" x="90" y="346" text-anchor="middle">the breaker, in the model</text></g>
-      <g class="node n-panel"><rect x="200" y="236" width="160" height="40" rx="20"/><text class="n-s" x="280" y="261" text-anchor="middle">Front panel, reads only</text></g>
+      <g class="node n-panel"><rect x="200" y="236" width="160" height="40" rx="20"/><text class="n-s" x="280" y="261" text-anchor="middle">Front panel, reads and tests</text></g>
 
       <text class="lk-t" x="280" y="78" text-anchor="middle">Sampled Values, 4000 a second</text>
       <text class="lk-t sub" x="280" y="114" text-anchor="middle">raw Ethernet</text>
@@ -244,7 +244,7 @@
   <div class="stats">
     <div class="stat reveal">
       <p class="stat-n"><span class="count" data-to="403.75" data-dec="2">403.75</span><small>ms</small></p>
-      <p class="stat-l">The timed trip landed at the same time in 20 of 20 runs on QNX: the IEC curve's 382.9 ms plus about one cycle to measure, on the relay's sample clock.</p>
+      <p class="stat-l">The relay timed 403.75 ms in 20 of 20 runs on QNX: the IEC curve's 382.9 ms plus about one cycle to measure. 14 tripped right then; in 6 the QEMU host paused the guest, the relay held on the missing data and tripped later.</p>
       <a class="ev" href="https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-08-qemu-hold-run1.json">Runs 1 to 10</a>
       <a class="ev" href="https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-08-qemu-hold-run2.json">Runs 11 to 20</a>
     </div>
@@ -259,9 +259,9 @@
       <a class="ev" href="https://github.com/jenzylove/gridtrip/blob/main/evidence/security/2026-12-08-attack.txt">Attack run</a>
     </div>
     <div class="stat reveal">
-      <p class="stat-n"><span class="count" data-to="0">0</span><small>samples lost</small></p>
-      <p class="stat-l">While a hostile process spun on the relay's own CPU, in 5 of 5 runs. With the security policy off, the same spin cost 2520.</p>
-      <a class="ev" href="https://github.com/jenzylove/gridtrip/blob/main/docs/SECURITY.md">Security results</a>
+      <p class="stat-n"><span class="count" data-to="0">0</span><small>ms stood still</small></p>
+      <p class="stat-l">While a hostile process spun for 2 s on the relay's own CPU, in 5 of 5 runs. With the security policy off, the relay stood still for 1999 ms.</p>
+      <a class="ev" href="https://github.com/jenzylove/gridtrip/blob/main/evidence/security/2026-12-12-attack.txt">Attack run, 12 Dec</a>
     </div>
   </div>
 </section>
@@ -275,7 +275,7 @@
   <ol class="rows">
     <li class="row reveal">
       <p class="row-k">Real time priorities and a pinned CPU</p>
-      <p class="row-o">The trip is never late.</p>
+      <p class="row-o">Nothing the panel runs can delay the trip.</p>
       <p class="row-d">The relay reads samples at priority 63 on a CPU of its own. Nothing the panel runs can rise above 39, so it can never get ahead of the relay.</p>
     </li>
     <li class="row reveal">
@@ -349,7 +349,7 @@
     <h3 class="hack-title" id="vsTitle">Same attack, policy off and policy on.</h3>
     <div class="vs-grid" role="table">
       <div class="vs-row vs-headrow" role="row"><span role="columnheader">The panel tries to</span><span role="columnheader">Policy off</span><span role="columnheader">Policy on</span></div>
-      <div class="vs-row" role="row"><span role="rowheader">Spin on the relay's CPU at the highest priority it can get</span><span class="vs-off" role="cell">Spun at 63. The relay was blind for 2.0 s and lost <b>2520</b> samples.</span><span class="vs-on" role="cell">Held to 39. The relay lost <b>0</b> samples, in 5 of 5 runs.</span></div>
+      <div class="vs-row" role="row"><span role="rowheader">Spin on the relay's CPU at the highest priority it can get</span><span class="vs-off" role="cell">Spun at 63. The relay stood still for <b>1999 ms</b>.</span><span class="vs-on" role="cell">Held to 39. The relay never stood still, in <b>5 of 5</b> runs.</span></div>
       <div class="vs-row" role="row"><span role="rowheader">Reach the breaker mechanism</span><span class="vs-off" role="cell">Connected, and it answered. An open command would be taken the same way.</span><span class="vs-on" role="cell">Refused by the QNX kernel.</span></div>
       <div class="vs-row" role="row"><span role="rowheader">Change a protection setting</span><span class="vs-off" role="cell">Accepted by the relay.</span><span class="vs-on" role="cell">Refused by the relay, which checks the policy.</span></div>
       <div class="vs-row" role="row"><span role="rowheader">Send a GOOSE frame on the substation network</span><span class="vs-off" role="cell">Sent, a 60 byte frame.</span><span class="vs-on" role="cell">Never got the network device.</span></div>
@@ -371,7 +371,7 @@
           <tr><td>Raise its priority to 63</td><td class="no">Refused</td><td class="yes">Got through</td><td>Kernel</td></tr>
           <tr><td>Raise its priority above its cap of 39</td><td class="no">Refused</td><td class="yes">Got through</td><td>Kernel</td></tr>
           <tr><td>Pin itself to the relay's CPU</td><td class="yes">Got through</td><td class="yes">Got through</td><td>Nothing, QNX has no guard for this</td></tr>
-          <tr><td>Spin 2 s on the relay's CPU</td><td class="no">Relay lost 0 samples</td><td class="yes">Relay lost 2520 samples</td><td>Kernel scheduler</td></tr>
+          <tr><td>Spin 2 s on the relay's CPU</td><td class="no">Relay never stood still</td><td class="yes">Relay stood still 1999 ms</td><td>Kernel scheduler</td></tr>
           <tr><td>Change a relay setting</td><td class="no">Refused</td><td class="yes">Got through</td><td>Relay, checking the policy</td></tr>
           <tr><td>Reset the lockout</td><td class="no">Refused</td><td class="yes">Got through</td><td>Relay, checking the policy</td></tr>
           <tr><td>Close the upstream breaker</td><td class="no">Refused</td><td class="yes">Got through</td><td>Breaker, checking the policy</td></tr>
@@ -488,7 +488,7 @@
     </details>
     <details class="drop">
       <summary>Why do some times say emulated?</summary>
-      <div class="drop-body"><p>The runs were made on QNX under QEMU on a desktop, so wall clock delays such as network latency are emulated and say nothing about real hardware. Fault to trip times are counted on the relay's own sample clock, which does not depend on the host. That is why the timed trip lands on the same 403.75 ms every run.</p></div>
+      <div class="drop-body"><p>The runs were made on QNX under QEMU on a desktop, so wall clock delays such as network latency are emulated and say nothing about real hardware. Fault to trip times are counted on the relay's own sample clock, which does not depend on the host. That is why the relay timed the same 403.75 ms in every run. When the host paused the guest, the relay held on the missing data and the wait is reported separately.</p></div>
     </details>
     <details class="drop">
       <summary>What do 50, 51 and 79 mean?</summary>
