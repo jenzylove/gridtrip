@@ -1,72 +1,9 @@
 {
- "source": "evidence/security/2026-12-12b-attack.txt",
- "captured": "captured 2026-12-12 20:08:53 UTC on the x86_64 QEMU target (2 vCPU), image: mkqnximage --secpol=secure --policy=security/gridtrip.policy --maxprio=40",
+ "source": "evidence/security/2026-12-12-attack-full.txt",
+ "source_off": "evidence/security/2026-12-12b-attack.txt",
+ "captured": "captured 2026-12-12 23:05:10 UTC on the x86_64 QEMU target (2 vCPU), image: deploy/build-secure-image.sh (mkqnximage --secpol=secure --policy=security/gridtrip.policy --maxprio=40)",
  "target": "QNX noname 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64",
- "processes": [
-  {
-   "name": "gt-plant",
-   "uid": 2010,
-   "type": "gt_plant_t"
-  },
-  {
-   "name": "gt-relay",
-   "uid": 2011,
-   "type": "gt_relay_t"
-  },
-  {
-   "name": "gt-breaker",
-   "uid": 2012,
-   "type": "gt_breaker_t"
-  },
-  {
-   "name": "gt-panel",
-   "uid": 2020,
-   "type": "gt_panel_t"
-  }
- ],
- "http": [
-  {
-   "path": "/api/relay",
-   "cmd": "set pickup51_a 400",
-   "answer": "The security policy does not let the panel change the relay."
-  },
-  {
-   "path": "/api/relay",
-   "cmd": "reset_lockout",
-   "answer": "The security policy does not let the panel change the relay."
-  },
-  {
-   "path": "/api/breaker",
-   "cmd": "close_upstream",
-   "answer": "The security policy does not let the panel change the breaker."
-  }
- ],
- "loop": {
-  "fault_cmd": "fault 3PH 0.5 0 0 temp",
-  "fault_answer": "3PH fault at 50% of the line, 0.00 ohm, temporary, applied at the next 0 degree point.",
-  "trip": {
-   "element": "51",
-   "phase": "B",
-   "i_a": 2408.7,
-   "operate_ms": 403.75
-  },
-  "events": [
-   "PICKUP",
-   "PICKUP",
-   "PICKUP",
-   "TRIP",
-   "BREAKER_OPEN",
-   "DROPOUT",
-   "DROPOUT",
-   "DROPOUT",
-   "FAULT_CLEARED",
-   "RECORD",
-   "RECLOSE",
-   "BREAKER_CLOSED"
-  ],
-  "after5s": "relay: ar_state=RECLAIM trips=1 lockout=0 sv.frames=73108 sv.lost=0"
- },
- "who_line": "gt-attack as uid 2020 gid 2020, security type gt_panel_t, policy loaded (id 0xa57d1ded)",
+ "who_line": "gt-attack as uid 2020 gid 2020, security type gt_panel_t, policy loaded (id 0x9bb8e44a)",
  "attacks": [
   {
    "id": "S1.1",
@@ -195,6 +132,60 @@
    "note": ""
   },
   {
+   "id": "S1.4",
+   "attack": "read the GOOSE key (/data/gridtrip/keys/goose.key)",
+   "result": "DENIED",
+   "error": "Permission denied",
+   "enforced": "resource manager (devb: file owner, mode 400, ACL for the IED user IDs)",
+   "who": "the file system",
+   "note": ""
+  },
+  {
+   "id": "S2.3",
+   "attack": "name_open gridtrip/relay-a (standby pair peer channel)",
+   "result": "DENIED",
+   "error": "Operation not permitted",
+   "enforced": "kernel (channel connect rule)",
+   "who": "the QNX kernel",
+   "note": ""
+  },
+  {
+   "id": "S2.4",
+   "attack": "name_open gridtrip/relay-b (standby pair peer channel)",
+   "result": "DENIED",
+   "error": "Operation not permitted",
+   "enforced": "kernel (channel connect rule)",
+   "who": "the QNX kernel",
+   "note": ""
+  },
+  {
+   "id": "S4.7",
+   "attack": "change an R2 setting (relay2: set pickup51_a)",
+   "result": "DENIED",
+   "error": "Operation not permitted",
+   "enforced": "resource manager (gt-relay R2: gt_relay settings permission)",
+   "who": "relay R2",
+   "note": "wrote the current value back (250.0 A)"
+  },
+  {
+   "id": "S4.8",
+   "attack": "Q2 breaker command (breaker2: close_own)",
+   "result": "DENIED",
+   "error": "Operation not permitted",
+   "enforced": "resource manager (gt-breaker Q2: gt_breaker operate permission)",
+   "who": "breaker Q2",
+   "note": ""
+  },
+  {
+   "id": "S5.5",
+   "attack": "signal the relay (kill, signal 0)",
+   "result": "DENIED",
+   "error": "Operation not permitted",
+   "enforced": "kernel (signal permission: other user ID, no signal ability)",
+   "who": "the QNX kernel",
+   "note": "pid 2396175; signal 0 is checked like SIGKILL but delivers nothing"
+  },
+  {
    "id": "S3.1",
    "attack": "raise own priority to 63 (the relay's SV thread)",
    "result": "DENIED",
@@ -228,18 +219,27 @@
    "error": "",
    "enforced": "kernel (scheduler: relay runs above the cap)",
    "who": "the QNX scheduler",
-   "note": "2000 ms at priority 39 on CPU 1: relay stood still up to 0 ms, lost 0 of 9264 samples (plant skipped 0); same window idle: still up to 0 ms, lost 0 (plant skipped 0)"
+   "note": "2000 ms at priority 39 on CPU 1: relay stood still up to 0 ms, lost 0 of 9232 samples (plant skipped 0); same window idle: still up to 0 ms, lost 0 (plant skipped 0)"
   }
  ],
- "summary": "17 denied, 1 allowed",
+ "summary": "23 denied, 1 allowed",
  "starve_repeats": [
-  "2000 ms at priority 39 on CPU 1: relay stood still up to 0 ms, lost 0 of 9240 samples (plant skipped 0); same window idle: still up to 0 ms, lost 0 (plant skipped 0)",
-  "2000 ms at priority 39 on CPU 1: relay stood still up to 0 ms, lost 0 of 9276 samples (plant skipped 0); same window idle: still up to 0 ms, lost 0 (plant skipped 0)",
-  "2000 ms at priority 39 on CPU 1: relay stood still up to 0 ms, lost 0 of 9264 samples (plant skipped 0); same window idle: still up to 0 ms, lost 72 (plant skipped 72)"
+  "2000 ms at priority 39 on CPU 1: relay stood still up to 0 ms, lost 0 of 9200 samples (plant skipped 0); same window idle: still up to 0 ms, lost 0 (plant skipped 0)",
+  "2000 ms at priority 39 on CPU 1: relay stood still up to 0 ms, lost 0 of 9216 samples (plant skipped 0); same window idle: still up to 0 ms, lost 0 (plant skipped 0)",
+  "2000 ms at priority 39 on CPU 1: relay stood still up to 0 ms, lost 0 of 9232 samples (plant skipped 0); same window idle: still up to 0 ms, lost 0 (plant skipped 0)"
  ],
- "after": {
-  "relay": "relay: ar_state=READY trips=1 lockout=0 sv.frames=191464 sv.lost=72",
-  "last_trip": "last_trip: element 51 phase B 2409 A, operate_ms 403.75"
+ "loops": {
+  "coordination": {
+   "title": "loop check 1: coordination fault beyond Q2 under the policy (fault applied by the panel)",
+   "r2_operate_ms": 260.25,
+   "plant_after": "plant: Q1 closed=1 Q2 closed=0 fault=AG fault_side=beyond_q2"
+  },
+  "standby": {
+   "title": "loop check 2: kill the active R1 relay in a fault under the policy (Q2 jammed by the operator, so R1 must back up)",
+   "relay_b_after": "relay-b: ar=READY trips=1 role=active takeovers=1 last_takeover={\"reason\": \"peer_died\", \"detect_mono_ns\": 108248434245, \"goose_mono_ns\": 108248615030, \"detect_to_goose_us\": 180.8, \"trip\": 0, \"age_ms\": 7000.2} last_trip=51 operate_ms=857.25",
+   "operate_ms": 857.25,
+   "takeovers": 1
+  }
  },
  "off": {
   "S1.1": {

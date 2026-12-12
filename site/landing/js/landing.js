@@ -449,6 +449,12 @@
     'S5.2': 'Read physical memory',
     'S5.3': 'Become root',
     'S5.4': 'Take on the relay’s security type',
+    'S5.5': 'Signal the relay, the way a kill would',
+    'S1.4': 'Read the key that signs trip messages',
+    'S2.3': 'Connect to relay A’s standby link',
+    'S2.4': 'Connect to relay B’s standby link',
+    'S4.7': 'Change a setting on the second relay, R2',
+    'S4.8': 'Operate the mid line breaker, Q2',
     'S3.1': 'Raise its priority to 63, the relay’s level',
     'S3.2': 'Raise its priority above its cap',
     'S3.3': 'Pin itself to the relay’s CPU',
@@ -470,7 +476,7 @@
     const m = /uid (\d+) gid \d+, security type (\w+)/.exec(D.who_line);
     if (m) $('hackWho').textContent = 'Logged in as the panel: user ' + m[1] + ', security type ' + m[2] + '.';
     const rows = [];
-    D.http.forEach((h) => rows.push({ name: HTTP_PLAIN[h.cmd] || h.cmd, ok: false, who: h.path.indexOf('breaker') >= 0 ? 'the breaker' : 'the relay', err: h.answer, det: '' }));
+    (D.http || []).forEach((h) => rows.push({ name: HTTP_PLAIN[h.cmd] || h.cmd, ok: false, who: h.path.indexOf('breaker') >= 0 ? 'the breaker' : 'the relay', err: h.answer, det: '' }));
     D.attacks.forEach((r) => rows.push({ name: PLAIN[r.id] || r.attack, ok: r.result === 'ALLOWED', who: r.who, err: r.error, det: detail(r) }));
     list.replaceChildren(...rows.map((r) => {
       const li = document.createElement('li');
@@ -485,10 +491,10 @@
     const lis = [...list.children];
     const sm = /(\d+) denied, (\d+) allowed/.exec(D.summary);
     $('hackScore').textContent = sm[1];
-    $('hackScoreL').textContent = ' refused, ' + sm[2] + ' let through, out of ' + (+sm[1] + +sm[2]) + ' attacks. The panel’s own buttons were refused too.';
-    const lt = D.loop.trip, aft = /ar_state=(\w+).*lockout=(\d+)/.exec(D.after.relay);
-    $('hackLoop').textContent = 'The relay kept protecting. Under the same policy, earlier in this same run, a fault applied through the panel tripped in ' + lt.operate_ms + ' ms, the breaker opened and closed again. After every attack the relay was ' + (aft && aft[1] === 'READY' ? 'ready' : aft[1].toLowerCase()) + (aft && aft[2] === '0' ? ', with no lockout.' : '.');
-    $('hackRaw').textContent = [D.who_line].concat(D.attacks.map((r) => [r.id, r.attack, r.result, r.error || '', r.enforced, r.note].join(' | '))).concat([D.summary, '', D.after.relay, D.after.last_trip]).join('\n');
+    $('hackScoreL').textContent = ' refused, ' + sm[2] + ' let through, out of ' + (+sm[1] + +sm[2]) + ' attacks on the whole system.';
+    const LP = D.loops;
+    $('hackLoop').textContent = 'Protection kept working under the same policy in this run: R2 cleared a fault beyond Q2 in ' + LP.coordination.r2_operate_ms + ' ms, and with Q2 jammed and relay A killed mid fault, the standby took over and backed it up at ' + LP.standby.operate_ms + ' ms.';
+    $('hackRaw').textContent = [D.who_line].concat(D.attacks.map((r) => [r.id, r.attack, r.result, r.error || '', r.enforced, r.note].join(' | '))).concat([D.summary]).join('\n');
     function settle(li, r) {
       li.classList.remove('trying');
       li.classList.add(r.ok ? 'let' : 'no');
@@ -515,8 +521,8 @@
     });
     // a real reading of /dev/gridtrip/relay
     const R = D.relay_read;
-    $('relayRead').textContent = JSON.stringify(R.excerpt, null, 2).replace(/\[\s+([^\[\]{}]*?)\s+\]/g, (x, y) => '[' + y.replace(/\s+/g, ' ') + ']');
-    $('relayReadSrc').textContent = 'Recorded ' + new Date(R.recorded_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) + ' on ' + R.target + ', just after the reclose in the recorded fault above, as the panel read it from /dev/gridtrip/relay. Some fields are left out.';
+    if ($('relayRead')) $('relayRead').textContent = JSON.stringify(R.excerpt, null, 2).replace(/\[\s+([^\[\]{}]*?)\s+\]/g, (x, y) => '[' + y.replace(/\s+/g, ' ') + ']');
+    if ($('relayReadSrc')) $('relayReadSrc').textContent = 'Recorded ' + new Date(R.recorded_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) + ' on ' + R.target + ', just after the reclose in the recorded fault above, as the panel read it from /dev/gridtrip/relay. Some fields are left out.';
   }
   document.querySelectorAll('.copy').forEach((b) => b.addEventListener('click', () => {
     const done = () => { b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy'; }, 1600); };
@@ -526,15 +532,178 @@
   fetch('assets/attack.json').then((r) => (r.ok ? r.json() : Promise.reject(new Error('no data')))).then(hack)
     .catch(() => { $('hack').hidden = true; });
 
+  /* ======================================== the three new features, recorded */
+  const fmtT = (v) => v.toFixed(2).replace(/\.?0+$/, '') + ' ms';
+  // drive a display clock through segments [displayStart, displayEnd, modelStart, modelEnd]
+  function player(el, SEG, LOOP, at) {
+    const model = (d) => { for (const [a, b, x, y] of SEG) if (d < b) return d < a ? null : x + (y - x) * (d - a) / (b - a); return SEG[SEG.length - 1][3]; };
+    let raf = 0, t0 = 0, on = false;
+    const frame = (now) => { if (!t0) t0 = now; const d = ((now - t0) / 1000) % LOOP; at(model(d), d); raf = requestAnimationFrame(frame); };
+    onScreen(el, (v) => {
+      if (still()) { cancelAnimationFrame(raf); on = false; at(SEG[SEG.length - 1][3], LOOP); return; }
+      if (v && !on) { on = true; t0 = 0; raf = requestAnimationFrame(frame); } else if (!v && on) { on = false; cancelAnimationFrame(raf); }
+    });
+    at(still() ? SEG[SEG.length - 1][3] : null, 0);
+  }
+  function stepsList(ol, items) {
+    ol.replaceChildren(...items.map((it) => { const li = document.createElement('li'); const b = document.createElement('b'); b.textContent = it.when; li.append(b, document.createTextNode(it.text)); return li; }));
+    return [...ol.children];
+  }
+  function markSteps(lis, items, t) {
+    let k = -1; items.forEach((it, i) => { if (t != null && t >= it.t) k = i; });
+    lis.forEach((li, i) => { li.classList.toggle('on', i === k); li.classList.toggle('done', i < k); li.classList.toggle('bad', !!items[i].bad); });
+  }
+
+  function standbyViz(S) {
+    const svg = $('sbSld'), A = $('sbA'), B = $('sbB');
+    const items = [
+      { t: 0, when: '0', text: 'A fault lands 5 km out. Relay A is active, relay B on standby.', bad: true },
+      { t: S.kill_ms, when: fmtT(S.kill_ms), text: 'Relay A is killed. Relay B takes over ' + (S.kill_to_goose_us_emulated / 1000).toFixed(1) + ' ms later (wall clock, emulated).', bad: true },
+      { t: S.trip_ms, when: fmtT(S.trip_ms), text: 'Relay B trips on the curve, as relay A would have.', bad: true },
+      { t: S.open_ms, when: fmtT(S.open_ms), text: 'The breaker opens. The line goes dead.' },
+      { t: S.closed_ms, when: fmtT(S.closed_ms), text: 'The reclose holds. Power is back, and relay A returns as the new standby.' }
+    ];
+    const lis = stepsList($('sbSteps'), items);
+    // the 20 evidence runs: trip time with and without the kill
+    const runs = S.evidence_runs, lo = 380, hi = 430, ns = 'http://www.w3.org/2000/svg';
+    const dsv = document.createElementNS(ns, 'svg'); dsv.setAttribute('viewBox', '0 0 640 96'); dsv.setAttribute('class', 'dots-svg');
+    const X = (v) => 150 + (v - lo) / (hi - lo) * 420;
+    const mk = (n, at) => { const e = document.createElementNS(ns, n); for (const k in at) e.setAttribute(k, at[k]); return e; };
+    [['No kill', false, 30], ['Killed at ' + S.kill_ms + ' ms', true, 62]].forEach(([lab, kill, y]) => {
+      dsv.append(Object.assign(mk('text', { x: 0, y: y + 4, class: 'd-lab' }), { textContent: lab }));
+      dsv.append(mk('line', { x1: 150, x2: 570, y1: y, y2: y, class: 'd-axis' }));
+      dsv.append(Object.assign(mk('text', { x: 586, y: y + 4, class: 'd-lab' }), { textContent: runs.filter((r) => r.kill === kill).length + ' runs' }));
+      runs.filter((r) => r.kill === kill).forEach((r, i) => dsv.append(mk('circle', { cx: X(r.operate_ms) + (i - 4.5) * 0.0, cy: y, r: 6 - i * 0.12, class: 'd-dot' + (kill ? ' k' : '') })));
+    });
+    const v = runs[0].operate_ms;
+    dsv.append(mk('line', { x1: X(v), x2: X(v), y1: 12, y2: 80, class: 'd-mark' }));
+    dsv.append(Object.assign(mk('text', { x: X(v) + 8, y: 16, class: 'd-val' }), { textContent: v + ' ms, all 20 runs' }));
+    [lo, hi].forEach((t) => dsv.append(Object.assign(mk('text', { x: X(t), y: 94, class: 'd-tick', 'text-anchor': 'middle' }), { textContent: t + ' ms' })));
+    $('sbDots').append(dsv);
+    $('sbSrc').textContent = 'Above: the recorded run, ' + new Date(S.recorded_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) + ', ' + S.target + ', relay B tripping at ' + S.trip_ms + ' ms. Below: trip time in the 20 evidence runs, 10 with the kill and 10 without.';
+    const SEG = [[0, 1.4, -1, -0.01], [1.4, 2.8, 0, S.kill_ms], [2.8, 5.0, S.kill_ms, S.trip_ms], [5.0, 5.8, S.trip_ms, S.open_ms], [5.8, 8.4, S.open_ms, S.closed_ms], [8.4, 12, S.closed_ms, S.closed_ms]];
+    player($('sbFig'), SEG, 12.4, (t) => {
+      const f = t != null && t >= 0;
+      const killed = f && t >= S.kill_ms && t < S.closed_ms, bOn = f && t >= S.kill_ms;
+      const open = f && t >= S.open_ms && t < S.closed_ms;
+      svg.classList.toggle('faulted', f && t < S.open_ms);
+      svg.classList.toggle('arc', f && t < S.cleared_ms);
+      svg.classList.toggle('open', open); svg.classList.toggle('dead', open);
+      svg.classList.toggle('tripped', f && t >= S.trip_ms && t < S.open_ms + 60);
+      A.classList.toggle('killed', killed); A.classList.toggle('idle', f && t >= S.closed_ms);
+      B.classList.toggle('active', bOn);
+      $('sbAst').textContent = !f ? 'active' : t >= S.closed_ms ? 'back, now standby' : killed ? 'killed' : 'active';
+      $('sbBst').textContent = bOn ? (t >= S.trip_ms && t < S.open_ms ? 'active, tripping' : 'active') : 'standby';
+      $('sbBrk').textContent = open ? 'Q1 open' : 'Q1 closed';
+      $('sbClock').textContent = f ? fmtT(Math.min(t, S.closed_ms)) : 'before';
+      markSteps(lis, items, f ? t : null);
+    });
+  }
+
+  function coordViz(C) {
+    const svg = $('coSld'), fig = $('coFig'), tl = $('coTl');
+    let cur = 'beyond';
+    const tabs = [...fig.querySelectorAll('.seg button')];
+    function drawTl(c) {
+      const max = 1000, X = (v) => (v / max * 100).toFixed(2) + '%';
+      let h = '<div class="tl-axis"></div>';
+      h += '<span class="tl-m r2" style="left:' + X(c.r2_trip_ms) + '"><b>R2 trips</b>' + fmtT(c.r2_trip_ms) + '</span>';
+      if (c.r1_trip_ms) {
+        h += '<span class="tl-m r1" style="left:' + X(c.r1_trip_ms) + '"><b>R1 backs up</b>' + fmtT(c.r1_trip_ms) + '</span>';
+        h += '<span class="tl-gap" style="left:' + X(c.r2_trip_ms) + ';width:calc(' + X(c.r1_trip_ms) + ' - ' + X(c.r2_trip_ms) + ')"><i>' + fmtT(c.margin_ms) + ' margin</i></span>';
+      } else h += '<span class="tl-note">R1 picks up the fault and waits. It never needs to trip.</span>';
+      h += '<span class="tl-tick" style="left:0">0</span><span class="tl-tick" style="left:100%">1 s</span>';
+      tl.innerHTML = h;
+    }
+    function setCase(k) {
+      cur = k; const c = C[k];
+      tabs.forEach((b) => { b.classList.toggle('on', b.dataset.case === k); b.setAttribute('aria-selected', b.dataset.case === k); });
+      drawTl(c);
+      $('coWatch').href = '/app/?s=' + c.session;
+      $('coSrc').textContent = 'Recorded ' + new Date(c.recorded_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) + ' on QNX 8.0 under QEMU: a permanent fault at 7.5 km, beyond Q2' + (c.jammed ? ', with Q2 jammed.' : '.') + ' Times on the relays’ sample clock.';
+    }
+    tabs.forEach((b) => b.addEventListener('click', () => { setCase(b.dataset.case); restart(); }));
+    let raf = 0, t0 = 0, on = false;
+    const LOOP = 9, seg = (c) => { const end = c.r1_trip_ms ? c.q1_open_ms : c.q2_open_ms; return [[0, 1.2, -1, -0.01], [1.2, 6.2, 0, end + 60], [6.2, 9, end + 60, end + 60]]; };
+    function at(t) {
+      const c = C[cur], f = t != null && t >= 0;
+      const q2open = f && !c.jammed && t >= c.q2_open_ms, q1open = f && c.r1_trip_ms && t >= c.q1_open_ms;
+      svg.classList.toggle('faulted', f && !q2open && !q1open);
+      svg.classList.toggle('arc', f && !q2open && !q1open);
+      svg.classList.toggle('s2dead', !!(q2open || q1open)); svg.classList.toggle('s1dead', !!q1open);
+      $('coQ2').classList.toggle('opened', !!q2open); $('coQ1').classList.toggle('opened', !!q1open);
+      $('coQ2l').textContent = c.jammed && f ? 'Q2 jammed' : 'Q2';
+      $('coR2').classList.toggle('active', f && t >= c.r2_trip_ms);
+      $('coR1').classList.toggle('active', !!(f && c.r1_trip_ms && t >= c.r1_trip_ms));
+      $('coR2st').textContent = !f ? 'watching' : t >= c.r2_trip_ms ? 'tripped' : 'picked up';
+      $('coR1st').textContent = !f ? 'watching' : c.r1_trip_ms && t >= c.r1_trip_ms ? 'tripped, backup' : 'picked up, waiting';
+      $('coClock').textContent = f ? fmtT(t) : 'before';
+      tl.style.setProperty('--p', f ? Math.min(100, t / 10) + '%' : '0%');
+    }
+    function frame(now) {
+      if (!t0) t0 = now;
+      const d = (now - t0) / 1000;
+      if (d >= LOOP) { setCase(cur === 'beyond' ? 'jammed' : 'beyond'); t0 = now; }
+      const S = seg(C[cur]); let t = S[S.length - 1][3];
+      for (const [a, b, x, y] of S) if (d < b) { t = d < a ? null : x + (y - x) * (d - a) / (b - a); break; }
+      at(t); raf = requestAnimationFrame(frame);
+    }
+    function restart() { t0 = 0; if (still()) { const S = seg(C[cur]); at(S[S.length - 1][3]); } }
+    setCase('beyond');
+    onScreen(fig, (v) => {
+      if (still()) { cancelAnimationFrame(raf); on = false; const S = seg(C[cur]); at(S[S.length - 1][3]); return; }
+      if (v && !on) { on = true; t0 = 0; raf = requestAnimationFrame(frame); } else if (!v && on) { on = false; cancelAnimationFrame(raf); }
+    });
+  }
+
+  function signedViz(G) {
+    const list = $('sgList'), btn = $('sgBtn');
+    const PL = {
+      A1: ['Forged trip with no signature', 'no signature'],
+      A2: ['Forged trip with an old signature copied from a real one', 'bad signature'],
+      A3: ['Forged trip signed with a made up key', 'bad signature'],
+      A4: ['Replay of a real signed trip, unchanged', 'seen before']
+    };
+    const rows = G.rows.map((r) => {
+      if (r.verdict === 'WORKED') return { name: 'A real fault: the relay’s own signed trip', ok: true, msg: 'The breaker ' + r.result.replace('opened once, reclosed', 'opened once and reclosed') + '.' };
+      const c = r.counters, n = (c.no_mac || 0) + (c.bad_mac || 0) + (c.replay || 0);
+      return { name: (PL[r.id] || [r.what])[0], ok: false, msg: n + ' frames refused: ' + (PL[r.id] || ['', 'refused'])[1] + '. ' + r.result.charAt(0).toUpperCase() + r.result.slice(1) + '.' };
+    });
+    list.replaceChildren(...rows.map((r) => {
+      const li = document.createElement('li'); li.hidden = true;
+      const a = document.createElement('span'); a.className = 'h-a'; a.textContent = r.name;
+      const st = document.createElement('span'); st.className = 'h-s';
+      const b = document.createElement('b'); const w = document.createElement('i');
+      st.append(b, w); li.append(a, st); return li;
+    }));
+    const lis = [...list.children]; let timers = [];
+    const settle = (li, r) => { li.classList.remove('trying'); li.classList.add(r.ok ? 'worked' : 'no'); li.querySelector('b').textContent = r.ok ? 'Worked' : 'Refused'; li.querySelector('i').textContent = r.msg; };
+    btn.addEventListener('click', () => {
+      timers.forEach(clearTimeout); timers = [];
+      lis.forEach((li) => { li.hidden = true; li.className = ''; });
+      $('sgPrompt').hidden = true;
+      if (still()) { lis.forEach((li, i) => { li.hidden = false; settle(li, rows[i]); }); return; }
+      btn.disabled = true;
+      lis.forEach((li, i) => {
+        timers.push(setTimeout(() => { li.hidden = false; li.classList.add('trying'); li.querySelector('b').textContent = 'Sending'; li.querySelector('i').textContent = ''; }, i * 900));
+        timers.push(setTimeout(() => settle(li, rows[i]), i * 900 + 560));
+      });
+      timers.push(setTimeout(() => { btn.disabled = false; btn.lastChild.textContent = 'Send them again'; }, lis.length * 900));
+    });
+  }
+  fetch('assets/features.json').then((r) => (r.ok ? r.json() : Promise.reject(new Error('no data'))))
+    .then((F) => { standbyViz(F.standby); coordViz(F.coord); signedViz(F.goose); })
+    .catch(() => { ['sbFig', 'coFig', 'sgBox'].forEach((id) => { const e = $(id); if (e) e.hidden = true; }); });
+
   /* --------------------------------------------------------------- data */
   fetch('assets/runs.json').then((r) => (r.ok ? r.json() : Promise.reject(new Error('no data'))))
     .then((d) => {
-      const go = () => { hero(d.hero); strip(d.lockout); };
+      const go = () => { hero(d.hero); if ($('strip')) strip(d.lockout); };
       if (document.fonts && document.fonts.ready) document.fonts.ready.then(go); else go();
     })
     .catch(() => {
       // without the recording the page still reads: the steps are in the page text
       $('steps').querySelectorAll('li').forEach((li) => li.classList.add('done'));
-      $('strip').hidden = true;
+      if ($('strip')) $('strip').hidden = true;
     });
 })();

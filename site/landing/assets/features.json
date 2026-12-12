@@ -1,0 +1,197 @@
+{
+ "source": "web/sessions (gt-record, QNX 8.0 x86_64 under QEMU) and evidence/live/2026-12-12-standby.json",
+ "standby": {
+  "session": "standby-kill",
+  "recorded_at": "2026-12-12T23:07:39.398Z",
+  "target": "QNX 8.0 x86_64 QEMU",
+  "kill_ms": 150.0,
+  "tripped_by": "b",
+  "kill_to_goose_us_emulated": 728.4,
+  "reason": "peer_died",
+  "trip_ms": 404.0,
+  "open_ms": 444.5,
+  "cleared_ms": 471.25,
+  "reclose_ms": 971.25,
+  "closed_ms": 1032.0,
+  "evidence_runs": [
+   {
+    "kill": false,
+    "operate_ms": 403.75,
+    "tripped_by": "a"
+   },
+   {
+    "kill": false,
+    "operate_ms": 403.75,
+    "tripped_by": "a"
+   },
+   {
+    "kill": false,
+    "operate_ms": 403.75,
+    "tripped_by": "b"
+   },
+   {
+    "kill": false,
+    "operate_ms": 403.75,
+    "tripped_by": "b"
+   },
+   {
+    "kill": false,
+    "operate_ms": 403.75,
+    "tripped_by": "b"
+   },
+   {
+    "kill": false,
+    "operate_ms": 403.75,
+    "tripped_by": "b"
+   },
+   {
+    "kill": false,
+    "operate_ms": 403.75,
+    "tripped_by": "b"
+   },
+   {
+    "kill": false,
+    "operate_ms": 403.75,
+    "tripped_by": "b"
+   },
+   {
+    "kill": false,
+    "operate_ms": 403.75,
+    "tripped_by": "b"
+   },
+   {
+    "kill": false,
+    "operate_ms": 403.75,
+    "tripped_by": "b"
+   },
+   {
+    "kill": true,
+    "operate_ms": 403.75,
+    "tripped_by": "a"
+   },
+   {
+    "kill": true,
+    "operate_ms": 403.75,
+    "tripped_by": "b"
+   },
+   {
+    "kill": true,
+    "operate_ms": 403.75,
+    "tripped_by": "a"
+   },
+   {
+    "kill": true,
+    "operate_ms": 403.75,
+    "tripped_by": "b"
+   },
+   {
+    "kill": true,
+    "operate_ms": 403.75,
+    "tripped_by": "a"
+   },
+   {
+    "kill": true,
+    "operate_ms": 403.75,
+    "tripped_by": "b"
+   },
+   {
+    "kill": true,
+    "operate_ms": 403.75,
+    "tripped_by": "a"
+   },
+   {
+    "kill": true,
+    "operate_ms": 403.75,
+    "tripped_by": "b"
+   },
+   {
+    "kill": true,
+    "operate_ms": 403.75,
+    "tripped_by": "a"
+   },
+   {
+    "kill": true,
+    "operate_ms": 403.75,
+    "tripped_by": "b"
+   }
+  ]
+ },
+ "coord": {
+  "beyond": {
+   "session": "coord-beyond-q2",
+   "recorded_at": "2026-12-12T23:03:21.978Z",
+   "fault": "Applied a permanent phase A to ground fault at 7.5 km, beyond Q2.",
+   "jammed": false,
+   "r2_trip_ms": 258.5,
+   "q2_open_ms": 300.0,
+   "r1_picked_up": true
+  },
+  "jammed": {
+   "session": "coord-q2-jammed",
+   "recorded_at": "2026-12-12T23:04:55.060Z",
+   "fault": "Applied a permanent phase A to ground fault at 7.5 km, beyond Q2.",
+   "jammed": true,
+   "r2_trip_ms": 258.5,
+   "r1_trip_ms": 847.25,
+   "q1_open_ms": 892.0,
+   "q2_open_ms": 7324.0,
+   "r1_picked_up": true,
+   "margin_ms": 588.75
+  }
+ },
+ "goose": {
+  "session": "goose-attack",
+  "recorded_at": "2026-12-12T23:10:53.083Z",
+  "rows": [
+   {
+    "id": "A1",
+    "what": "forged trip, no MAC",
+    "verdict": "REFUSED",
+    "result": "the breaker stayed closed",
+    "counters": {
+     "no_mac": 3,
+     "accepted": 2
+    }
+   },
+   {
+    "id": "A2",
+    "what": "forged trip, captured trailer kept (stale MAC)",
+    "verdict": "REFUSED",
+    "result": "the breaker stayed closed",
+    "counters": {
+     "bad_mac": 3,
+     "accepted": 1
+    }
+   },
+   {
+    "id": "A3",
+    "what": "forged trip signed with a made up key, same key id",
+    "verdict": "REFUSED",
+    "result": "the breaker stayed closed",
+    "counters": {
+     "bad_mac": 3,
+     "accepted": 1
+    }
+   },
+   {
+    "id": "--",
+    "what": "real fault: relay trips over GOOSE, then recloses",
+    "verdict": "WORKED",
+    "result": "opened once, reclosed",
+    "counters": {
+     "accepted": 26
+    }
+   },
+   {
+    "id": "A4",
+    "what": "replay of the captured real trip, unchanged",
+    "verdict": "REFUSED",
+    "result": "the breaker stayed closed",
+    "counters": {
+     "replay": 3,
+     "accepted": 2
+    }
+   }
+  ]
+ }
+}

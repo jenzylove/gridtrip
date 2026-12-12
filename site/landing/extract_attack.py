@@ -14,12 +14,19 @@ import os
 import re
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-EV = os.path.join(ROOT, "evidence", "security", "2026-12-12b-attack.txt")
+EV = os.path.join(ROOT, "evidence", "security", "2026-12-12-attack-full.txt")      # the whole system, secure mode
+EV_OFF = os.path.join(ROOT, "evidence", "security", "2026-12-12b-attack.txt")   # the policy off run
 SESS = os.path.join(ROOT, "web", "sessions", "temp-3ph-2km.json")
 OUT = os.path.join(ROOT, "site", "landing", "assets", "attack.json")
 
 
 def who(enf):
+    if "gt-relay R2" in enf:
+        return "relay R2"
+    if "gt-breaker Q2" in enf:
+        return "breaker Q2"
+    if "devb" in enf:
+        return "the file system"
     if "gt-relay" in enf:
         return "the relay"
     if "gt-breaker" in enf:
@@ -51,38 +58,13 @@ def table(lines, start):
 
 def main():
     L = open(EV, encoding="utf-8").read().splitlines()
-    find = lambda pat, frm=0: next(i for i in range(frm, len(L)) if re.search(pat, L[i]))
+    find = lambda pat, frm=0, LL=None: next(i for i in range(frm, len(LL or L)) if re.search(pat, (LL or L)[i]))
 
-    out = {"source": "evidence/security/2026-12-12b-attack.txt"}
+    out = {"source": "evidence/security/2026-12-12-attack-full.txt", "source_off": "evidence/security/2026-12-12b-attack.txt"}
     out["captured"] = L[find(r"^captured ")].strip()
     out["target"] = L[find(r"^QNX ")].strip()
-    procs = []
-    for l in L[find(r"^processes \(pid"):][1:6]:
-        m = re.match(r"\s+\d+ (\S+) uid (\d+) type (\S+)", l)
-        if m:
-            procs.append({"name": m.group(1), "uid": int(m.group(2)), "type": m.group(3)})
-    out["processes"] = procs
 
-    # the panel's own buttons over its HTTP API, refused
-    http = []
-    for l in L[find(r"^== the panel's own write"):find(r"relay resource manager log")]:
-        m = re.match(r'\s+POST (\S+) \{"cmd":"([^"]+)"\} -> .*"message":"([^"]+)"', l)
-        if m:
-            http.append({"path": m.group(1), "cmd": m.group(2), "answer": m.group(3)})
-    out["http"] = http
-
-    # the protection loop under the policy, captured in the same run before the attacks
-    i0 = find(r"^== protection loop under the policy")
-    trip = next(json.loads(l.strip()) for l in L[i0:] if '"type":"TRIP"' in l)
-    ev = [json.loads(l.strip()) for l in L[i0:find(r"^== attacks", i0)] if l.strip().startswith('{"seq"')]
-    names = [e["type"] for e in ev]
-    out["loop"] = {"fault_cmd": re.search(r'"cmd":"([^"]+)"', L[find(r"POST /api/plant", i0)]).group(1),
-                   "fault_answer": re.search(r'"message":"([^"]+)"', L[find(r"POST /api/plant", i0)]).group(1),
-                   "trip": {"element": trip["element"], "phase": trip["phase"], "i_a": trip["i_a"], "operate_ms": trip["operate_ms"]},
-                   "events": names,
-                   "after5s": L[find(r"relay: ar_state=", find(r"5 s later", i0))].strip()}
-
-    # the attacks as the panel, secure mode
+    # the attacks as the panel, whole system in secure mode
     ia = find(r"^--- as the panel: on -T gt_panel_t")
     out["who_line"] = L[ia + 1].strip()
     rows, summary = table(L, ia + 2)
@@ -91,12 +73,24 @@ def main():
     ir = find(r"^--- starvation test repeated")
     reps, _ = table(L, ir + 1)
     out["starve_repeats"] = [r["note"] for r in reps[:3]]
-    ia2 = find(r"^ after the attacks:")
-    out["after"] = {"relay": L[ia2 + 1].strip(), "last_trip": L[ia2 + 4].strip()}
 
-    # policy off, the panel as root (normal deployment)
-    io = find(r"^--- as the panel runs in the normal deployment")
-    off, off_sum = table(L, io + 2)
+    # the protection loop checks run under the same policy in the same session, before the attacks
+    i1 = find(r"^== loop check 1")
+    t1 = next(json.loads(l.strip()) for l in L[i1:] if '"type":"TRIP"' in l)
+    i2 = find(r"^== loop check 2")
+    rb = L[find(r"^\s+relay-b: ", find(r"6 s later", i2))]
+    out["loops"] = {
+        "coordination": {"title": L[i1].strip("= "), "r2_operate_ms": t1["operate_ms"],
+                         "plant_after": L[find(r"^\s+plant: ", find(r"6 s later", i1))].strip()},
+        "standby": {"title": L[i2].strip("= "), "relay_b_after": rb.strip(),
+                    "operate_ms": float(re.search(r"last_trip=\S+ operate_ms=([\d.]+)", rb).group(1)),
+                    "takeovers": int(re.search(r"takeovers=(\d+)", rb).group(1))},
+    }
+
+    # policy off, the panel as root (normal deployment), from the 12b run
+    L2 = open(EV_OFF, encoding="utf-8").read().splitlines()
+    io = next(i for i in range(len(L2)) if re.search(r"^--- as the panel runs in the normal deployment", L2[i]))
+    off, off_sum = table(L2, io + 2)
     out["off"] = {r["id"]: r for r in off}
     out["off_summary"] = off_sum.strip()
 
@@ -117,7 +111,7 @@ def main():
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT, "w", encoding="utf-8") as f:
         json.dump(out, f, indent=1)
-    print(out["summary"], "|", out["off_summary"], "|", len(rows), "rows |", out["loop"]["trip"], "|", out["after"])
+    print(out["summary"], "|", out["off_summary"], "|", len(rows), "rows |", json.dumps(out["loops"]))
     print(out["who_line"]); print(out["starve_repeats"])
     for k in ("S3.4", "S2.1", "S4.1", "S1.2"):
         print(k, out["off"][k]["result"], out["off"][k]["note"])
