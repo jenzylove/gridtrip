@@ -13,7 +13,7 @@
   <a href="https://gridtrip.vercel.app"><img src="https://img.shields.io/badge/live-gridtrip.vercel.app-ff4b3e" alt="Live site"></a>
 </p>
 
-GridTrip is an open source protection relay for the power grid, running on QNX 8.0. A protection relay is the box in every substation that watches a power line and opens the breaker (the big switch) when the line shorts. GridTrip also brings the open IEC 61850 stack, libiec61850, to QNX 8.0 for the first time in public.
+GridTrip is an open source protection relay for the power grid, running on QNX 8.0. A protection relay is the box in every substation that watches a power line and opens the breaker (the big switch) when the line shorts. GridTrip also ports the open IEC 61850 stack, libiec61850, to QNX 8.0; we found no earlier public QNX port of it.
 
 ![GridTrip landing: a recorded fault on QNX, tripped in 10.25 ms](docs/img/hero.png)
 
@@ -45,15 +45,15 @@ All QNX runs were made on 8 December 2026 on QNX 8.0 x86_64 under QEMU. Trip tim
 
 | Number | What it means | Evidence |
 |---|---|---|
-| **403.75 ms in 20 of 20 runs** | A fault in the timed (51) band, repeated 20 times live on QNX. The trip landed at 403.75 ms every time: the IEC standard inverse curve's 382.9 ms plus about one power cycle to measure. | [hold run 1](evidence/live/2026-12-08-qemu-hold-run1.json), [hold run 2](evidence/live/2026-12-08-qemu-hold-run2.json) |
+| **403.75 ms timed in 20 of 20 runs** | A fault in the timed (51) band, repeated 20 times live on QNX. The relay timed 403.75 ms every time: the IEC standard inverse curve's 382.9 ms plus about one power cycle to measure. 14 of 20 tripped at exactly 403.75 ms; in the other 6 the QEMU host paused the guest, the relay held (as a real relay does on missing data) and tripped later, up to 729.75 ms. Each run's held time is in the file. | [hold run 1](evidence/live/2026-12-08-qemu-hold-run1.json), [hold run 2](evidence/live/2026-12-08-qemu-hold-run2.json) |
 | **6.0 ms and 10.25 ms** | Instant (50) trips on heavy faults, the same value in every live run. | [all five live runs](evidence/live) |
 | **160.25 ms** | Breaker failure (50BF): the feeder breaker is jammed, so the relay trips the breaker upstream. 160.25 ms in four runs, 165.5 ms in the first. | [evidence/live](evidence/live) |
 | **27 of 27** | Live scenarios passed on QNX across five runs: temporary fault and reclose, permanent fault and lockout, jammed breaker, inrush that must not trip, load step that must not trip, and the 51 repeat. | [evidence/live](evidence/live) |
 | **194 of 207, 0 wrong** | Fault scenarios judged right by the closed loop suite on a desktop. The other 13 sit within 10% of a pickup and are reported, not judged. | [host run](evidence/host/2026-12-12-host-tests.txt), [build log](docs/BUILD_LOG.md) |
 | **1,355 checks** | Unit tests of the relay core: relay 1142, COMTRADE 138, grid model 59, phasors 16. All pass. | [host run](evidence/host/2026-12-12-host-tests.txt) |
 | **14 of 15** | Attacks from a taken over front panel refused with the QNX security policy on. | [attack run](evidence/security/2026-12-08-attack.txt) |
-| **0 vs 2520 samples lost** | A hostile process spinning on the relay's own CPU. Policy on: the relay lost 0 samples, in 5 of 5 runs. Policy off: 2520. | [attack run](evidence/security/2026-12-08-attack.txt), [docs/SECURITY.md](docs/SECURITY.md) |
-| **1,314,619 frames, 0 dropped** | Raw Ethernet frames the relay's packet filter took in during hold run 2, none dropped. | [hold run 2](evidence/live/2026-12-08-qemu-hold-run2.json) |
+| **0 ms vs 1999 ms** | A hostile process spinning for 2 s on the relay's own CPU. Policy on: the relay never stood still, in 5 of 5 runs. Policy off (running as root at the relay's priority): the relay stood still for 1999 ms. | [attack run](evidence/security/2026-12-12-attack.txt), [docs/SECURITY.md](docs/SECURITY.md) |
+| **1,314,619 frames, 0 dropped by the filter** | Raw Ethernet frames the relay's packet filter took in during hold run 2 with none dropped at the filter. In the same run the QEMU host paused the guest often, so 47,806 samples never arrived and the relay held 1,200 times (35.8 s in total); every hold is counted in the file. | [hold run 2](evidence/live/2026-12-08-qemu-hold-run2.json) |
 | **Within 0.1 A** | At rest, the relay's reading of the line against the grid model's own value (about 262.4 A). | [hold run 2](evidence/live/2026-12-08-qemu-hold-run2.json) `end_state` |
 | **273 µs median, 1571 µs p99 (emulated)** | From the Sampled Values frame arriving to the GOOSE trip leaving, over 118 trip and close messages. | [hold run 2](evidence/live/2026-12-08-qemu-hold-run2.json) `relay_latency_us_emulated` |
 | **425 µs max (emulated)** | From the breaker hearing the GOOSE trip to the breaker mechanism replying over QNX message passing, 60 operations. | [hold run 2](evidence/live/2026-12-08-qemu-hold-run2.json) `goose_to_plant_us` |
@@ -151,7 +151,7 @@ qcc -V                              # lists 12.2.0,gcc_ntox86_64 and 12.2.0,gcc_
 ```sh
 git clone https://github.com/jenzylove/gridtrip && cd gridtrip
 port/build.sh x86_64                # or aarch64le; output in third_party/libiec61850/build-qnx-<arch>
-deploy/build-qnx.sh x86_64          # gt-plant, gt-relay, gt-breaker, gt-panel, gt-attack in build/qnx-x86_64
+deploy/build-qnx.sh x86_64          # gt-plant, gt-relay, gt-breaker, gt-attack in build/qnx-x86_64, gt-panel in build/qnx-x86_64/src/qnx/panel
 ```
 
 `deploy/build-qnx.sh` runs `port/build.sh` itself when the library is missing.
