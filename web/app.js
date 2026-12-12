@@ -381,7 +381,7 @@
   let hapShown = false;
   function renderHappened() {
     const R = partUp('relay') && S.relay ? S.relay : null;
-    const show = seqs.some((s) => s.tripsBy.length) || (R && num(R.trips) > 0) || trips.length > 0;
+    const show = seqs.some((s) => s.tripsBy.length) || (!PB.on && R && num(R.trips) > 0) || trips.length > 0;
     if (show !== hapShown) {
       hapShown = show;
       $('hapBody').hidden = !show;
@@ -393,7 +393,7 @@
   }
   function storyLine() {
     const s = lastSeq();
-    if (!s) return hapShown ? 'The last record the relay kept is below.' : 'Nothing has happened yet. Apply a fault and the relay\'s record, its time on the curve and every event land here.';
+    if (!s) return hapShown ? 'The last record the relay kept is below.' : PB.on ? 'Nothing has happened yet in this run. Watch the line.' : 'Nothing has happened yet. Apply a fault and the relay\'s record, its time on the curve and every event land here.';
     const ref = seqRef(s);
     const bits = [];
     const f = s.fault;
@@ -1425,7 +1425,7 @@
     if (p === '/api/records') {
       const x = lastAt(s.record_lists, t);
       const have = (n) => s.records[n] && s.records[n].t <= t;
-      return { ok: true, data: { records: x ? x.list.filter((r) => have(r.name)) : [] } };
+      return { ok: true, data: { records: x ? x.list.filter((r) => have(r.name) && !PB.oldRecs.has(r.name)) : [] } };
     }
     if (p.startsWith('/api/records/')) {
       const n = decodeURIComponent(p.slice(13));
@@ -1437,7 +1437,11 @@
     if (!PB.on || !PB.s) return;
     const t = pbNow(), ev = PB.s.events;
     $('pbBar').dataset.t = String(t);
-    while (PB.evI < ev.length && ev[PB.evI].t <= t) { const l = ev[PB.evI++].line; if (PB.onLine) PB.onLine({ data: l }); }
+    while (PB.evI < ev.length && ev[PB.evI].t <= t) {
+      const l = ev[PB.evI++].line;
+      if (PB.t0ns != null) { let o = null; try { o = JSON.parse(l); } catch (e) { o = null; } if (o && Number(o.t_ns) < PB.t0ns) continue; }
+      if (PB.onLine) PB.onLine({ data: l });
+    }
     const st = PB.s.steps;
     while (PB.stepI < st.length && st[PB.stepI].t <= t) pbStep(st[PB.stepI++]);
     const d = PB.s.duration_ms;
@@ -1449,6 +1453,7 @@
   // the recorded operator steps show on the bench as they happened
   function pbStep(st) {
     benchMsg('Recorded step: ' + (st.say || st.cmd), false);
+    $('runStep').textContent = 'Recorded step: ' + (st.say || st.cmd);
     const m = /^fault (\w+) ([\d.]+) [\d.]+ [\d.]+ (temp|perm)$/.exec(st.cmd);
     if (m) {
       for (const b of $('fType').querySelectorAll('button')) b.classList.toggle('on', b.dataset.v === m[1]);
@@ -1475,6 +1480,27 @@
     return true;
   }
 
+  const RUN_SEE = {
+    'temp-3ph-2km': 'A fast trip by 50, then power comes back and holds.',
+    'perm-bc-6km': '51 trips three times and locks out, then the operator restores it.',
+    'jammed-breaker': 'The breaker sticks, and 50BF opens the upstream breaker.',
+    'inrush': 'A transformer comes on and the relay holds back on purpose.',
+    'timed-51-5km': '51 times the fault on the curve and trips in about 0.4 s.',
+  };
+  function buildRunSel(runs, active) {
+    $('benchLive').hidden = true;
+    $('runSel').hidden = false;
+    $('runList').replaceChildren(...runs.map((r) => {
+      const li = document.createElement('li');
+      const a = document.createElement('a');
+      a.className = 'run' + (r.id === active ? ' on' : '');
+      a.href = '?playback&s=' + encodeURIComponent(r.id);
+      if (r.id === active) a.setAttribute('aria-current', 'true');
+      const b = document.createElement('b'); b.textContent = r.title;
+      const sp = document.createElement('span'); sp.textContent = RUN_SEE[r.id] || String(r.description || '').split('. ')[0] + '.';
+      a.append(b, sp); li.appendChild(a); return li;
+    }));
+  }
   async function chooseSource() {
     const meta = document.querySelector('meta[name="gt-mode"]');
     const q = new URLSearchParams(location.search);
@@ -1493,11 +1519,16 @@
     const want = q.get('s');
     /* with no run named, start the first run at once so the first thing a visitor sees is the loop moving */
     const run = want ? runs.find((r) => r.id === want) : runs[0];
+    buildRunSel(runs, run ? run.id : '');
     if (!run) { openPicker(true); $('pbTitle').textContent = runs.length ? 'Pick a recorded run' : 'No recorded runs are published here.'; return true; }
     let s = null;
     try { s = await (await fetch('sessions/' + run.file, { cache: 'no-store' })).json(); } catch (e) { s = null; }
     if (!s) { $('pbTitle').textContent = 'That recording could not be loaded.'; openPicker(true); return true; }
     PB.s = s;
+    // the recording starts with the event backlog and records of earlier runs; a playback shows only this run
+    const r0 = s.states && s.states[0] && s.states[0].d && s.states[0].d.relay ? Number(s.states[0].d.relay.t_ns) : null;
+    PB.t0ns = isFinite(r0) ? r0 : null;
+    PB.oldRecs = new Set(s.record_lists && s.record_lists[0] ? s.record_lists[0].names || s.record_lists[0].list.map((x) => x.name) : []);
     $('pbTitle').textContent = s.title;
     const d = new Date(s.recorded_at);
     $('pbDate').textContent = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });

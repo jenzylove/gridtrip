@@ -513,3 +513,39 @@ input[type=range]::-moz-range-thumb { width: 12px; height: 20px; border-radius: 
 .picker-list span { font-size: 14.5px; color: var(--ink-2); }
 .picker-list i { font: normal 12.5px "IBM Plex Mono", monospace; color: var(--ink-3); }
 @media (max-width: 700px) { .pbbar { padding: 9px 16px; } .pb-prog { display: none; } .pb-title { white-space: normal; } }
+
+/* ---------------------------------------------- recorded runs chooser */
+.runsel .runs { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.run { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--rule-hi); border-radius: 4px; color: var(--ink-2); text-decoration: none; }
+.run b { font: 600 15.5px "Barlow Semi Condensed", sans-serif; color: var(--ink); }
+.run span { font-size: 14px; }
+.run:hover { border-color: var(--ink-3); }
+.run.on { border-color: var(--ink); box-shadow: inset 3px 0 0 var(--ink); background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.run-step { margin: 14px 0 0; min-height: 2.6em; font-size: 14.5px; color: var(--ink-2); }
+.run-note { margin: auto 0 0; padding-top: 14px; border-top: 1px solid var(--rule); font-size: 14px; color: var(--ink-3); }
+.playback .reset { display: none; }
+
+/* keyboard hints mean nothing on a touch screen */
+@media (hover: none), (pointer: coarse) { .rp-live kbd { display: none; } }
+
+/* ------------------------------------------- narrow screens: the mimic */
+@media (max-width: 700px) {
+  .mimic { flex-direction: column; align-items: stretch; }
+  .mimic.replaying { padding-bottom: 8px; }
+  .mimic.replaying::before { display: none; }
+  .replay { position: static; margin: 10px 0 0; grid-template-columns: auto auto 1fr auto; }
+  .rp-live { padding: 0 8px; }
+  /* fewer, larger labels: the diagram is drawn at about 0.37 scale here */
+  #mimicSvg .sub, #mimicSvg .brk .sub:not(.brk-word) { display: none; }
+  #mimicSvg .lbl { font-size: 34px; }
+  /* only what reads at this size: bus, breakers, relay, fault and the currents; open or closed shows in the breaker symbol itself */
+  #mimicSvg #src text, #mimicSvg #load text, #mimicSvg .scale text, #mimicSvg .brk .brk-word { display: none; }
+  .cur { font-size: 40px; }
+  .cur .cph { font-size: 24px; }
+  #mimicSvg .cur .cu { display: none; }
+  #mimicSvg .cur.pb { transform: translateX(33px); }
+  #mimicSvg .cur.pc { transform: translateX(66px); }
+  #mimicSvg .relaybox text { font-size: 22px; }
+  #mimicSvg #brkOwn .lbl { transform: translateX(-72px); }
+  .strip .grp.phases { display: none; }
+}

@@ -2,6 +2,7 @@
 <html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
+<meta name="theme-color" content="#111417">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GridTrip Relay</title>
 <meta name="description" content="Front panel of the GridTrip feeder protection relay running on QNX.">
@@ -181,7 +182,14 @@
     </section>
 
     <!-- fault bench -->
-    <section class="bench" aria-label="Fault bench">
+    <section class="bench runsel" id="runSel" aria-label="Recorded runs" hidden>
+      <h2 class="zlabel"><span>Recorded runs</span><span class="dim">played back from QNX</span></h2>
+      <ol class="runs" id="runList"></ol>
+      <p class="run-step" id="runStep" role="status"></p>
+      <p class="run-note">These runs were recorded live on QNX 8.0. Run GridTrip on QNX to apply your own faults.</p>
+    </section>
+
+    <section class="bench" id="benchLive" aria-label="Fault bench">
       <h2 class="zlabel"><span>Fault bench</span><span class="dim">drives the plant model</span></h2>
 
       <div class="field">
