@@ -127,7 +127,7 @@ Each QNX feature is there for one outcome. Every row names the file and function
 
 **Output:** `libiec61850.so.1.6.2`, the static library, and 39 example programs, GOOSE and Sampled Values publishers and subscribers among them, for x86_64 and aarch64le (459 of 459 build steps each, [spike 1](docs/spikes/01-libiec61850-qnx-build.md)). Raw Ethernet GOOSE and SV were proven in both directions between QNX and a Linux host ([spike 2](docs/spikes/02-raw-ethernet-goose-sv-on-qnx.md)).
 
-**Upstream status:** libiec61850 has pull requests switched off on GitHub, so no pull request could be opened. The patches are published here in `git apply` form, each one self contained and ready to send to MZ Automation.
+**Upstream status:** libiec61850 has pull requests switched off on GitHub, so the fixes were reported upstream as an issue with the patches inline: [mz-automation/libiec61850#634](https://github.com/mz-automation/libiec61850/issues/634). It also explains an open FreeBSD report from 2023 (#474) that the VLAN aware filter fixes. The patches are published here in `git apply` form, each one self contained.
 
 ## Build and run
 
