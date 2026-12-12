@@ -1,5 +1,26 @@
+From db8b0999f88881de8f95080f93ba824bed58a4f1 Mon Sep 17 00:00:00 2001
+From: jenzylove <jennifereze12@gmail.com>
+Date: Sat, 12 Dec 2026 12:00:00 +0000
+Subject: [PATCH 5/5] ethernet/bsd: request a larger BPF buffer, add
+ Ethernet_getStatistics
+
+The default BPF capture buffer holds only a few dozen frames. A
+Sampled Values stream sends 4000 frames per second, so a short
+scheduling delay of the reader overflowed it and frames were lost.
+Request 512 KiB with BIOCSBLEN before BIOCSETIF (the size can only be
+set before the interface is bound). The kernel clamps the request to
+its maximum.
+
+Add Ethernet_getStatistics() to read the kernel's receive and drop
+counters (BIOCGSTATS), so an application can tell when frames were
+lost. It is implemented for the BSD layer only.
+---
+ hal/ethernet/bsd/ethernet_bsd.c | 21 +++++++++++++++++++++
+ hal/inc/hal_ethernet.h          | 11 +++++++++++
+ 2 files changed, 32 insertions(+)
+
 diff --git a/hal/ethernet/bsd/ethernet_bsd.c b/hal/ethernet/bsd/ethernet_bsd.c
-index 64f221b..26466a8 100644
+index 64f221bf..26466a80 100644
 --- a/hal/ethernet/bsd/ethernet_bsd.c
 +++ b/hal/ethernet/bsd/ethernet_bsd.c
 @@ -287,6 +287,13 @@ Ethernet_createSocket(const char* interfaceId, uint8_t* destAddress)
@@ -38,7 +59,7 @@ index 64f221b..26466a8 100644
  Ethernet_setMode(EthernetSocket ethSocket, EthernetSocketMode mode)
  {
 diff --git a/hal/inc/hal_ethernet.h b/hal/inc/hal_ethernet.h
-index 0f17dd6..f789879 100644
+index 0f17dd6d..b942f246 100644
 --- a/hal/inc/hal_ethernet.h
 +++ b/hal/inc/hal_ethernet.h
 @@ -179,6 +179,17 @@ Ethernet_receivePacket(EthernetSocket ethSocket, uint8_t* buffer, int bufferSize
@@ -46,12 +67,12 @@ index 0f17dd6..f789879 100644
  Ethernet_isSupported(void);
  
 +/**
-+ * rief Packet counters of the socket's capture device (BSD BPF only)
++ * \brief Packet counters of the socket's capture device (BSD BPF only)
 + *
 + * \param received frames that passed the filter
 + * \param dropped frames the kernel dropped because the capture buffer was full
 + *
-+ * eturn 0 on success, -1 if the platform has no such counters
++ * \return 0 on success, -1 if the platform has no such counters
 + */
 +PAL_API int
 +Ethernet_getStatistics(EthernetSocket ethSocket, unsigned int* received, unsigned int* dropped);
