@@ -738,7 +738,9 @@
       let o; try { o = JSON.parse(m.data); } catch (e) { return; }
       const e = normEv(o);
       if (!e) return;
-      if (m.src === '2') { e.dev = '2'; ev2Seen = true; } else if (m.src === 'b') e.dev = 'b';
+      // the source: tagged by gt-panel inside the line (src), or by a playback of a recording
+      const src = m.src || (typeof o.src === 'string' ? o.src : '');
+      if (src === '2') { e.dev = '2'; ev2Seen = true; } else if (src === 'b') e.dev = 'b';
       // records and notes of R2 and relay b are not served by the panel; their protection events are
       if (e.dev !== '1' && (e.type === 'RECORD' || e.text)) return;
       e.at = Date.now();

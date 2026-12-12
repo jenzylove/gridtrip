@@ -5,8 +5,9 @@
  * libraries. It serves the static front panel and a small JSON API over the
  * resource managers of the other GridTrip processes:
  *
- *   GET  /api/state          {"relay":..,"plant":..,"breaker":..,"relay2":..|null,"breaker2":..|null,"parts":{..}}
- *   GET  /api/events         Server Sent Events, one data: line per relay event
+ *   GET  /api/state          {"relay":..,"plant":..,"breaker":..,"relay2":..|null,"breaker2":..|null,"relay_b":..|null,"parts":{..}}
+ *   GET  /api/events         Server Sent Events, one data: line per relay event; R2 (events2) and the
+ *                            standby relay (events-b) are merged in when present, tagged "src":"2" / "b"
  *   GET  /api/records        list of COMTRADE records, newest first
  *   GET  /api/records/<name> one record parsed to JSON arrays
  *   POST /api/plant          {"cmd":"..."} written to <dev>/plant
@@ -267,7 +268,9 @@ static struct {
     int wake_w;        /* pipe write end */
 } ev = { .mu = PTHREAD_MUTEX_INITIALIZER };
 
-static void ev_push(const char *s, size_t n)
+/* Pushes one event line; src (R2 "2", standby relay "b") is added as the line's first member,
+ * {"src":"2",...}, so the panel can tell the streams apart. NULL keeps the line as it is. */
+static void ev_push(const char *s, size_t n, const char *src)
 {
     while (n && (s[n - 1] == '\r' || s[n - 1] == ' ' || s[n - 1] == '\t'))
         n--;
@@ -277,12 +280,18 @@ static void ev_push(const char *s, size_t n)
     }
     if (!n || *s != '{')   /* only JSON objects go on the wire */
         return;
-    if (n >= EV_LINE_MAX)
+    char tag[24] = "";
+    if (src)
+        snprintf(tag, sizeof tag, "\"src\":\"%s\"%s", src, (n > 2 && s[1] != '}') ? "," : "");
+    size_t tl = strlen(tag);
+    if (n + tl >= EV_LINE_MAX)
         return;
     pthread_mutex_lock(&ev.mu);
     char *d = ev.line[ev.seq % EV_RING];
-    memcpy(d, s, n);
-    d[n] = '\0';
+    d[0] = '{';
+    memcpy(d + 1, tag, tl);
+    memcpy(d + 1 + tl, s + 1, n - 1);
+    d[n + tl] = '\0';
     ev.seq++;
     pthread_mutex_unlock(&ev.mu);
 }
@@ -300,30 +309,39 @@ static void sleep_ms(int ms)
     nanosleep(&ts, NULL);
 }
 
+/* One reader per event stream: the relay's own (events), and when present R2's
+ * (events2, sectionalised feeder) and the standby relay's (events-b). A missing
+ * optional stream is retried every second in its own thread; the poll loop never
+ * waits for any of them. */
+typedef struct {
+    const char *node;  /* under cfg.dev */
+    const char *src;   /* tag added to each line, NULL for the relay's own */
+    int optional;      /* absent on a single relay system: no log line, no status */
+} ev_src_t;
+static const ev_src_t ev_srcs[3] = { { "events", NULL, 0 }, { "events2", "2", 1 }, { "events-b", "b", 1 } };
+
 static void *ev_thread(void *arg)
 {
-    (void)arg;
+    const ev_src_t *es = arg;
     char path[512];
-    snprintf(path, sizeof path, "%s/events", cfg.dev);
+    snprintf(path, sizeof path, "%s/%s", cfg.dev, es->node);
     char acc[EV_LINE_MAX * 4];
     size_t an = 0;
     int was_ok = -1;
     while (!g_stop) {
         int fd = open(path, O_RDONLY);
         if (fd < 0) {
-            if (was_ok != 0)
+            if (was_ok != 0 && (!es->optional || was_ok == 1))
                 logf_("relay events not available at %s", path);
             was_ok = 0;
-            ev.ok = 0;
-            ev_wake();
+            if (!es->optional) { ev.ok = 0; ev_wake(); }
             sleep_ms(1000);
             continue;
         }
         if (was_ok != 1)
             logf_("relay events open at %s", path);
         was_ok = 1;
-        ev.ok = 1;
-        ev_wake();
+        if (!es->optional) { ev.ok = 1; ev_wake(); }
         an = 0;
         while (!g_stop) {
             ssize_t k = read(fd, acc + an, sizeof acc - an);
@@ -348,7 +366,7 @@ static void *ev_thread(void *arg)
             int pushed = 0;
             for (size_t i = 0; i < an; i++) {
                 if (acc[i] == '\n') {
-                    ev_push(acc + start, i - start);
+                    ev_push(acc + start, i - start, es->src);
                     start = i + 1;
                     pushed = 1;
                 }
@@ -362,8 +380,7 @@ static void *ev_thread(void *arg)
                 ev_wake();
         }
         close(fd);
-        ev.ok = 0;
-        ev_wake();
+        if (!es->optional) { ev.ok = 0; ev_wake(); }
     }
     return NULL;
 }
@@ -525,13 +542,14 @@ static void api_state(conn_t *c)
     }
     /* Sectionalised feeder (docs/SPEC_RUNTIME.md): R2 and Q2's breaker IED, embedded
      * when their nodes exist, else null (a single breaker feeder has neither) */
-    static const char *const extra[2] = { "relay2", "breaker2" };
-    for (int i = 0; i < 2; i++) {
+    /* and the standby relay of a hot standby pair (relay-b), as "relay_b" */
+    static const char *const extra[3][2] = { { "relay2", "relay2" }, { "breaker2", "breaker2" }, { "relay_b", "relay-b" } };
+    for (int i = 0; i < 3; i++) {
         char path[512];
-        snprintf(path, sizeof path, "%s/%s", cfg.dev, extra[i]);
+        snprintf(path, sizeof path, "%s/%s", cfg.dev, extra[i][1]);
         buf_t b = {0};
         size_t b0 = 0, b1 = 0;
-        buf_printf(&out, ",\"%s\":", extra[i]);
+        buf_printf(&out, ",\"%s\":", extra[i][0]);
         if (read_file(path, &b, DEV_READ_MAX) == 0 && looks_like_object(b.p, b.n, &b0, &b1)) buf_put(&out, b.p + b0, b1 - b0);
         else buf_str(&out, "null");
         buf_free(&b);
@@ -897,9 +915,13 @@ parsed:
     /* analog channels by lower case name (ia, ib, ic), digital likewise */
     static const char *const dg_key_default[REC_DG] = { "trip", "close", "brk", "bf" };
     for (int i = 0; i < n_an; i++) {
-        char key[32];
-        snprintf(key, sizeof key, "%s", an_name[i]);
-        for (char *q = key; *q; q++) if (*q >= 'A' && *q <= 'Z') *q = (char)(*q - 'A' + 'a');
+        char key[sizeof an_name[0]];
+        size_t kn = 0;
+        for (; an_name[i][kn] && kn + 1 < sizeof key; kn++) {
+            char ch = an_name[i][kn];
+            key[kn] = (ch >= 'A' && ch <= 'Z') ? (char)(ch - 'A' + 'a') : ch;
+        }
+        key[kn] = '\0';
         if (!name_ok(key)) snprintf(key, sizeof key, "a%d", i + 1);
         buf_printf(&b, ",\"%s\":[", key);
         for (int r = 0; r < rows; r++)
@@ -1326,12 +1348,15 @@ int main(int argc, char **argv)
     set_nonblock(wake[0]);
     set_nonblock(wake[1]);
     ev.wake_w = wake[1];
-    pthread_t th;
-    if (pthread_create(&th, NULL, ev_thread, NULL) != 0) {
-        logf_("cannot start the event reader");
-        return 1;
+    for (int i = 0; i < 3; i++) {
+        pthread_t th;
+        if (pthread_create(&th, NULL, ev_thread, (void *)&ev_srcs[i]) != 0) {
+            logf_("cannot start the event reader for %s", ev_srcs[i].node);
+            if (i == 0) return 1;
+            continue;
+        }
+        pthread_detach(th);
     }
-    pthread_detach(th);
 
     for (int i = 0; i < MAX_CONN; i++)
         conns[i].fd = -1;

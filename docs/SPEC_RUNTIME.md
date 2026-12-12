@@ -156,8 +156,8 @@ Every wall clock number measured on the x86_64 QEMU target (sample lateness, sam
 
 - Single process, `poll()` based HTTP/1.1 server on :8080, no third party libraries. Serves `web/` from `/data/gridtrip/www`.
 - API (JSON):
-  - `GET /api/state` → `{ "relay": <relay read>, "plant": <plant read>, "breaker": <breaker read> }`
-  - `GET /api/events` → Server Sent Events, one `data:` per relay event line
+  - `GET /api/state` → `{ "relay": <relay read>, "plant": <plant read>, "breaker": <breaker read>, "relay2": <relay2 read>|null, "breaker2": <breaker2 read>|null, "relay_b": <relay-b read>|null, "parts": {..} }`. `relay2` and `breaker2` exist on the sectionalised feeder, `relay_b` (the standby relay's node, `/dev/gridtrip/relay-b`) on a hot standby pair; each is `null` when its node does not exist, so a single relay system reads as before.
+  - `GET /api/events` → Server Sent Events, one `data:` per relay event line. When they exist, R2's stream (`/dev/gridtrip/events2`) and the standby relay's (`/dev/gridtrip/events-b`) are merged in, each line with `"src":"2"` or `"src":"b"` added as its first member (lines of the relay's own stream carry no `src`). Each stream has its own reader thread that reopens it every second while it is missing, so an absent or restarting relay never holds up the poll loop; only the relay's own stream counts for `parts.events`. Relay a and relay b of a pair report the same protection events; a client keeps one of each (same `t_ns`, `type`, `phase`, `element`).
   - `GET /api/records` → list; `GET /api/records/<name>` → parsed COMTRADE as JSON `{t_us:[..], ia:[..], ib:[..], ic:[..], trip:[..], brk:[..]}`
   - `POST /api/plant` body `{"cmd":"fault 3PH 0.5 0 0 temp"}` → write to `/dev/gridtrip/plant`
   - `POST /api/relay` body `{"cmd":"set pickup51_a 400"}` or `reset_lockout` → write to `/dev/gridtrip/relay`
