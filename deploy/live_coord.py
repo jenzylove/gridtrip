@@ -217,6 +217,14 @@ def op(e):
     return e.get("operate_ms") if e else None
 
 
+def timed(e):
+    """Operate time minus the time the relay held its measurement (no element
+    timed while a QEMU host stall left gaps in the samples): what it timed."""
+    if not e or e.get("operate_ms") is None:
+        return None
+    return round(e["operate_ms"] - (e.get("held_ms") or 0.0), 2)
+
+
 def s_beyond(t, ev1, ev2):
     def done(t, e1, e2):
         if not has(e2, "BREAKER_OPEN"):
@@ -236,7 +244,7 @@ def s_beyond(t, ev1, ev2):
         ok &= check(c, "load before Q2 keeps its current: CT1 within 10 % of the tap load and above 100 A",
                     min(p["i_rms"]) > 100 and abs(max(p["i_rms"]) - max(q2["tap_i_rms"])) < 0.1 * max(q2["tap_i_rms"]))
         ok &= check(c, "the permanent fault is still on the dead section", p["fault_active"] and q2["fault_side"] == "beyond_q2")
-        return ok, c, {"r2_operate_ms": op(tr2), "r2_element": tr2["element"] if tr2 else None,
+        return ok, c, {"r2_operate_ms": op(tr2), "r2_timed_ms": timed(tr2), "r2_element": tr2["element"] if tr2 else None,
                        "ct1_after_a": p["i_rms"], "tap_i_rms_a": q2["tap_i_rms"], "ct2_after_a": q2["i_rms"]}
     return run(t, ev1, ev2, "beyond_q2_r2_only",
                "Permanent AG fault at 7.5 km, beyond Q2: R2 trips, Q2 opens, only the far section goes dark; R1 picks up and resets; the load before Q2 keeps its supply",
@@ -279,14 +287,16 @@ def s_jammed(t, ev1, ev2):
         ok &= check(c, f"R1 operated at least {MARGIN_MS:.0f} ms after R2 (grading margin)", m is not None and m >= MARGIN_MS)
         ok &= check(c, "feeder dead: CT1 and CT2 below 5 A", max(p["i_rms"]) < 5 and max(p["q2"]["i_rms"]) < 5)
         ok &= check(c, "no breaker failure trip of the source breaker", not has(e1, "BF_TRIP") and p["up_closed"])
+        mt = round(timed(tr1) - timed(tr2), 2) if timed(tr1) is not None and timed(tr2) is not None else None
         return ok, c, {"r1_operate_ms": op(tr1), "r2_operate_ms": op(tr2), "margin_ms": m,
+                       "r1_timed_ms": timed(tr1), "r2_timed_ms": timed(tr2), "margin_timed_ms": mt,
                        "r1_element": tr1["element"] if tr1 else None, "r2_element": tr2["element"] if tr2 else None}
     return run(t, ev1, ev2, "q2_jammed_r1_backup",
                "Q2 jammed, permanent AG fault at 7.5 km: R2 trips but Q2 stays shut; R1 backs up after the grading margin and trips Q1",
                [("plant", "jam 1 q2"), ("plant", FAULT_BEYOND)], done, judge, 8, settle=1.0)
 
 
-def s_r2_out(t, ev1, ifname, r2_normal_ms):
+def s_r2_out(t, ev1, ifname, r2_normal_ms, r2_normal_timed):
     # stop only R2's process (SIGTERM, clean shutdown): R1 keeps running untouched
     _, killed, _ = t.sh("for p in $(pidin -F '%a %A' | grep 'gt-relay' | grep -- '-n 2' | awk '{print $1}'); do kill $p && echo $p; done")
     wait_for(lambda: "relay2" not in t.sh("ls /dev/gridtrip")[1].split(), 10)
@@ -305,7 +315,9 @@ def s_r2_out(t, ev1, ifname, r2_normal_ms):
         ok &= check(c, "R1 backed up: tripped and Q1 open", tr1 is not None and not p["own_closed"])
         ok &= check(c, f"R1 operated at least {MARGIN_MS:.0f} ms after R2's operate time in beyond_q2", m is not None and m >= MARGIN_MS)
         ok &= check(c, "feeder dead: CT1 and CT2 below 5 A", max(p["i_rms"]) < 5 and max(p["q2"]["i_rms"]) < 5)
-        return ok, c, {"r2_pid_stopped": killed.strip(), "r1_operate_ms": op(tr1), "r2_operate_ms_in_beyond_q2": r2_normal_ms, "margin_vs_beyond_q2_ms": m,
+        mt = round(timed(tr1) - r2_normal_timed, 2) if timed(tr1) is not None and r2_normal_timed is not None else None
+        return ok, c, {"r2_pid_stopped": killed.strip(), "r1_timed_ms": timed(tr1), "r2_timed_ms_in_beyond_q2": r2_normal_timed,
+                       "margin_timed_vs_beyond_q2_ms": mt, "r1_operate_ms": op(tr1), "r2_operate_ms_in_beyond_q2": r2_normal_ms, "margin_vs_beyond_q2_ms": m,
                        "r1_element": tr1["element"] if tr1 else None}
     res = run(t, ev1b, None, "r2_out_r1_backup",
               "R2's process stopped, permanent AG fault at 7.5 km: nothing trips Q2; R1 backs up on its own curve",
@@ -346,7 +358,7 @@ def main():
             print(f"      {res['why']}", flush=True)
     r2_normal = results[0].get("r2_operate_ms")
     ev2.stop()
-    res, ev1 = s_r2_out(t, ev1, a.ifname, r2_normal)
+    res, ev1 = s_r2_out(t, ev1, a.ifname, r2_normal, results[0].get("r2_timed_ms"))
     results.append(res)
     print(f"{'PASS' if res['pass'] else 'FAIL'}  {res['name']}", flush=True)
     for ch in res.get("checks", []):
@@ -362,7 +374,8 @@ def main():
     print()
     for r in results:
         print(f"{r['name']:24} {'PASS' if r['pass'] else 'FAIL'}  R1 {r.get('r1_operate_ms')} ms  R2 {r.get('r2_operate_ms', r.get('r2_operate_ms_in_beyond_q2'))} ms  "
-              f"margin {r.get('margin_ms', r.get('margin_vs_beyond_q2_ms'))} ms (model time)")
+              f"margin {r.get('margin_ms', r.get('margin_vs_beyond_q2_ms'))} ms, timed (minus held) "
+              f"{r.get('margin_timed_ms', r.get('margin_timed_vs_beyond_q2_ms'))} ms (model time)")
     p = s["plant"]
     print(f"Plant{lab}: {p['samples']} samples, late {p['late_samples']}, p99 {p['p99_late_us']} us, skipped {p['skipped']}, "
           f"SV frames {p['sv_frames']} + {p['q2']['sv_frames']} (GTMU02)")
@@ -370,11 +383,15 @@ def main():
 
     margins = [r.get("margin_ms") for r in results if r.get("margin_ms") is not None] + \
               [r.get("margin_vs_beyond_q2_ms") for r in results if r.get("margin_vs_beyond_q2_ms") is not None]
+    tms = [r.get("margin_timed_ms") for r in results if r.get("margin_timed_ms") is not None] + \
+          [r.get("margin_timed_vs_beyond_q2_ms") for r in results if r.get("margin_timed_vs_beyond_q2_ms") is not None]
     doc = {
         "generated": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
         "target": {"uname": uname.strip(), "processes": procs.strip().splitlines(), "processes_at_end": procs_end.strip().splitlines()},
         "timing_note": ("Operate times and the grading margin are model time (the relays' sample clock, from the plant's fault "
-                        "inception to the trip) and do not depend on the host. All wall clock numbers (sample lateness, sample to "
+                        "inception to the trip) and do not depend on the host, except that a host stall which leaves a gap in the "
+                        "samples makes the relay hold (no element times during a hold, as a real relay on missing data): "
+                        "held_ms per trip, and *_timed_ms = operate minus held, the time actually timed. All wall clock numbers (sample lateness, sample to "
                         "GOOSE) were measured on QNX 8.0 under QEMU/KVM nested inside WSL2: emulated, not hardware results.")
         if a.emulated == "yes" else "Measured on hardware.",
         "feeder": {"q2_location": s0["plant"]["q2"]["location"] if s0["plant"].get("q2") else None,
@@ -383,7 +400,8 @@ def main():
         "settings": {"R1": s0["relay"]["settings"], "R2": s0["relay2"]["settings"]},
         "grading_margin_required_ms": MARGIN_MS,
         "summary": {"pass": sum(1 for r in results if r["pass"]), "fail": sum(1 for r in results if not r["pass"]),
-                    "total": len(results), "min_margin_ms": min(margins) if margins else None},
+                    "total": len(results), "min_margin_ms": min(margins) if margins else None,
+                    "min_margin_timed_ms": min(tms) if tms else None},
         "scenarios": results,
         "end_state": {
             "healthy_again": end is not None,

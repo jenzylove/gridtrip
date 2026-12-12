@@ -1,0 +1,1172 @@
+{
+ "generated": "2026-12-12T23:25:54+01:00",
+ "target": {
+  "uname": "QNX noname 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64\nCPU:X86_64 Release:8.0.0  FreeMem:1819MB/2047MB BootTime:Dec 12 22:16:43 UTC 2026\nProcesses: 27, Threads: 169",
+  "processes": [
+   "gt-plant           ./gt-plant -i vtnet0 -Q 0.5 -s -a 8 -b 400 ",
+   "gt-relay           ./gt-relay -i vtnet0 -k ",
+   "gt-relay           ./gt-relay -i vtnet0 -n 2 ",
+   "gt-breaker         ./gt-breaker -i vtnet0 ",
+   "gt-breaker         ./gt-breaker -i vtnet0 -n 2"
+  ],
+  "processes_at_end": [
+   "gt-plant           ./gt-plant -i vtnet0 -Q 0.5 -s -a 8 -b 400 ",
+   "gt-relay           ./gt-relay -i vtnet0 -k ",
+   "gt-breaker         ./gt-breaker -i vtnet0 ",
+   "gt-breaker         ./gt-breaker -i vtnet0 -n 2 ",
+   "gt-relay           ./gt-relay -i vtnet0 -n 2"
+  ]
+ },
+ "timing_note": "Operate times and the grading margin are model time (the relays' sample clock, from the plant's fault inception to the trip) and do not depend on the host, except that a host stall which leaves a gap in the samples makes the relay hold (no element times during a hold, as a real relay on missing data): held_ms per trip, and *_timed_ms = operate minus held, the time actually timed. All wall clock numbers (sample lateness, sample to GOOSE) were measured on QNX 8.0 under QEMU/KVM nested inside WSL2: emulated, not hardware results.",
+ "feeder": {
+  "q2_location": 0.5,
+  "tap_load_mva": 2.5,
+  "load_mva_beyond_q2": 2.5
+ },
+ "settings": {
+  "R1": {
+   "en50": 1,
+   "pickup50_a": 3000.0,
+   "delay50_ns": 0,
+   "en51": 1,
+   "pickup51_a": 400.0,
+   "curve": "SI",
+   "tms": 0.125,
+   "en_inrush": 1,
+   "h2_ratio": 0.15,
+   "inrush_blocks_50": 0,
+   "en50bf": 1,
+   "bf_current_a": 120.0,
+   "bf_time_ns": 150000000,
+   "en79": 0,
+   "shots": 2,
+   "dead_ns": [
+    500000000,
+    5000000000,
+    15000000000,
+    30000000000
+   ],
+   "reclaim_ns": 10000000000,
+   "reset51_ns": 40000000
+  },
+  "R2": {
+   "en50": 1,
+   "pickup50_a": 1500.0,
+   "delay50_ns": 0,
+   "en51": 1,
+   "pickup51_a": 250.0,
+   "curve": "SI",
+   "tms": 0.05,
+   "en_inrush": 1,
+   "h2_ratio": 0.15,
+   "inrush_blocks_50": 0,
+   "en50bf": 0,
+   "bf_current_a": 120.0,
+   "bf_time_ns": 150000000,
+   "en79": 0,
+   "shots": 2,
+   "dead_ns": [
+    500000000,
+    5000000000,
+    15000000000,
+    30000000000
+   ],
+   "reclaim_ns": 10000000000,
+   "reset51_ns": 40000000
+  }
+ },
+ "grading_margin_required_ms": 300.0,
+ "summary": {
+  "pass": 4,
+  "fail": 0,
+  "total": 4,
+  "min_margin_ms": 597.0,
+  "min_margin_timed_ms": 597.0
+ },
+ "scenarios": [
+  {
+   "name": "beyond_q2_r2_only",
+   "description": "Permanent AG fault at 7.5 km, beyond Q2: R2 trips, Q2 opens, only the far section goes dark; R1 picks up and resets; the load before Q2 keeps its supply",
+   "commands": [
+    "plant: fault AG 0.75 0 0 perm"
+   ],
+   "pass": true,
+   "condition_reached": true,
+   "waited_s": 2.63,
+   "checks": [
+    {
+     "check": "R2 tripped",
+     "ok": true
+    },
+    {
+     "check": "R1 did not trip",
+     "ok": true
+    },
+    {
+     "check": "R1 saw the fault current (picked up) and reset",
+     "ok": true
+    },
+    {
+     "check": "Q2 open (plant and Q2's breaker IED), Q1 closed",
+     "ok": true
+    },
+    {
+     "check": "section beyond Q2 dead: CT2 below 5 A",
+     "ok": true
+    },
+    {
+     "check": "load before Q2 keeps its current: CT1 within 10 % of the tap load and above 100 A",
+     "ok": true
+    },
+    {
+     "check": "the permanent fault is still on the dead section",
+     "ok": true
+    }
+   ],
+   "trips": [
+    {
+     "relay": "R2",
+     "type": "TRIP",
+     "element": "51",
+     "phase": "A",
+     "i_a": 1058.7,
+     "operate_ms_model_time": 260.25,
+     "held_ms": 0.0,
+     "sample_to_goose_us_emulated": 604.8
+    }
+   ],
+   "events_r1": [
+    {
+     "t_ns": 12502000000,
+     "type": "PICKUP",
+     "element": "51",
+     "phase": "A",
+     "i_a": 1254.6
+    },
+    {
+     "t_ns": 12797250000,
+     "type": "DROPOUT",
+     "element": "51",
+     "phase": "A",
+     "i_a": 993.1
+    },
+    {
+     "t_ns": 12921750000,
+     "type": "RECORD",
+     "name": "20261212-222527-1"
+    }
+   ],
+   "events_r2": [
+    {
+     "t_ns": 12501750000,
+     "type": "PICKUP",
+     "element": "51",
+     "phase": "A",
+     "i_a": 1175.4
+    },
+    {
+     "t_ns": 12740250000,
+     "type": "TRIP",
+     "element": "51",
+     "phase": "A",
+     "i_a": 1058.7,
+     "sample_to_goose_us": 604.8,
+     "t_fault_ns": 12480000000,
+     "operate_ms": 260.25,
+     "held_ms": 0.0
+    },
+    {
+     "t_ns": 12784000000,
+     "type": "BREAKER_OPEN",
+     "element": "",
+     "phase": null,
+     "i_a": 0.0
+    },
+    {
+     "t_ns": 12809500000,
+     "type": "DROPOUT",
+     "element": "51",
+     "phase": "A",
+     "i_a": 225.1
+    },
+    {
+     "t_ns": 12810750000,
+     "type": "FAULT_CLEARED",
+     "element": "",
+     "phase": null,
+     "i_a": 118.9
+    },
+    {
+     "t_ns": 13229750000,
+     "type": "RECORD",
+     "name": "20261212-222527-1"
+    }
+   ],
+   "final": {
+    "plant": {
+     "own_closed": 1,
+     "up_closed": 1,
+     "jammed": 0,
+     "fault_active": 1,
+     "i_rms": [
+      125.6,
+      125.5,
+      125.4
+     ],
+     "fault": {
+      "type": "AG",
+      "location": 0.75,
+      "rf_ohm": 0.0,
+      "permanent": 1
+     },
+     "q2": {
+      "location": 0.5,
+      "closed": 0,
+      "jammed": 0,
+      "i_rms": [
+       0.5,
+       0.5,
+       0.5
+      ],
+      "v_rms": [
+       6068.4,
+       6068.4,
+       6068.4
+      ],
+      "tap_i_rms": [
+       125.4,
+       125.4,
+       125.4
+      ],
+      "tap_load_mva": 2.5,
+      "fault_side": "beyond_q2",
+      "sv_frames": 7387,
+      "breaker_link": 1
+     }
+    },
+    "relay": {
+     "trip": 0,
+     "bf_trip": 0,
+     "i_rms": [
+      125.4,
+      125.4,
+      125.4
+     ],
+     "trips": 0,
+     "picked50": [
+      0,
+      0,
+      0
+     ],
+     "picked51": [
+      0,
+      0,
+      0
+     ]
+    },
+    "breaker": {
+     "own_closed": 1,
+     "up_closed": 1,
+     "ops": {
+      "open_own": 0,
+      "close_own": 0,
+      "open_upstream": 0,
+      "close_upstream": 0,
+      "failed": 0
+     }
+    },
+    "breaker2": {
+     "own_closed": 0,
+     "up_closed": 1,
+     "jammed": 0,
+     "ops": {
+      "open_own": 1,
+      "close_own": 0,
+      "open_upstream": 0,
+      "close_upstream": 0,
+      "failed": 0
+     }
+    },
+    "relay2": {
+     "trip": 0,
+     "i_rms": [
+      0.0,
+      0.2,
+      0.0
+     ],
+     "trips": 1,
+     "picked50": [
+      0,
+      0,
+      0
+     ],
+     "picked51": [
+      0,
+      0,
+      0
+     ]
+    }
+   },
+   "r2_operate_ms": 260.25,
+   "r2_timed_ms": 260.25,
+   "r2_element": "51",
+   "ct1_after_a": [
+    125.6,
+    125.5,
+    125.4
+   ],
+   "tap_i_rms_a": [
+    125.4,
+    125.4,
+    125.4
+   ],
+   "ct2_after_a": [
+    0.5,
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "name": "before_q2_r1_only",
+   "description": "Permanent three phase fault at 3 km, between Q1 and Q2: only R1 sees fault current and trips Q1; R2 sees its load fall away",
+   "commands": [
+    "plant: fault 3PH 0.3 0 0 perm"
+   ],
+   "pass": true,
+   "condition_reached": true,
+   "waited_s": 2.43,
+   "checks": [
+    {
+     "check": "R1 tripped",
+     "ok": true
+    },
+    {
+     "check": "R2 did not trip",
+     "ok": true
+    },
+    {
+     "check": "Q1 open, Q2 still closed",
+     "ok": true
+    },
+    {
+     "check": "whole feeder dead: CT1 and CT2 below 5 A",
+     "ok": true
+    },
+    {
+     "check": "fault was before Q2",
+     "ok": true
+    }
+   ],
+   "trips": [
+    {
+     "relay": "R1",
+     "type": "TRIP",
+     "element": "50",
+     "phase": "B",
+     "i_a": 3032.5,
+     "operate_ms_model_time": 15.5,
+     "held_ms": 0.0,
+     "sample_to_goose_us_emulated": 793.3
+    }
+   ],
+   "events_r1": [
+    {
+     "t_ns": 17435500000,
+     "type": "PICKUP",
+     "element": "50",
+     "phase": "B",
+     "i_a": 3032.5
+    },
+    {
+     "t_ns": 17435500000,
+     "type": "TRIP",
+     "element": "50",
+     "phase": "B",
+     "i_a": 3032.5,
+     "sample_to_goose_us": 793.3,
+     "t_fault_ns": 17420000000,
+     "operate_ms": 15.5,
+     "held_ms": 0.0
+    },
+    {
+     "t_ns": 17437500000,
+     "type": "PICKUP",
+     "element": "50",
+     "phase": "A",
+     "i_a": 3016.1
+    },
+    {
+     "t_ns": 17440250000,
+     "type": "PICKUP",
+     "element": "50",
+     "phase": "C",
+     "i_a": 3061.9
+    },
+    {
+     "t_ns": 17441000000,
+     "type": "PICKUP",
+     "element": "51",
+     "phase": "B",
+     "i_a": 3647.4
+    },
+    {
+     "t_ns": 17441000000,
+     "type": "PICKUP",
+     "element": "51",
+     "phase": "C",
+     "i_a": 3242.3
+    },
+    {
+     "t_ns": 17441500000,
+     "type": "PICKUP",
+     "element": "51",
+     "phase": "A",
+     "i_a": 3948.0
+    },
+    {
+     "t_ns": 17480000000,
+     "type": "BREAKER_OPEN",
+     "element": "",
+     "phase": null,
+     "i_a": 0.0
+    },
+    {
+     "t_ns": 17484750000,
+     "type": "DROPOUT",
+     "element": "50",
+     "phase": "B",
+     "i_a": 2826.4
+    },
+    {
+     "t_ns": 17488500000,
+     "type": "DROPOUT",
+     "element": "50",
+     "phase": "A",
+     "i_a": 2763.8
+    },
+    {
+     "t_ns": 17490750000,
+     "type": "DROPOUT",
+     "element": "50",
+     "phase": "C",
+     "i_a": 2797.2
+    },
+    {
+     "t_ns": 17497250000,
+     "type": "DROPOUT",
+     "element": "51",
+     "phase": "B",
+     "i_a": 368.0
+    },
+    {
+     "t_ns": 17501250000,
+     "type": "DROPOUT",
+     "element": "51",
+     "phase": "A",
+     "i_a": 357.2
+    },
+    {
+     "t_ns": 17503500000,
+     "type": "DROPOUT",
+     "element": "51",
+     "phase": "C",
+     "i_a": 362.3
+    },
+    {
+     "t_ns": 17505000000,
+     "type": "FAULT_CLEARED",
+     "element": "",
+     "phase": null,
+     "i_a": 119.2
+    },
+    {
+     "t_ns": 17927750000,
+     "type": "RECORD",
+     "name": "20261212-222532-2"
+    }
+   ],
+   "events_r2": [],
+   "final": {
+    "plant": {
+     "own_closed": 0,
+     "up_closed": 1,
+     "jammed": 0,
+     "fault_active": 1,
+     "i_rms": [
+      0.6,
+      0.5,
+      0.5
+     ],
+     "fault": {
+      "type": "3PH",
+      "location": 0.3,
+      "rf_ohm": 0.0,
+      "permanent": 1
+     },
+     "q2": {
+      "location": 0.5,
+      "closed": 1,
+      "jammed": 0,
+      "i_rms": [
+       0.5,
+       0.5,
+       0.5
+      ],
+      "v_rms": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "tap_i_rms": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "tap_load_mva": 2.5,
+      "fault_side": "before_q2",
+      "sv_frames": 9749,
+      "breaker_link": 1
+     }
+    },
+    "relay": {
+     "trip": 0,
+     "bf_trip": 0,
+     "i_rms": [
+      0.1,
+      0.1,
+      0.1
+     ],
+     "trips": 1,
+     "picked50": [
+      0,
+      0,
+      0
+     ],
+     "picked51": [
+      0,
+      0,
+      0
+     ]
+    },
+    "breaker": {
+     "own_closed": 0,
+     "up_closed": 1,
+     "ops": {
+      "open_own": 1,
+      "close_own": 0,
+      "open_upstream": 0,
+      "close_upstream": 0,
+      "failed": 0
+     }
+    },
+    "breaker2": {
+     "own_closed": 1,
+     "up_closed": 0,
+     "jammed": 0,
+     "ops": {
+      "open_own": 1,
+      "close_own": 0,
+      "open_upstream": 0,
+      "close_upstream": 0,
+      "failed": 0
+     }
+    },
+    "relay2": {
+     "trip": 0,
+     "i_rms": [
+      0.1,
+      0.1,
+      0.2
+     ],
+     "trips": 1,
+     "picked50": [
+      0,
+      0,
+      0
+     ],
+     "picked51": [
+      0,
+      0,
+      0
+     ]
+    }
+   },
+   "r1_operate_ms": 15.5,
+   "r1_element": "50"
+  },
+  {
+   "name": "q2_jammed_r1_backup",
+   "description": "Q2 jammed, permanent AG fault at 7.5 km: R2 trips but Q2 stays shut; R1 backs up after the grading margin and trips Q1",
+   "commands": [
+    "plant: jam 1 q2",
+    "plant: fault AG 0.75 0 0 perm"
+   ],
+   "pass": true,
+   "condition_reached": true,
+   "waited_s": 3.62,
+   "checks": [
+    {
+     "check": "R2 tripped",
+     "ok": true
+    },
+    {
+     "check": "Q2 did not open (jammed)",
+     "ok": true
+    },
+    {
+     "check": "R1 backed up: tripped and Q1 open",
+     "ok": true
+    },
+    {
+     "check": "R1 operated at least 300 ms after R2 (grading margin)",
+     "ok": true
+    },
+    {
+     "check": "feeder dead: CT1 and CT2 below 5 A",
+     "ok": true
+    },
+    {
+     "check": "no breaker failure trip of the source breaker",
+     "ok": true
+    }
+   ],
+   "trips": [
+    {
+     "relay": "R1",
+     "type": "TRIP",
+     "element": "51",
+     "phase": "A",
+     "i_a": 1127.1,
+     "operate_ms_model_time": 857.25,
+     "held_ms": 0.0,
+     "sample_to_goose_us_emulated": 1059.4
+    },
+    {
+     "relay": "R2",
+     "type": "TRIP",
+     "element": "51",
+     "phase": "A",
+     "i_a": 1058.8,
+     "operate_ms_model_time": 260.25,
+     "held_ms": 0.0,
+     "sample_to_goose_us_emulated": 1089.8
+    }
+   ],
+   "events_r1": [
+    {
+     "t_ns": 23302000000,
+     "type": "PICKUP",
+     "element": "51",
+     "phase": "A",
+     "i_a": 1254.7
+    },
+    {
+     "t_ns": 23723750000,
+     "type": "RECORD",
+     "name": "20261212-222537-3"
+    },
+    {
+     "t_ns": 24137250000,
+     "type": "TRIP",
+     "element": "51",
+     "phase": "A",
+     "i_a": 1127.1,
+     "sample_to_goose_us": 1059.4,
+     "t_fault_ns": 23280000000,
+     "operate_ms": 857.25,
+     "held_ms": 0.0
+    },
+    {
+     "t_ns": 24180000000,
+     "type": "BREAKER_OPEN",
+     "element": "",
+     "phase": null,
+     "i_a": 0.0
+    },
+    {
+     "t_ns": 24198000000,
+     "type": "DROPOUT",
+     "element": "51",
+     "phase": "A",
+     "i_a": 366.0
+    },
+    {
+     "t_ns": 24200750000,
+     "type": "FAULT_CLEARED",
+     "element": "",
+     "phase": null,
+     "i_a": 110.3
+    },
+    {
+     "t_ns": 24613750000,
+     "type": "RECORD",
+     "name": "20261212-222538-4"
+    }
+   ],
+   "events_r2": [
+    {
+     "t_ns": 23301750000,
+     "type": "PICKUP",
+     "element": "51",
+     "phase": "A",
+     "i_a": 1175.4
+    },
+    {
+     "t_ns": 23540250000,
+     "type": "TRIP",
+     "element": "51",
+     "phase": "A",
+     "i_a": 1058.8,
+     "sample_to_goose_us": 1089.8,
+     "t_fault_ns": 23280000000,
+     "operate_ms": 260.25,
+     "held_ms": 0.0
+    },
+    {
+     "t_ns": 23967750000,
+     "type": "RECORD",
+     "name": "20261212-222538-2"
+    },
+    {
+     "t_ns": 24186750000,
+     "type": "DROPOUT",
+     "element": "51",
+     "phase": "A",
+     "i_a": 965.2
+    },
+    {
+     "t_ns": 24201000000,
+     "type": "FAULT_CLEARED",
+     "element": "",
+     "phase": null,
+     "i_a": 106.0
+    }
+   ],
+   "final": {
+    "plant": {
+     "own_closed": 0,
+     "up_closed": 1,
+     "jammed": 0,
+     "fault_active": 1,
+     "i_rms": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "fault": {
+      "type": "AG",
+      "location": 0.75,
+      "rf_ohm": 0.0,
+      "permanent": 1
+     },
+     "q2": {
+      "location": 0.5,
+      "closed": 1,
+      "jammed": 1,
+      "i_rms": [
+       0.5,
+       0.5,
+       0.5
+      ],
+      "v_rms": [
+       0.0,
+       0.3,
+       0.3
+      ],
+      "tap_i_rms": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "tap_load_mva": 2.5,
+      "fault_side": "beyond_q2",
+      "sv_frames": 13049,
+      "breaker_link": 1
+     }
+    },
+    "relay": {
+     "trip": 0,
+     "bf_trip": 0,
+     "i_rms": [
+      0.1,
+      0.1,
+      0.0
+     ],
+     "trips": 2,
+     "picked50": [
+      0,
+      0,
+      0
+     ],
+     "picked51": [
+      0,
+      0,
+      0
+     ]
+    },
+    "breaker": {
+     "own_closed": 0,
+     "up_closed": 1,
+     "ops": {
+      "open_own": 2,
+      "close_own": 0,
+      "open_upstream": 0,
+      "close_upstream": 0,
+      "failed": 0
+     }
+    },
+    "breaker2": {
+     "own_closed": 1,
+     "up_closed": 0,
+     "jammed": 1,
+     "ops": {
+      "open_own": 2,
+      "close_own": 0,
+      "open_upstream": 0,
+      "close_upstream": 0,
+      "failed": 0
+     }
+    },
+    "relay2": {
+     "trip": 1,
+     "i_rms": [
+      0.1,
+      0.1,
+      0.0
+     ],
+     "trips": 2,
+     "picked50": [
+      0,
+      0,
+      0
+     ],
+     "picked51": [
+      0,
+      0,
+      0
+     ]
+    }
+   },
+   "r1_operate_ms": 857.25,
+   "r2_operate_ms": 260.25,
+   "margin_ms": 597.0,
+   "r1_timed_ms": 857.25,
+   "r2_timed_ms": 260.25,
+   "margin_timed_ms": 597.0,
+   "r1_element": "51",
+   "r2_element": "51"
+  },
+  {
+   "name": "r2_out_r1_backup",
+   "description": "R2's process stopped, permanent AG fault at 7.5 km: nothing trips Q2; R1 backs up on its own curve",
+   "commands": [
+    "plant: fault AG 0.75 0 0 perm"
+   ],
+   "pass": true,
+   "condition_reached": true,
+   "waited_s": 3.06,
+   "checks": [
+    {
+     "check": "R2 out of service (no /dev/gridtrip/relay2)",
+     "ok": true
+    },
+    {
+     "check": "R1 backed up: tripped and Q1 open",
+     "ok": true
+    },
+    {
+     "check": "R1 operated at least 300 ms after R2's operate time in beyond_q2",
+     "ok": true
+    },
+    {
+     "check": "feeder dead: CT1 and CT2 below 5 A",
+     "ok": true
+    }
+   ],
+   "trips": [
+    {
+     "relay": "R1",
+     "type": "TRIP",
+     "element": "51",
+     "phase": "A",
+     "i_a": 1127.0,
+     "operate_ms_model_time": 857.25,
+     "held_ms": 0.0,
+     "sample_to_goose_us_emulated": 974.9
+    }
+   ],
+   "events_r1": [
+    {
+     "t_ns": 29562000000,
+     "type": "PICKUP",
+     "element": "51",
+     "phase": "A",
+     "i_a": 1254.7
+    },
+    {
+     "t_ns": 29973750000,
+     "type": "RECORD",
+     "name": "20261212-222544-5"
+    },
+    {
+     "t_ns": 30397250000,
+     "type": "TRIP",
+     "element": "51",
+     "phase": "A",
+     "i_a": 1127.0,
+     "sample_to_goose_us": 974.9,
+     "t_fault_ns": 29540000000,
+     "operate_ms": 857.25,
+     "held_ms": 0.0
+    },
+    {
+     "t_ns": 30440000000,
+     "type": "BREAKER_OPEN",
+     "element": "",
+     "phase": null,
+     "i_a": 0.0
+    },
+    {
+     "t_ns": 30458000000,
+     "type": "DROPOUT",
+     "element": "51",
+     "phase": "A",
+     "i_a": 366.2
+    },
+    {
+     "t_ns": 30460750000,
+     "type": "FAULT_CLEARED",
+     "element": "",
+     "phase": null,
+     "i_a": 110.3
+    },
+    {
+     "t_ns": 30873750000,
+     "type": "RECORD",
+     "name": "20261212-222545-6"
+    }
+   ],
+   "events_r2": [],
+   "final": {
+    "plant": {
+     "own_closed": 0,
+     "up_closed": 1,
+     "jammed": 0,
+     "fault_active": 1,
+     "i_rms": [
+      0.5,
+      0.6,
+      0.5
+     ],
+     "fault": {
+      "type": "AG",
+      "location": 0.75,
+      "rf_ohm": 0.0,
+      "permanent": 1
+     },
+     "q2": {
+      "location": 0.5,
+      "closed": 1,
+      "jammed": 0,
+      "i_rms": [
+       0.5,
+       0.5,
+       0.5
+      ],
+      "v_rms": [
+       0.0,
+       0.3,
+       0.3
+      ],
+      "tap_i_rms": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "tap_load_mva": 2.5,
+      "fault_side": "beyond_q2",
+      "sv_frames": 16136,
+      "breaker_link": 1
+     }
+    },
+    "relay": {
+     "trip": 0,
+     "bf_trip": 0,
+     "i_rms": [
+      0.1,
+      0.1,
+      0.0
+     ],
+     "trips": 3,
+     "picked50": [
+      0,
+      0,
+      0
+     ],
+     "picked51": [
+      0,
+      0,
+      0
+     ]
+    },
+    "breaker": {
+     "own_closed": 0,
+     "up_closed": 1,
+     "ops": {
+      "open_own": 3,
+      "close_own": 0,
+      "open_upstream": 0,
+      "close_upstream": 0,
+      "failed": 0
+     }
+    },
+    "breaker2": {
+     "own_closed": 1,
+     "up_closed": 0,
+     "jammed": 0,
+     "ops": {
+      "open_own": 2,
+      "close_own": 0,
+      "open_upstream": 0,
+      "close_upstream": 0,
+      "failed": 0
+     }
+    }
+   },
+   "r2_pid_stopped": "7159830",
+   "r1_timed_ms": 857.25,
+   "r2_timed_ms_in_beyond_q2": 260.25,
+   "margin_timed_vs_beyond_q2_ms": 597.0,
+   "r1_operate_ms": 857.25,
+   "r2_operate_ms_in_beyond_q2": 260.25,
+   "margin_vs_beyond_q2_ms": 597.0,
+   "r1_element": "51"
+  }
+ ],
+ "end_state": {
+  "healthy_again": true,
+  "plant_timing_emulated": {
+   "samples": 157320,
+   "late_samples": 118702,
+   "max_late_us": 63106.1,
+   "p50_late_us": 3585,
+   "p99_late_us": 5000,
+   "p999_late_us": 5000,
+   "skipped": 0,
+   "sv_frames": 19665,
+   "timing_us": {
+    "wake": {
+     "p50": 1,
+     "p99": 5000,
+     "max": 50620.8
+    },
+    "step": {
+     "p50": 3,
+     "p99": 145,
+     "max": 11620.7
+    },
+    "sv_send": {
+     "p50": 1240,
+     "p99": 5000,
+     "max": 34978.1
+    }
+   }
+  },
+  "plant_q2": {
+   "location": 0.5,
+   "closed": 1,
+   "jammed": 0,
+   "i_rms": [
+    115.3,
+    115.4,
+    115.5
+   ],
+   "v_rms": [
+    5813.5,
+    5813.5,
+    5813.5
+   ],
+   "tap_i_rms": [
+    120.1,
+    120.1,
+    120.1
+   ],
+   "tap_load_mva": 2.5,
+   "fault_side": null,
+   "sv_frames": 19665,
+   "breaker_link": 1
+  },
+  "relay_sv": {
+   "frames": 156648,
+   "lost": 0,
+   "late": 14137,
+   "dup": 0,
+   "gap_max_us": 64758.5,
+   "gaps": 0,
+   "gaps_unfilled": 0,
+   "dft_holes": 0,
+   "q_invalid": 0,
+   "valid": 1,
+   "holds": 0,
+   "held_ms": 0.0,
+   "bpf_received": 41628,
+   "bpf_dropped": 0
+  },
+  "relay2_sv": {
+   "frames": 26824,
+   "lost": 0,
+   "late": 2448,
+   "dup": 0,
+   "gap_max_us": 8449.7,
+   "gaps": 0,
+   "gaps_unfilled": 0,
+   "dft_holes": 0,
+   "q_invalid": 0,
+   "valid": 1,
+   "holds": 0,
+   "held_ms": 0.0,
+   "bpf_received": 6242,
+   "bpf_dropped": 0
+  },
+  "relay_latency_us_emulated": {
+   "max": 2964.9,
+   "p99": 2965,
+   "p50": 794,
+   "n": 6
+  },
+  "relay2_latency_us_emulated": {
+   "max": 0.0,
+   "p99": 0,
+   "p50": 0,
+   "n": 0
+  },
+  "breaker": {
+   "ops": {
+    "open_own": 3,
+    "close_own": 0,
+    "open_upstream": 0,
+    "close_upstream": 0,
+    "failed": 0
+   },
+   "goose_to_plant_us": {
+    "max": 828.5,
+    "p99": 829,
+    "n": 3
+   }
+  },
+  "breaker2": {
+   "ops": {
+    "open_own": 2,
+    "close_own": 0,
+    "open_upstream": 0,
+    "close_upstream": 0,
+    "failed": 0
+   },
+   "goose_to_plant_us": {
+    "max": 95.7,
+    "p99": 96,
+    "n": 2
+   }
+  }
+ }
+}
