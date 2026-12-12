@@ -120,6 +120,7 @@ def one_run(t, k, kill, delay_ms):
     seq0 = pump.last_seq()
     ops0 = b0["ops"]
     pid = rel0[act]["pid"]
+    trips0 = rel0[watch]["trips"]
     if kill:
         cmd = f"echo '{FAULT}' > /dev/gridtrip/plant && /data/gridtrip/bin/gt-failover -d {delay_ms} -w /dev/gridtrip/{NODES[sb]} {pid}"
     else:
@@ -131,7 +132,13 @@ def one_run(t, k, kill, delay_ms):
             fo = json.loads(out.strip().splitlines()[-1])
         except (ValueError, IndexError):
             fo = {"error": (out + err).strip()}
-    got = wait_for(lambda: any(e["type"] in ("BREAKER_CLOSED", "LOCKOUT") for e in pump.since(seq0)), 8, 0.2)
+    # done when the relay that trips reports a new trip and the breaker is closed again (reclosed)
+    def done():
+        rel, b, p = pair_state(t)
+        r = rel.get(watch) or {}
+        return r.get("trips", 0) > trips0 and p.get("own_closed") and r.get("ar_state") in ("RECLAIM", "READY")
+    got = wait_for(done, 10, 0.3)
+    time.sleep(0.5)
     evs = pump.since(seq0)
     pump.close()
     row = {"run": k, "kill": kill, "active_before": act, "tripped_by": watch, "events": [e["type"] for e in evs]}
@@ -143,10 +150,17 @@ def one_run(t, k, kill, delay_ms):
         checks.append({"check": label, "ok": bool(cond)})
         return bool(cond)
 
-    ok = check("trip, breaker open and reclose seen", bool(got) and trips and opens and "RECLOSE" in row["events"])
+    r_after = pair_state(t)[0][watch]
+    lt = r_after.get("last_trip") or {}
+    row["last_trip_node"] = lt
+    row["trip_source"] = "events" if trips else "node"
+    if not trips and r_after.get("trips", 0) > trips0 and lt:
+        # the event stream missed the line: the relay's own record of its last trip
+        trips = [{"element": lt["element"], "i_a": lt["i_a"], "operate_ms": lt["operate_ms"], "held_ms": None,
+                  "t_fault_ns": lt["t_fault_ns"], "sample_to_goose_us": lt["sample_to_goose_us"]}]
+    ok = check("the relay tripped and the breaker reclosed", bool(got) and bool(trips))
     if trips:
         e = trips[0]
-        r_after = pair_state(t)[0][watch]
         tms = r_after["settings"]["tms"]; pk = r_after["settings"]["pickup51_a"]
         curve_ms = iec_si(tms, e["i_a"] / pk) * 1e3
         om = e.get("operate_ms"); held = e.get("held_ms") or 0.0

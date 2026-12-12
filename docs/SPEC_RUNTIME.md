@@ -13,6 +13,7 @@ Everything here runs on QNX 8.0 (x86_64 in QEMU, aarch64le on a Raspberry Pi 4).
 ## Source layout
 
 - `src/qnx/common/` shared helpers: `gt_rt.h` (priority, runmask, ClockCycles to ns), `gt_iec.h` (dataset and naming constants below), `gt_json.h` (tiny JSON writer, no allocation).
+- `src/qnx/failover/` `gt-keep` (restarts a process that dies) and `gt-failover` (kills a relay and times the standby's takeover).
 - `src/qnx/plant/`, `src/qnx/relay/`, `src/qnx/breaker/`, `src/qnx/panel/` one directory per process, binary names `gt-plant`, `gt-relay`, `gt-breaker`, `gt-panel`.
 - `web/` the front panel (static files, served by gt-panel; no CDN, fonts self hosted).
 - `deploy/` scripts: build for QNX, copy to target, start/stop, run the live scenario set.
@@ -26,6 +27,8 @@ Everything here runs on QNX 8.0 (x86_64 in QEMU, aarch64le on a Raspberry Pi 4).
 | SV | 9-2LE style, svID `GTMU01`, appId 0x4000, dst 01:0C:CD:04:00:01, VLAN prio 4, one ASDU per frame, smpCnt 0..3999, confRev 1, smpSynch 0. Dataset: IA, IB, IC, IN as INT32 in mA with quality (9-2LE order uses I first then V; we publish 4 currents and 4 voltages, voltages from the model, V in 10 mV units per 9-2LE). |
 | Relay GOOSE | goCbRef `GTRELAY01LD0/LLN0$GO$Trip`, appId 0x0001, dst 01:0C:CD:01:00:01, dataset: [Trip BOOLEAN, Close BOOLEAN, BFTrip BOOLEAN, Element INT32 (0,50,51,79), Lockout BOOLEAN] |
 | Breaker GOOSE | goCbRef `GTBRK01LD0/LLN0$GO$Pos`, appId 0x0002, dst 01:0C:CD:01:00:02, dataset: [OwnClosed BOOLEAN, UpstreamClosed BOOLEAN, Jammed BOOLEAN] |
+| Standby relay GOOSE | only with `gt-relay -R standby` (relay b of a hot standby pair), and only while it is the active relay: goCbRef `GTRELAY1BLD0/LLN0$GO$Trip`, appId 0x0011, dst 01:0C:CD:01:00:11, same dataset as the relay GOOSE |
+| GOOSE security trailer | with `-K <key file>` on gt-relay and gt-breaker: 28 bytes after the APDU, outside the header Length (see "GOOSE authentication") |
 | GOOSE retransmission | on change: stNum+1, then 2, 4, 8 ... ms up to 1000 ms heartbeat (IEC 61850-8-1 style); timeAllowedToLive 2000 ms |
 
 ## Common to the three IED processes
@@ -99,6 +102,51 @@ Opt in; without these flags every process behaves exactly as above. Started toge
 - **gt-breaker `-n 2`** is Q2's breaker IED: relay GOOSE GTRELAY02 in, position GOOSE `GTBRK02LD0/LLN0$GO$Pos` (appId 0x0004, dst 01:0C:CD:01:00:04) out, `/dev/gridtrip/breaker2`. Its own breaker is Q2 and its upstream breaker is Q1: Trip opens Q2, Close closes Q2, BFTrip (if R2's 50BF is enabled; it is off in the graded settings) opens Q1. `OwnClosed`, `UpstreamClosed` and `Jammed` in its GOOSE and in `breaker2` mean Q2, Q1 and Q2's mechanism. Operator writes as for `breaker` (`open_own`/`close_own` act on Q2, `close_upstream` on Q1).
 - **Choice: a second breaker IED process, not one gt-breaker for both.** Each breaker IED is its own XCBR with its own GOOSE subscription and position GOOSE, as at two separate sites; a failure of one leaves the other working, and the existing gt-breaker changes only by an instance table (`src/qnx/common/gt_inst.h`).
 - **gt-panel** `/api/state` adds `"relay2"` and `"breaker2"` (the node reads, or `null` when the nodes do not exist), so a front panel can draw Q2 and R2; the Q2 position, CT2 and tap load are in `plant.q2`.
+
+## Standby relay (hot standby pair)
+
+Opt in with `gt-relay -R primary|standby` (instance 1); without `-R` the relay behaves exactly as above. Started by `GT_STANDBY=1 deploy/start.sh`, proved by `GT_STANDBY_RUNS=10 deploy/live-scenarios.sh <ip>` (`deploy/live_standby.py`, evidence `evidence/live/<date>-standby.json`). Code: `src/qnx/relay/gt_relay_peer.c`.
+
+```
+                         ┌─▶ gt-relay -R primary  (relay a, CPU 3) ──GOOSE GTRELAY01, only while active──┐
+ gt-plant ──SV GTMU01────┤        ▲  QNX: WATCH held, heartbeat pulses, TAKEOVER  │                       ├─▶ gt-breaker
+                         └─▶ gt-relay -R standby  (relay b, CPU 1) ──GOOSE GTRELAY1B, only while active──┘
+```
+
+- **Design.** Both relays subscribe to the same SV stream and compute every protection element on every sample (hot standby), so the standby's 51 timer, 79 sequence and breaker failure timer are where the active relay's are. Only the active one publishes: the standby's GOOSE publisher is created silent (`gt_gpub_cfg_t.start_silent`), tracks the values every sample and sends nothing. Each relay has its own control block (a GTRELAY01, b GTRELAY1B), as two IEDs would; the breaker IED subscribes to both and keeps the edges of each apart (`relay_goose`, `relay_goose_b` in `/dev/gridtrip/breaker`), so it acts on whichever relay speaks. Why this and not both publishing with a role flag: a substation accepts a breaker that obeys any healthy protection relay wired to it (main 1 and main 2 both trip the coil), not one that must judge which of two talkers is in charge; keeping the standby silent means the breaker needs no new rule and a relay coming back cannot command anything until it is the active one.
+- **Liveness, QNX native.** Each relay registers `name_attach("gridtrip/relay-a")` or `relay-b` (protocol in `gt_msg.h`, `GT_PEER_MSG_*`). The standby `name_open`s the active relay and:
+  - holds a `MsgSend(WATCH)` that the active relay never answers while it is active. If the active process dies, the kernel fails that MsgSend at once (death notice, no timer involved): reason `peer_died`. A relay stopped with SIGTERM goes silent first and answers the WATCH with `STOPPING`: reason `peer_stopped`.
+  - registers a pulse (`MsgRegisterEvent`, `SIGEV_MAKE_UPDATEABLE`); the active relay's SV thread `MsgDeliverEvent`s it every 4 samples with its sample count (smpCnt) as the value. The standby's SV thread compares it with its own count and takes over when the active relay stays more than `lag` samples behind for `ms` milliseconds (`-H lag,ms,every`, default 8 samples for 20 ms, every 4): reason `peer_silent`. It then sends `TAKEOVER` to the silent relay (20 ms timeout), which steps down to standby if it is still alive (fencing).
+- **Taking over** is `gt_gpub_enable()`: the standby's current dataset goes out at once as a new state (stNum + 1), then retransmission resumes. If the standby already decided to trip, its first frame carries Trip = TRUE and the breaker opens on that frame.
+- **Rejoin.** A relay that starts finds its peer with `name_open` and asks its role (`STATUS`); if the peer is active it stays standby whatever its `-R` preference, so a restarted relay never publishes a second trip. `-R primary` only decides who becomes active when neither is (a standby with no active peer for 1 s takes over: `no_active_peer`). `gt-keep` (`src/qnx/failover/gt_keep.c`) restarts a relay that dies; `deploy/start.sh` runs both relays under it.
+- **Relay b's own paths:** `/dev/gridtrip/relay-b`, `/dev/gridtrip/events-b`, slog2 buffer set `gt-relay-b`, COMTRADE names ending in `b`, SV thread on CPU 1 (`GT_STANDBY_CPU`).
+- **Read** (both nodes) adds `"pid"`, `"goose_id"` and `"redundancy":{"instance":"a|b","role":"active|standby","prefer_active","peer","peer_pid","watching","hb_every","hb_miss","hb_ms","lag_max","hb_tx","hb_rx","takeovers","stepdowns","last_takeover":{"reason":"peer_died|peer_stopped|peer_silent|no_active_peer|both_standby","detect_mono_ns","goose_mono_ns","detect_to_goose_us","trip","age_ms"}|null}` (`null` without `-R`). `gt-failover -d <ms> -w <node> <pid>` (`src/qnx/failover/gt_failover.c`) sends SIGKILL and reads the standby's node until its takeover is newer than the kill: both time stamps are `CLOCK_MONOTONIC` of the same target.
+- **Breaker read** adds `"relay_goose_b"` (same fields as `relay_goose`) and `last_op.relay` (`"a"` or `"b"`).
+
+**Measured** on 12 December 2026, QNX 8.0 x86_64 under QEMU (4 vCPU), GOOSE authentication on, `evidence/live/2026-12-12-standby.json`: the same 51 band fault (3PH at 5 km, about 2.4 kA) 10 times with no kill and 10 times with the active relay killed (SIGKILL) 150 ms after the fault, alternately relay a and relay b.
+
+| | no kill | active relay killed mid fault |
+|---|---|---|
+| tripped on the curve, breaker opened once and reclosed once | 10 of 10 | 10 of 10 (by the standby) |
+| operate time, model time | 403.75 ms in every run | 403.75 ms in every run (difference 0.00 ms) |
+| fault to breaker open as the relay saw it (breaker GOOSE), model time | 412.0 to 476.0 ms, mean 442.2 | 420.0 to 454.0 ms, mean 444.0 |
+| kill to the standby's first GOOSE (emulated) | | median 6.4 ms, 0.92 to 24.1 ms |
+| kill to the kernel's death notice reaching the standby (emulated) | | median 5.5 ms, 0.44 to 23.4 ms |
+| killed relay restarted by gt-keep and back as a silent standby (0 GOOSE sent) | | 10 of 10 |
+
+All 20 runs judged right except one check in no kill run 2: the trip, the one open and the one reclose were right, but afterwards relay b was the active relay with relay a alive. Only the hang path (`peer_silent`) takes over from a live, running relay, so a QEMU vCPU stall longer than the 500 ms window used on QEMU made the standby take over and relay a step down; the breaker did not move for it. On QEMU single vCPUs stall for hundreds of ms (a 3.5 minute idle soak with a 5 ms window: 22 takeovers, the active relay up to 926 samples, 231 ms, behind), which nothing inside the guest can tell from a hung relay, so the QEMU runs use `-H 8,500`; the default (8 samples for 20 ms) is for hardware and has not been measured there. Death detection does not depend on this window.
+
+## GOOSE authentication
+
+Opt in with `-K <key file>` on gt-relay and gt-breaker (`GT_KEY=1 deploy/start.sh` after `deploy/goose-key.sh <ip>`). Model and attack results: docs/SECURITY.md, "GOOSE authentication".
+
+- **Trailer** (`src/core/goose_auth.h`): 28 bytes right after the GOOSE APDU, outside the Length in the GOOSE header, which is where IEC 62351-6 places its security extension; receivers that do not know it parse the frame unchanged (libiec61850 reads Length and ignores the rest). Tag `62 06`, version 1, key id, an 8 byte counter (the sender's CLOCK_REALTIME in µs, kept strictly increasing) and HMAC-SHA256 truncated to 128 bits over the GOOSE PDU (APPID through the APDU) and the first 12 trailer bytes. The layout is GridTrip's own; it follows 62351-6 (MAC over the PDU, key id, freshness), it is not claimed to be byte compatible. The 802.1Q tag is not covered, since switches may rewrite it.
+- **Why a trailer and not a dataset member:** a MAC inside the dataset would change the dataset every subscriber decodes, and the dataset is inside the bytes being authenticated. libiec61850 v1.6.2 has security only for routable GOOSE over UDP (R-GOOSE, IEC 61850-90-5), not for Ethernet GOOSE.
+- **Sending without patching libiec61850:** gt-relay and gt-breaker link with `-Wl,--wrap=Ethernet_sendPacket`; every frame the library's `GoosePublisher_publish()` sends passes through `__wrap_Ethernet_sendPacket()` (`src/qnx/common/gt_gauth.c`), which copies it, appends the signed trailer and sends it.
+- **Receiving:** the GOOSE receive thread calls `gt_gauth_check()` on each raw frame before `GooseReceiver_handleMessage()`. Frames of the APPIDs the process subscribes to (relay: its breaker's; breaker: its relay's and, for instance 1, the standby relay's) pass only if the key id and MAC match, the counter is above the last one accepted from that APPID, and it is within 2 s (the timeAllowedToLive) of the receiver's clock. Others are dropped and counted (`no_mac`, `bad_mac`, `bad_key`, `replay`, `stale`); slog2 gets a line at most once a second with the counts.
+- **SHA-256 and HMAC** are self contained (`src/core/sha256.c`, no allocation; HMAC with the key pads hashed once), checked in the host tests against FIPS 180-4 and RFC 4231 vectors (`tests/test_goose_auth.c`). OpenSSL 3 is in the SDP and on the image, but its HMAC allocates per call and cannot be tested in the host suite the same way.
+- **Read** (relay and breaker) adds `"auth":{"enabled","key_id","mac","window_ms","signed","sign_us":{"p50","p99","max","mean","n"},"checked","accepted","refused":{"no_mac","bad_mac","replay","stale","bad_key"},"verify_us":{..},"last_refused":{"why","appid","age_ms"}|null}` (`{"enabled":0}` without `-K`).
+- **Cost** (emulated, `evidence/security/2026-12-12-goose-auth.txt`): signing a frame p50 9 µs at the relay and 12 µs at the breaker, checking one p50 8 µs at the relay and 20 µs at the breaker; so a trip pays about 30 µs (p50) more from the relay's send to the breaker's decision, on QEMU where a single BPF write costs about 160 µs. Operate times in model time are unchanged (403.75 ms in all 20 standby runs, which ran with authentication on).
 
 ## Timing on QEMU
 

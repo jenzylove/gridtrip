@@ -1,0 +1,81 @@
+GridTrip GOOSE authentication: spoofed and replayed trips from another machine on the wire
+date: 2026-12-12T23:42:11+01:00   commit: f419e4b (binaries built from this tree)
+attacker: the WSL2 Linux host, raw AF_PACKET socket on bridge br1 (the QNX target's tap is on it), no key
+target: QNX noname 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+
+=============== PHASE 1: authentication OFF (control: the same attacks against today's unauthenticated GOOSE)
+gt-plant           ./gt-plant -i vtnet0 -s -a 8 -b 400 
+gt-relay           ./gt-relay -i vtnet0 
+gt-breaker         ./gt-breaker -i vtnet0 
+phase: authentication off; breaker auth: {"enabled": 0, "key_id": null, "mac": null, "window_ms": null}
+attacker: Dollar on br1, raw AF_PACKET socket, no key
+captured 3 relay GOOSE frames (APPID 0x0001, stNum 2, Trip 0), security trailer present: False
+A1 forged trip, no MAC                                       ALLOWED: the breaker opened; breaker counters moved: none
+-- real fault: relay trips over GOOSE, then recloses         WORKED: opened once, reclosed; breaker counters moved: none
+A4 replay of the captured real trip, unchanged               ALLOWED: the breaker opened; breaker counters moved: none
+A5 the same replay to a freshly restarted breaker            ALLOWED: the breaker opened; breaker counters moved: none
+breaker auth at the end: {"enabled": 0}
+relay  auth: {"enabled": 0}
+relay  sample in to GOOSE out (emulated): {"max": 1589.8, "p99": 1590, "p50": 807, "n": 4}
+breaker auth: {"enabled": 0}
+breaker GOOSE in to plant reply (emulated): {"max": 141.0, "p99": 141, "n": 1}
+
+=============== PHASE 2: authentication ON (deploy/goose-key.sh, then GT_KEY=1 deploy/start.sh: gt-relay and gt-breaker -K)
+ACL: uid 2011 (relay) and 2012 (breaker) may read it
+-r--r-----+ 1 root root 136 2026-12-12 22:43 /data/gridtrip/keys/goose.key
+user::r--
+user:2011:r--
+user:2012:r--
+group::---
+mask::r--
+other::---
+key id 1 installed on 172.31.2.20
+gt-plant           ./gt-plant -i vtnet0 -s -a 8 -b 400 
+gt-relay           ./gt-relay -i vtnet0 -K /data/gridtrip/keys/goose.key 
+gt-breaker         ./gt-breaker -i vtnet0 -K /data/gridtrip/keys/goose.key 
+phase: authentication on; breaker auth: {"enabled": 1, "key_id": 1, "mac": "HMAC-SHA256-128", "window_ms": 2000}
+attacker: Dollar on br1, raw AF_PACKET socket, no key
+captured 4 relay GOOSE frames (APPID 0x0001, stNum 2, Trip 0), security trailer present: True
+A1 forged trip, no MAC                                       REFUSED: the breaker stayed closed; breaker counters moved: {'no_mac': 3, 'accepted': 3}
+A2 forged trip, captured trailer kept (stale MAC)            REFUSED: the breaker stayed closed; breaker counters moved: {'bad_mac': 3, 'accepted': 2}
+A3 forged trip signed with a made up key, same key id        REFUSED: the breaker stayed closed; breaker counters moved: {'bad_mac': 3, 'accepted': 3}
+-- real fault: relay trips over GOOSE, then recloses         WORKED: opened once, reclosed; breaker counters moved: {'accepted': 27}
+A4 replay of the captured real trip, unchanged               REFUSED: the breaker stayed closed; breaker counters moved: {'replay': 3, 'accepted': 2}
+A5 the same replay to a freshly restarted breaker            REFUSED: the breaker stayed closed; breaker counters moved: {'replay': 3, 'accepted': 3}
+breaker auth at the end: {"enabled": 1, "key_id": 1, "mac": "HMAC-SHA256-128", "window_ms": 2000, "signed": 12, "sign_us": {"p50": 12, "p99": 43, "max": 42.7, "mean": 18.09, "n": 12}, "checked": 14, "accepted": 11, "refused": {"no_mac": 0, "bad_mac": 0, "replay": 3, "stale": 0, "bad_key": 0}, "verify_us": {"p50": 20, "p99": 108, "max": 107.8, "mean": 24.86, "n": 14}, "last_refused": {"why": "replay", "appid": 1, "age_ms": 3653.8}}
+relay  auth: {"enabled": 1, "key_id": 1, "mac": "HMAC-SHA256-128", "window_ms": 2000, "signed": 76, "sign_us": {"p50": 9, "p99": 1838, "max": 1837.5, "mean": 63.52, "n": 76}, "checked": 71, "accepted": 71, "refused": {"no_mac": 0, "bad_mac": 0, "replay": 0, "stale": 0, "bad_key": 0}, "verify_us": {"p50": 8, "p99": 58, "max": 58.3, "mean": 8.59, "n": 71}, "last_refused": null}
+relay  sample in to GOOSE out (emulated): {"max": 889.5, "p99": 889, "p50": 336, "n": 4}
+breaker auth: {"enabled": 1, "key_id": 1, "mac": "HMAC-SHA256-128", "window_ms": 2000, "signed": 13, "sign_us": {"p50": 12, "p99": 43, "max": 42.7, "mean": 17.52, "n": 13}, "checked": 15, "accepted": 12, "refused": {"no_mac": 0, "bad_mac": 0, "replay": 3, "stale": 0, "bad_key": 0}, "verify_us": {"p50": 20, "p99": 108, "max": 107.8, "mean": 24.03, "n": 15}, "last_refused": {"why": "replay", "appid": 1, "age_ms": 5606.7}}
+breaker GOOSE in to plant reply (emulated): {"max": 0.0, "p99": 0, "n": 0}
+
+--- slog2info -b gt_breaker, phase 2 (refusals are logged at most once a second, with the counts; two process IDs: before and after the A5 restart)
+Dec 12 22:13:20.961              gt_breaker.938008                 main*     0  GOOSE authentication on: HMAC-SHA256-128 trailer, key id 1, window 2000 ms
+Dec 12 22:14:30.503             gt_breaker.1490968                 main*     0  GOOSE authentication on: HMAC-SHA256-128 trailer, key id 1, window 2000 ms
+Dec 12 22:20:23.750             gt_breaker.2306072                 main*     0  GOOSE authentication on: HMAC-SHA256-128 trailer, key id 1, window 2000 ms
+Dec 12 22:21:38.395             gt_breaker.5009432                 main*     0  GOOSE authentication on: HMAC-SHA256-128 trailer, key id 1, window 2000 ms
+Dec 12 22:27:06.982             gt_breaker.5394454                 main*     0  GOOSE authentication on: HMAC-SHA256-128 trailer, key id 1, window 2000 ms
+Dec 12 22:27:14.162             gt_breaker.5394454                 main      0  GOOSE refused: APPID 0x0001, no_mac (1 refused so far: no MAC 1, bad MAC 0, replay 0, stale 0, other key 0)
+Dec 12 22:27:17.132             gt_breaker.5394454                 main      0  GOOSE refused: APPID 0x0001, bad_mac (4 refused so far: no MAC 3, bad MAC 1, replay 0, stale 0, other key 0)
+Dec 12 22:27:20.443             gt_breaker.5394454                 main      0  GOOSE refused: APPID 0x0001, bad_mac (7 refused so far: no MAC 3, bad MAC 4, replay 0, stale 0, other key 0)
+Dec 12 22:27:29.835             gt_breaker.5394454                 main      0  GOOSE refused: APPID 0x0001, replay (10 refused so far: no MAC 3, bad MAC 6, replay 1, stale 0, other key 0)
+Dec 12 22:27:32.431             gt_breaker.6578200                 main*     0  GOOSE authentication on: HMAC-SHA256-128 trailer, key id 1, window 2000 ms
+Dec 12 22:27:37.930             gt_breaker.6578200                 main      0  GOOSE refused: APPID 0x0001, replay (1 refused so far: no MAC 0, bad MAC 0, replay 1, stale 0, other key 0)
+Dec 12 22:29:50.175             gt_breaker.9342999                 main*     0  GOOSE authentication on: HMAC-SHA256-128 trailer, key id 1, window 2000 ms
+Dec 12 22:30:29.074            gt_breaker.12111896                 main*     0  GOOSE authentication on: HMAC-SHA256-128 trailer, key id 1, window 2000 ms
+Dec 12 22:36:31.786            gt_breaker.28049432                 main*     0  GOOSE authentication on: HMAC-SHA256-128 trailer, key id 1, window 2000 ms
+Dec 12 22:43:18.810            gt_breaker.45994006                 main*     0  GOOSE authentication on: HMAC-SHA256-128 trailer, key id 1, window 2000 ms
+Dec 12 22:43:33.239            gt_breaker.45994006                 main      0  GOOSE refused: APPID 0x0001, no_mac (1 refused so far: no MAC 1, bad MAC 0, replay 0, stale 0, other key 0)
+Dec 12 22:43:37.276            gt_breaker.45994006                 main      0  GOOSE refused: APPID 0x0001, bad_mac (4 refused so far: no MAC 3, bad MAC 1, replay 0, stale 0, other key 0)
+Dec 12 22:43:41.275            gt_breaker.45994006                 main      0  GOOSE refused: APPID 0x0001, bad_mac (7 refused so far: no MAC 3, bad MAC 4, replay 0, stale 0, other key 0)
+Dec 12 22:43:55.723            gt_breaker.45994006                 main      0  GOOSE refused: APPID 0x0001, replay (10 refused so far: no MAC 3, bad MAC 6, replay 1, stale 0, other key 0)
+Dec 12 22:43:59.954            gt_breaker.47218712                 main*     0  GOOSE authentication on: HMAC-SHA256-128 trailer, key id 1, window 2000 ms
+Dec 12 22:44:07.356            gt_breaker.47218712                 main      0  GOOSE refused: APPID 0x0001, replay (1 refused so far: no MAC 0, bad MAC 0, replay 1, stale 0, other key 0)
+
+--- the key file on the target
+-r--r-----+ 1 root root 136 2026-12-12 22:43 /data/gridtrip/keys/goose.key
+user::r--
+user:2011:r--
+user:2012:r--
+group::---
+mask::r--
+other::---

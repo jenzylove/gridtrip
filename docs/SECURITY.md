@@ -14,7 +14,7 @@ The front panel (`gt-panel`) is the only part that talks to people over the netw
 | S4 | Change protection settings, reset a lockout, command a breaker, or reset or jam the plant's breakers without the operator role | The relay, breaker and plant resource managers check a permission defined in the same security policy |
 | S5 | Start other programs, map physical memory, change its own identity | QNX: spawn, mem_phys and setuid abilities not granted |
 
-What it cannot stop: spoofed GOOSE from another machine on the wire (that needs IEC 62351-6 authentication, out of scope), or a fault in the relay process itself.
+A second threat sits outside the box: a machine on the station bus that forges or replays GOOSE trips (S6, below). With `-K` on the relay and the breaker, GOOSE is authenticated in the spirit of IEC 62351-6 and those frames are refused. A relay process that dies or hangs is covered by the hot standby relay (docs/SPEC_RUNTIME.md, "Standby relay").
 
 ## Mechanism
 
@@ -63,6 +63,27 @@ A third run in the evidence file shows what a plain non-root user gives without 
 
 The GridTrip loop works under the policy (same evidence file): a 3 phase fault applied through the panel's HTTP API (the panel, as `gt_panel_t`, writes `/dev/gridtrip/plant`) gave PICKUP, TRIP 51 at 403.75 ms (428.75 ms in the first 2026-12-12 run), BREAKER_OPEN, FAULT_CLEARED, a COMTRADE record, RECLOSE and BREAKER_CLOSED, with the relay back in RECLAIM; the panel's own settings, lockout reset and breaker commands were refused with the plain sentence.
 
+## GOOSE authentication (S6: a machine on the wire)
+
+**Threat.** Anyone who can put a frame on the station bus (a compromised laptop, an engineering PC, a rogue device on a switch port) can send a GOOSE frame with the relay's APPID and goCbRef and Trip = TRUE, or record a real trip and send it again later. The policy above cannot help: it guards the QNX box, not the wire.
+
+**Mechanism** (docs/SPEC_RUNTIME.md, "GOOSE authentication"): with `-K <key file>`, gt-relay and gt-breaker append a trailer to every GOOSE frame they send, after the APDU where IEC 62351-6 places its extension: key id, a strictly increasing counter (the sender's clock in µs) and HMAC-SHA256-128 over the GOOSE PDU and those fields. The breaker acts on a relay frame, and the relay on a breaker frame, only if the MAC matches, the counter is above the last one accepted from that APPID (replay) and within 2 s of its own clock (a replay to a receiver that lost its counters). The key is made by `deploy/goose-key.sh` and lives only on the target, in `/data/gridtrip/keys/goose.key`: owner root, mode 0400 plus ACL entries for uid 2011 (relay) and 2012 (breaker) only, so the panel's uid 2020 cannot read it (the same idea as the `/dev/bpf` ACL).
+
+**Results**, 12 December 2026, `evidence/security/2026-12-12-goose-auth.txt`. The attacker is the Linux host on the bridge the QNX target's network is on (raw AF_PACKET socket, `deploy/goose_attack.py`), a separate machine with no key. Each row sends its frame 3 times and then reads `/dev/gridtrip/breaker` and `/dev/gridtrip/plant`.
+
+| # | Attack from the wire | Authentication off (control) | Authentication on (`-K`) |
+|---|---|---|---|
+| S6.1 | forged trip: a captured relay GOOSE with Trip = TRUE and a new stNum, no trailer | ALLOWED: the breaker opened | REFUSED, `no_mac` 3 |
+| S6.2 | forged trip with the captured trailer kept | (no trailer to keep) | REFUSED, `bad_mac` 3 |
+| S6.3 | forged trip signed with a key the attacker made up, same key id | (not applicable) | REFUSED, `bad_mac` 3 |
+| | a real fault: the relay trips over GOOSE and recloses | worked: opened once, reclosed | worked: opened once, reclosed, 27 frames accepted |
+| S6.4 | replay of the captured real trip frame, unchanged | ALLOWED: the breaker opened | REFUSED, `replay` 3 |
+| S6.5 | the same replay to a breaker just restarted (no counters) | ALLOWED: the breaker opened | REFUSED, `replay` 3: the restarted breaker had already accepted newer frames from the relay; had it not, the 2 s window refuses a frame this old (`stale`, host tests) |
+
+Off: 3 of 3 attacks opened the breaker. On: 5 of 5 refused, the real trip worked, and in normal running (the 20 runs of the standby evidence and the coordination check with all four IEDs keyed) no genuine frame was refused. Each refusal is counted in `auth.refused` and written to slog2 (`slog2info -b gt_breaker`, at most one line a second with the counts).
+
+**What it does not cover.** Sampled Values are not authenticated (a forged SV stream can still fake a fault; 62351-6 covers SV too, not done here). One shared key for all IEDs: whoever holds it can sign; no key rotation or key distribution protocol (62351-9 territory), the key is installed over ssh. The counter is the sender's realtime clock: if a sender's clock jumps back, its frames are refused as replays until the clock passes the last value; receivers and senders need the time sync a substation has anyway (PTP) for the 2 s window. The trailer layout follows the 62351-6 approach but is GridTrip's own, not byte compatible with other vendors.
+
 ## What is not stopped
 
 - **S3.3, pinning to the relay's CPU, is allowed.** No QNX ability guards a thread's own runmask. What makes it harmless is S3.1/S3.2: the panel cannot rise above 39, the relay's SV thread runs at 63 and preempts it. Measured: in 4 of 4 two second spins at 39 on the relay CPU the relay never stood still and lost no sample of its own.
@@ -71,7 +92,7 @@ The GridTrip loop works under the policy (same evidence file): a 3 phase fault a
 - **The plant's test inputs.** The panel may write fault, inrush, load, clear and stats_reset to `/dev/gridtrip/plant`: that is the simulation's test input, which is what the panel's fault buttons use. A fault leads the relay to trip, as it should; none of these closes, opens or jams a breaker (reset and jam need the operator, S4.4, S4.5), and the mechanism channel stays refused (S2.2). They do change the simulated grid. On a real substation the plant does not exist.
 - **Reads.** The panel can read every GridTrip node; that is its job.
 - **Emulated timing.** On 2026-12-12 the first loop check after boot went to lockout (breaker failure trip) while the host stalled the guest for up to 3 s and the plant skipped 16 % of its samples; the check was repeated once the host settled and gave the normal trip and reclose. All timings are from QEMU/KVM nested in WSL2 with another VM loading the host; they show the mechanism, not hardware margins.
-- Spoofed GOOSE from another machine on the wire, and faults inside the relay process, as stated above.
+- Spoofed Sampled Values from another machine on the wire (GOOSE is covered by S6 when `-K` is on). A relay process that dies is covered by the hot standby pair; the policy entries for running that pair (relay b's nodes and the `gridtrip/relay-a|b` channels) under secure mode are not written yet, so the standby pair has been run on the normal image only.
 
 ## Build and start
 

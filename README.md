@@ -242,7 +242,7 @@ Full model, every attack row and who enforced it (kernel or resource manager): [
 - The grid is a model; the relay sees real IEC 61850 messages, not current transformers on a real line.
 - GridTrip is a research and teaching relay, not a certified protection device.
 - Timings measured under QEMU are emulated and labelled that way; trip times are on the sample clock.
-- GOOSE and Sampled Values are not authenticated; IEC 62351 is out of scope. The policy guards the relay box, not the wire.
+- GOOSE can be authenticated in the spirit of IEC 62351-6 (`-K`, an HMAC-SHA256-128 trailer with replay protection; [docs/SECURITY.md](docs/SECURITY.md)); Sampled Values are not authenticated.
 - The aarch64le (Raspberry Pi 4) build is cross built and has not been run on hardware.
 
 ## Licence
