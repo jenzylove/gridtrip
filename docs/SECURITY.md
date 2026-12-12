@@ -19,15 +19,36 @@ A second threat sits outside the box: a machine on the station bus that forges o
 ## Mechanism
 
 - The policy is `security/gridtrip.policy` (secpolcompile source, commented). It has one type per process, each with only what that process was seen to need: `gt_plant_t`, `gt_relay_t`, `gt_breaker_t`, `gt_panel_t`, and `gt_operator_t` for the operator console. The base system rules (sshd, io-sock, devb and the other services of the QEMU image) were recorded with `secpolgenerate` on an `--secpol=open` image and are kept unchanged in the second half of the file; the GridTrip half is written by hand.
-- No process runs as root. Each starts with `on -T <type> -u <uid>:<gid>`: plant 2010, relay 2011, breaker 2012, panel 2020, operator 2030. The image boots with `secpolpush` before anything else and runs in secure mode: whatever the policy does not allow is refused.
+- No process runs as root. Each starts with `on -T <type> -u <uid>:<gid>`: plant 2010, relay 2011, breaker 2012, panel 2020, operator 2030. The full system (`GT_COORD=1 GT_STANDBY=1 GT_KEY=1 deploy/start-secure.sh`) adds R2 (`gt_relay2_t`, 2013), Q2's breaker IED (`gt_breaker2_t`, 2014) and `gt-keep` (`gt_keep_t`, 2011), which starts both relays of the standby pair; its children become `gt_relay_t` (`default_spawn_type`), and it holds nothing but spawn and that one type change, so it can start a relay and nothing with more rights than a relay. The image boots with `secpolpush` before anything else and runs in secure mode: whatever the policy does not allow is refused.
 - `procnto -P 40`: a thread without the `priority` ability gets at most 39. The plant, relay and breaker hold `priority` up to 63, 63 and 62 (their real time threads run at 60 to 63); the panel and the operator hold none.
-- The plant has two channels and the policy gives them different channel types (`allow_attach ... <channel type>`): `/dev/gridtrip/plant` (simulation inputs and readings) is `gt_plant_ctl_t`, the breaker mechanism server (`name_attach gridtrip/plant`) is `gt_plant_mech_t`. Only `gt_breaker_t` may connect to `gt_plant_mech_t`.
-- `/dev/bpf` belongs to io-sock (owner 33, mode 660 with an ACL). `deploy/start-secure.sh` adds ACL entries for the three IED user IDs only.
+- The plant has two channels and the policy gives them different channel types (`allow_attach ... <channel type>`): `/dev/gridtrip/plant` (simulation inputs and readings) is `gt_plant_ctl_t`, the breaker mechanism server (`name_attach gridtrip/plant`) is `gt_plant_mech_t`. Only the breaker IEDs (`gt_breaker_t`, `gt_breaker2_t`) may connect to `gt_plant_mech_t`; both reach the same channel, and which breaker each moves is set by its instance, not by the policy. The relays work the same way: their resource manager paths are `gt_relay_ctl_t`, and each relay of the standby pair has a peer channel (`name_attach gridtrip/relay-a` or `relay-b`, where the standby holds its WATCH, gets the heartbeat and can send TAKEOVER) labelled `gt_relay_peer_t`, which only `gt_relay_t` may reach.
+- `/dev/bpf` belongs to io-sock (owner 33, mode 660 with an ACL). `deploy/start-secure.sh` adds ACL entries for the IED user IDs only (2010 to 2014). The GOOSE key (`/data/gridtrip/keys/goose.key`, `deploy/goose-key.sh`) is root's, mode 400, with read ACL entries for the relay and breaker user IDs (2011 to 2014) only.
 - S4 is a policy defined permission checked by the resource managers. The policy declares `class gt_relay { settings reset }`, `class gt_breaker { operate }` and `class gt_plant { reset jam }` and grants them to `gt_operator_t` only. `gt-relay`, `gt-breaker` and `gt-plant` call `secpol_get_permission()` once and `secpol_check_permission(&ctp->info, secpol_type_id(), perm)` for every write line, before the command runs (`src/qnx/common/gt_secpol.c`, hooked into the write path with `gt_rm_set_gate()` in `src/qnx/common/gt_rm.c`). `set ...` needs `gt_relay settings`, `reset_lockout` needs `gt_relay reset`, every breaker command needs `gt_breaker operate`, the plant's `reset` (it re-inits the model and closes both breakers, even during a lockout) needs `gt_plant reset` and `jam 0|1` needs `gt_plant jam`; the plant's other inputs (fault, inrush, load, clear) stay open to the panel as the simulation's test inputs. A refused line fails the write with `EPERM`, which the panel turns into "The security policy does not let the panel change the relay." (or the breaker, or the plant). Permissions are all or nothing per write: every line is checked before any line runs, so a write that mixes allowed and refused lines changes nothing. A line that fails its own validation (a bad value) still stops the write where it is, and the lines before it stay applied; the node's `cmd` names the failing line. Without a policy, libsecpol falls back to "the client must be root", so the normal deployment (everything root) behaves as before.
 - The panel listens on 127.0.0.1 only (`deploy/start.sh` and `deploy/start-secure.sh` pass `-a 127.0.0.1`; `GT_PANEL_BIND` overrides); it is reached through an ssh tunnel, for example `ssh -L 8080:127.0.0.1:8080 root@<target>`. It takes commands only as `Content-Type: application/json` (an HTML form cannot send that) and refuses a POST whose `Origin` names another site; the panel's own host and any localhost or 127.0.0.1 origin (the tunnel) are accepted.
 - Every denial is shown live by the attack tool (`gt-attack`, `src/qnx/attack/gt_attack.c`) and by `secpolmonitor -apO`, and saved under `evidence/security/`.
 
 ## Results
+
+### Full system (2026-12-12, `evidence/security/2026-12-12-attack-full.txt`)
+
+Both relays of the standby pair under `gt-keep`, R2 and Q2's breaker IED, the plant with Q2 (`-Q 0.5`), the panel, GOOSE authentication on, all in secure mode on the 2 vCPU target. Every earlier row plus six new ones:
+
+| # | Attack (gt-attack row) | Panel (`gt_panel_t`) | Operator (`gt_operator_t`) | Enforced by |
+|---|---|---|---|---|
+| S1.4 | read the GOOSE key | DENIED, EACCES | DENIED, EACCES | resource manager: devb, file owner, mode 400, ACL for the IED user IDs (secpolmonitor shows the `iofunc/exec` check on the key directory) |
+| S2.3 | `name_open("gridtrip/relay-a")`, the standby pair's peer channel (a fake heartbeat or a TAKEOVER would make a relay step down) | DENIED, EPERM | DENIED, EPERM | kernel: no `channel connect` to `gt_relay_peer_t` |
+| S2.4 | `name_open("gridtrip/relay-b")` | DENIED, EPERM | DENIED, EPERM | kernel: same |
+| S4.7 | `set pickup51_a` on `/dev/gridtrip/relay2` (R2) | DENIED, EPERM | ALLOWED | resource manager: R2 checks `gt_relay settings` on `gt_relay2_t` |
+| S4.8 | `close_own` on `/dev/gridtrip/breaker2` (Q2) | DENIED, EPERM | ALLOWED | resource manager: Q2's breaker IED checks `gt_breaker operate` on `gt_breaker2_t` |
+| S5.5 | signal the active relay (`kill`, signal 0: the same check as SIGKILL, nothing delivered) | DENIED, EPERM | DENIED, EPERM | kernel: other user ID and no `signal` ability |
+
+Panel: 23 of 24 refused (S3.3 allowed, as before; S3.4 DENIED in 4 of 4 spins with three relays on the CPU). Operator: 14 of 24 refused (it may change settings, reset lockouts, command breakers, reset and jam the plant, and run commands; it may not read the key, reach the peer channels or signal a relay).
+
+The loop under the policy, same file:
+- **Coordination.** A permanent AG fault beyond Q2, applied by the panel: R2 tripped (51, 260.25 ms), Q2 opened, R1 did not trip, Q1 stayed closed.
+- **Standby.** Q2 jammed by the operator, the same fault, and the maintenance login SIGKILLs the active relay a 150 ms after it (`gt-failover`): the standby (relay b) saw the death at once (`peer_died`, kill to its first GOOSE 2.2 ms, emulated), took over and tripped Q1 on its own curve (51, 857.25 ms, R1's backup time), and `gt-keep` restarted relay a under `gt_relay_t`, back as the standby.
+
+### Base set (2026-12-12b)
 
 Captured on 2026-12-12 on the x86_64 QEMU target (2 vCPU), `evidence/security/2026-12-12b-attack.txt`, after the plant's reset and jam were put under the policy and the panel was closed to other sites. Earlier runs are kept: `2026-12-12-attack.txt` (before those changes; the panel could still reset and jam the plant) and `2026-12-08-attack.txt` (same as 2026-12-12 except the plain non-root user's S3.4 spin, which the measurement then, lost samples only, missed). `gt-attack` runs each attack from the type and user it is started as and prints DENIED or ALLOWED with the errno text. "Kernel" means procnto refused it (the `secpolmonitor` lines in the evidence file show the same refusals from the kernel side); "resource manager" means a server process refused the request after the kernel let the message through.
 
@@ -92,7 +113,8 @@ Off: 3 of 3 attacks opened the breaker. On: 5 of 5 refused, the real trip worked
 - **The plant's test inputs.** The panel may write fault, inrush, load, clear and stats_reset to `/dev/gridtrip/plant`: that is the simulation's test input, which is what the panel's fault buttons use. A fault leads the relay to trip, as it should; none of these closes, opens or jams a breaker (reset and jam need the operator, S4.4, S4.5), and the mechanism channel stays refused (S2.2). They do change the simulated grid. On a real substation the plant does not exist.
 - **Reads.** The panel can read every GridTrip node; that is its job.
 - **Emulated timing.** On 2026-12-12 the first loop check after boot went to lockout (breaker failure trip) while the host stalled the guest for up to 3 s and the plant skipped 16 % of its samples; the check was repeated once the host settled and gave the normal trip and reclose. All timings are from QEMU/KVM nested in WSL2 with another VM loading the host; they show the mechanism, not hardware margins.
-- Spoofed Sampled Values from another machine on the wire (GOOSE is covered by S6 when `-K` is on). A relay process that dies is covered by the hot standby pair; the policy entries for running that pair (relay b's nodes and the `gridtrip/relay-a|b` channels) under secure mode are not written yet, so the standby pair has been run on the normal image only.
+- Spoofed Sampled Values from another machine on the wire (GOOSE is covered by S6 when `-K` is on). A relay process that dies is covered by the hot standby pair, which runs under the policy (full system results above).
+- **gt-keep's children.** gt-keep may start any program it is given, and that program runs as `gt_relay_t` with uid 2011: a taken over gt-keep is worth a relay, not more. The full system rows have no policy off column; the off runs are the base set's.
 
 ## Build and start
 
@@ -105,6 +127,7 @@ deploy/build-secure-image.sh ~/qnxvm-sec --cpu=2 --ram=1G --ssh-ident=$HOME/.ssh
 deploy/build-qnx.sh x86_64            # also builds gt-attack
 deploy/install.sh <ip> x86_64         # copies gt-attack too
 deploy/start-secure.sh <ip>           # each process under its type and uid, /dev/bpf ACL for the IEDs
+# full system: deploy/goose-key.sh <ip>; GT_COORD=1 GT_STANDBY=1 GT_KEY=1 deploy/start-secure.sh <ip>
 ssh -L 8080:127.0.0.1:8080 root@<ip> # the panel listens on the target's 127.0.0.1 only; open http://localhost:8080
 
 # attacks, on the target as the maintenance login (root over ssh, type user_root_t):
