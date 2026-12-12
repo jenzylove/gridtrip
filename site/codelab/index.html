@@ -1,0 +1,827 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Codelab: send and receive raw IEC 61850 GOOSE on QNX 8.0 | GridTrip</title>
+<meta name="description" content="A step by step codelab: port libiec61850 to QNX 8.0 io-sock, open the cloning /dev/bpf, write a VLAN aware BPF filter, publish and subscribe GOOSE, and lock /dev/bpf down with an ACL.">
+<meta name="theme-color" content="#0b0e10">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/big-shoulders-display-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/overpass-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/css/landing.css">
+<link rel="stylesheet" href="/codelab/codelab.css">
+<script>
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem('gt-theme'); } catch (e) {}
+    if (t !== 'light' && t !== 'dark') t = window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    document.documentElement.dataset.theme = t;
+    document.documentElement.classList.add('js');
+  })();
+</script>
+</head>
+<body class="codelab">
+
+<a class="skip" href="#main">Skip to the codelab</a>
+
+<header class="nav" id="nav">
+  <a class="brand" href="/" aria-label="GridTrip, back to the home page">
+    <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+      <path class="mark-line" d="M2 21h8.5M21.5 21H30"/>
+      <circle class="mark-pivot" cx="10.5" cy="21" r="2.1"/>
+      <path class="mark-blade" d="M10.5 21 21 10.5"/>
+      <path class="mark-contact" d="M21.5 17.5v7"/>
+    </svg>
+    <span class="wordmark">GridTrip</span>
+  </a>
+  <nav class="nav-links" aria-label="Site">
+    <a href="/#how">How it works</a>
+    <a href="/#proof">Proof</a>
+    <a href="/#qnx">Why QNX</a>
+    <a href="/#security">Security</a>
+    <a href="/#use">Use it</a>
+    <a class="on" href="/codelab/" aria-current="page">Codelab</a>
+  </nav>
+  <div class="nav-end">
+    <button class="theme" id="themeBtn" type="button" aria-label="Switch between dark and light">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><path d="M12 4.5a7.5 7.5 0 0 1 0 15z"/></svg>
+    </button>
+    <a class="btn btn-solid btn-sm" href="/app/">Open the relay</a>
+  </div>
+</header>
+
+<main id="main">
+
+<section class="lab-hero" aria-labelledby="labTitle">
+  <p class="kicker">Codelab for QNX 8.0</p>
+  <h1 id="labTitle">Send and receive raw IEC 61850 GOOSE on QNX 8.0</h1>
+  <p class="lab-sub">Port a BSD networking library to io-sock with BPF.</p>
+  <ul class="lab-meta">
+    <li><b>Time</b>about 90 minutes</li>
+    <li><b>Level</b>intermediate</li>
+    <li><b>Target</b>QNX 8.0 x86_64 in QEMU, aarch64le too</li>
+    <li><b>Host</b>Ubuntu 24.04, native or WSL2</li>
+  </ul>
+  <div class="lab-intro"><p>In a substation, protection relays and breakers talk to each other with GOOSE messages: IEC 61850 frames sent straight on Ethernet, with no IP and no TCP, because a trip has to arrive in a few milliseconds. To send or receive them a program needs raw access to the network card.</p>
+<p>On QNX 8.0 the network stack is io-sock, which is derived from the FreeBSD stack. Raw frames go through the Berkeley Packet Filter device, <code>/dev/bpf</code>. In this codelab you take <a href="https://github.com/mz-automation/libiec61850">libiec61850</a>, the widely used open source IEC 61850 stack, build it for QNX with its BSD layers, fix what breaks, and prove that GOOSE goes out of a QNX target and comes back in. Then you lock the packet filter down so that only the processes that should speak on the station bus can.</p>
+<p>Every command and every output in this codelab comes from a real run on QNX SDP 8.0 while building <a href="https://github.com/jenzylove/gridtrip">GridTrip</a>, an open source protection relay for QNX. The patches are in <a href="https://github.com/jenzylove/gridtrip/tree/main/port/patches"><code>port/patches</code></a>.</p></div>
+  <div class="lab-two">
+    <div class="lab-box"><h2>What you will learn</h2><ul>
+<li>How to boot a QNX 8.0 target in QEMU with <code>mkqnximage</code>, with KVM and a real Ethernet bridge to the host</li>
+<li>How to cross compile a CMake project for QNX with a toolchain file and <code>qcc</code></li>
+<li>Four porting problems that come up with almost any Linux or BSD C library on QNX, and how to fix each one</li>
+<li>How to open the cloning <code>/dev/bpf</code> device on io-sock</li>
+<li>How to read and write a classic BPF program by hand, and why a VLAN tag makes a naive filter drop every GOOSE frame</li>
+<li>How to give one process access to <code>/dev/bpf</code> with an ACL while a web facing process is refused</li>
+</ul></div>
+    <div class="lab-box"><h2>What you need</h2><ul>
+<li>A Linux host, or Windows 11 with WSL2 and Ubuntu. Your CPU must support virtualization (Intel VT-x or AMD-V).</li>
+<li>A free QNX account and a QNX SDP 8.0 licence. A non commercial licence is free.</li>
+<li>About 10 GB of disk space.</li>
+<li><code>git</code>, <code>cmake</code> (3.28 was used), <code>ninja</code>, <code>qemu-system-x86</code>, <code>bridge-utils</code>, <code>dnsmasq</code>, <code>tcpdump</code>.</li>
+</ul></div>
+  </div>
+  <p class="src-note">Also on GitHub as Markdown: <a href="https://github.com/jenzylove/gridtrip/blob/main/docs/codelab/README.md" rel="noopener">docs/codelab/README.md</a></p>
+</section>
+
+<div class="lab-body">
+  <aside class="lab-toc" aria-label="Steps">
+    <p class="tag">Steps</p>
+    <ol>
+<li><a href="#step-1"><span>01</span>Install QNX SDP 8.0 and the host tools</a></li>
+<li><a href="#step-2"><span>02</span>Give QEMU KVM and a network bridge</a></li>
+<li><a href="#step-3"><span>03</span>Build and boot a QNX 8.0 target with mkqnximage</a></li>
+<li><a href="#step-4"><span>04</span>Write a CMake toolchain file for qcc</a></li>
+<li><a href="#step-5"><span>05</span>Fix the four things that break</a></li>
+<li><a href="#step-6"><span>06</span>Cross compile libiec61850</a></li>
+<li><a href="#step-7"><span>07</span>Open the cloning /dev/bpf device</a></li>
+<li><a href="#step-8"><span>08</span>Write a VLAN aware BPF filter</a></li>
+<li><a href="#step-9"><span>09</span>Publish GOOSE from QNX and capture it on the host</a></li>
+<li><a href="#step-10"><span>10</span>Subscribe to GOOSE on QNX</a></li>
+<li><a href="#step-11"><span>11</span>Lock it down: /dev/bpf for the publisher only</a></li>
+<li><a href="#troubleshooting"><span>&middot;</span>Troubleshooting</a></li>
+<li><a href="#what-you-built"><span>&middot;</span>What you built</a></li>
+    </ol>
+    <div class="lab-progress" aria-hidden="true"><span id="labBar"></span></div>
+  </aside>
+  <div class="lab-steps">
+<section class="step" id="step-1" aria-labelledby="step-1-h"><header class="step-head"><span class="step-n">01</span><div><h2 id="step-1-h">Install QNX SDP 8.0 and the host tools</h2><p class="lab-dur">15 minutes, plus the download</p></div></header><p class="lab-goal"><span class="lab-tag">Goal</span>a host shell where <code>qcc</code>, <code>mkqnximage</code> and the QNX headers are on the path.</p>
+<ol>
+<li>
+<p>Install the QNX Software Center from <a href="https://www.qnx.com/products/everywhere/" rel="noopener">qnx.com</a>, sign in, and install <strong>QNX Software Development Platform 8.0</strong> into <code>~/qnx800</code>.</p>
+</li>
+<li>
+<p>Install the host tools:</p>
+</li>
+</ol>
+<div class="pre"><span class="pre-lang">shell</span><button class="copy" type="button">Copy</button><pre><code class="language-bash">sudo apt-get install -y git cmake ninja-build qemu-system-x86 qemu-utils \
+    bridge-utils dnsmasq tcpdump</code></pre></div>
+<ol start="3">
+<li>Load the QNX environment. Do this in every new shell:</li>
+</ol>
+<div class="pre"><span class="pre-lang">shell</span><button class="copy" type="button">Copy</button><pre><code class="language-bash">source ~/qnx800/qnxsdp-env.sh
+echo $QNX_TARGET
+qcc -V</code></pre></div>
+<p class="lab-expected"><span class="lab-tag">Expected output</span></p>
+<div class="pre"><span class="pre-lang out">output</span><pre><code>/home/&lt;you&gt;/qnx800/target/qnx
+cc: targets available in /home/&lt;you&gt;/qnx800/host/linux/x86_64/etc/qcc:
+    12.2.0,gcc_ntoaarch64le_gpp
+    12.2.0,gcc_ntoaarch64le
+    12.2.0,gcc_ntox86_64    (default)
+    12.2.0,gcc_ntoaarch64le_cxx</code></pre></div>
+<p class="lab-check"><span class="lab-tag">Check</span><code>gcc_ntox86_64</code> and <code>gcc_ntoaarch64le</code> are both listed. Those are the two names the toolchain files in Step 4 use.</p></section>
+
+<section class="step" id="step-2" aria-labelledby="step-2-h"><header class="step-head"><span class="step-n">02</span><div><h2 id="step-2-h">Give QEMU KVM and a network bridge</h2><p class="lab-dur">10 minutes</p></div></header><p class="lab-goal"><span class="lab-tag">Goal</span>QEMU can use hardware virtualization, and the QNX guest sits on a Linux bridge called <code>br0</code> that hands out addresses, so the host can see every frame the guest sends.</p>
+<p>GOOSE frames are not IP traffic, so the usual QEMU user mode network will not carry them. A bridge will.</p>
+<ol>
+<li><strong>WSL2 only:</strong> turn on nested virtualization. In <code>C:\Users\&lt;you&gt;\.wslconfig</code>:</li>
+</ol>
+<div class="pre"><span class="pre-lang">ini</span><pre><code class="language-ini">[wsl2]
+nestedVirtualization=true</code></pre></div>
+<p>Then run <code>wsl --shutdown</code> in Windows and open Ubuntu again.</p>
+<ol start="2">
+<li>Save this as <code>qnx-net-up.sh</code> and run it as root (<code>sudo bash qnx-net-up.sh</code>). It is safe to run again after every reboot.</li>
+</ol>
+<div class="pre"><span class="pre-lang">shell</span><button class="copy" type="button">Copy</button><pre><code class="language-bash">#!/bin/bash
+# Root: KVM access plus br0 with DHCP for QNX QEMU guests (WSL2)
+modprobe kvm_intel 2&gt;/dev/null; chmod 666 /dev/kvm 2&gt;/dev/null
+brctl show | grep -q ^br0 || brctl addbr br0
+ip addr show br0 | grep -q 172.31.1.1 || ifconfig br0 172.31.1.1/24 up
+pgrep -f 'dnsmasq.*interface=br0' &gt;/dev/null || dnsmasq --interface=br0 --bind-interfaces \
+    --except-interface=lo --port=0 --dhcp-range=172.31.1.2,172.31.1.254 \
+    --dhcp-leasefile=/var/lib/misc/br0.leases</code></pre></div>
+<p>Use <code>kvm_amd</code> instead of <code>kvm_intel</code> on an AMD CPU. <code>--port=0</code> turns off the DNS part of dnsmasq, so it only serves DHCP.</p>
+<ol start="3">
+<li>Allow QEMU's bridge helper to attach guests to <code>br0</code>:</li>
+</ol>
+<div class="pre"><span class="pre-lang">shell</span><button class="copy" type="button">Copy</button><pre><code class="language-bash">sudo mkdir -p /etc/qemu
+echo "allow br0" | sudo tee -a /etc/qemu/bridge.conf
+ls -l /usr/lib/qemu/qemu-bridge-helper</code></pre></div>
+<p class="lab-expected"><span class="lab-tag">Expected output</span></p>
+<div class="pre"><span class="pre-lang out">output</span><pre><code>-rwsr-xr-x 1 root root 687280 Nov  3 20:28 /usr/lib/qemu/qemu-bridge-helper</code></pre></div>
+<p>The <code>s</code> in <code>-rwsr</code> matters: the helper runs as root so your own user can start the VM.</p>
+<p class="lab-check"><span class="lab-tag">Check</span></p>
+<div class="pre"><span class="pre-lang">shell</span><button class="copy" type="button">Copy</button><pre><code class="language-bash">ls -l /dev/kvm
+ip -br addr show br0</code></pre></div>
+<div class="pre"><span class="pre-lang out">output</span><pre><code>crw-rw-rw- 1 root root 10, 232 Dec 12 20:45 /dev/kvm
+br0              UP             172.31.1.1/24 fe80::2c75:73ff:feda:34e1/64</code></pre></div></section>
+
+<section class="step" id="step-3" aria-labelledby="step-3-h"><header class="step-head"><span class="step-n">03</span><div><h2 id="step-3-h">Build and boot a QNX 8.0 target with mkqnximage</h2><p class="lab-dur">10 minutes</p></div></header><p class="lab-goal"><span class="lab-tag">Goal</span>a running QNX 8.0 x86_64 guest you can reach as root over ssh.</p>
+<p><code>mkqnximage</code> ships with the SDP. It builds a bootable image and a disk from a set of options, and can run it in QEMU.</p>
+<ol>
+<li>Make an ssh key if you do not have one (<code>ssh-keygen -t ed25519</code>), then build and start the image:</li>
+</ol>
+<div class="pre"><span class="pre-lang">shell</span><button class="copy" type="button">Copy</button><pre><code class="language-bash">source ~/qnx800/qnxsdp-env.sh
+mkdir -p ~/qnxvm &amp;&amp; cd ~/qnxvm
+mkqnximage --noprompt --clean --type=qemu --arch=x86_64 --cpu=4 --ram=2G \
+    --root=yes --ssh-ident=$HOME/.ssh/id_ed25519.pub
+setsid nohup mkqnximage --noprompt --run=-h &gt;/tmp/run.log 2&gt;&amp;1 &lt; /dev/null &amp;
+for i in $(seq 1 40); do grep -q "Startup complete" output/qemu.out 2&gt;/dev/null &amp;&amp; break; sleep 2; done
+tail -1 output/qemu.out</code></pre></div>
+<p><code>--root=yes</code> lets root log in over ssh with your key, which you need for the raw network examples. <code>--run=-h</code> runs QEMU headless; the console goes to <code>output/qemu.out</code>.</p>
+<p class="lab-expected"><span class="lab-tag">Expected output</span></p>
+<div class="pre"><span class="pre-lang out">output</span><pre><code>Startup complete</code></pre></div>
+<ol start="2">
+<li>See how QEMU was started. This shows the guest is on <code>br0</code>, with KVM:</li>
+</ol>
+<div class="pre"><span class="pre-lang">shell</span><button class="copy" type="button">Copy</button><pre><code class="language-bash">ps -eo args | grep '[q]emu-system'</code></pre></div>
+<div class="pre"><span class="pre-lang out">output</span><pre><code>qemu-system-x86_64 -smp 4 --enable-kvm --cpu host -m 2G -drive file=output/disk-qemu.vmdk,if=ide,id=drv0 -netdev bridge,br=br0,id=net0 -device virtio-net-pci,netdev=net0,mac=52:54:00:46:6e:14 ...</code></pre></div>
+<ol start="3">
+<li>Find the guest's address in the dnsmasq lease file and log in:</li>
+</ol>
+<div class="pre"><span class="pre-lang">shell</span><button class="copy" type="button">Copy</button><pre><code class="language-bash">cat /var/lib/misc/br0.leases
+IP=$(sort -n /var/lib/misc/br0.leases | tail -1 | awk '{print $3}')
+ssh root@$IP 'uname -a; ifconfig vtnet0'</code></pre></div>
+<p class="lab-expected"><span class="lab-tag">Expected output</span></p>
+<div class="pre"><span class="pre-lang out">output</span><pre><code>1797108370 52:54:00:46:6e:14 172.31.1.97 * ff:00:46:6e:14:00:01:00:01:32:aa:49:92:52:54:00:46:6e:14
+QNX noname 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+vtnet0: flags=8843&lt;UP,BROADCAST,RUNNING,SIMPLEX,MULTICAST&gt; metric 0 mtu 1500
+    options=ec07bb&lt;RXCSUM,TXCSUM,VLAN_MTU,VLAN_HWTAGGING,JUMBO_MTU,VLAN_HWCSUM,TSO4,TSO6,LRO,VLAN_HWTSO,LINKSTATE,RXCSUM_IPV6,TXCSUM_IPV6,HWSTATS&gt;
+    ether 52:54:00:46:6e:14
+    inet6 fe80::5054:ff:fe46:6e14%vtnet0 prefixlen 64 scopeid 0x5
+    inet 172.31.1.97 netmask 0xffffff00 broadcast 172.31.1.255
+    media: Ethernet autoselect (10Gbase-T &lt;full-duplex&gt;)</code></pre></div>
+<p>Your MAC and address will differ. Write down the interface name: on this image the virtio card is <code>vtnet0</code>. Every GOOSE command below uses it.</p>
+<p class="lab-check"><span class="lab-tag">Check</span><code>uname</code> prints <code>QNX ... 8.0.0</code>, and <code>vtnet0</code> has an address in <code>172.31.1.0/24</code>.</p></section>
+
+<section class="step" id="step-4" aria-labelledby="step-4-h"><header class="step-head"><span class="step-n">04</span><div><h2 id="step-4-h">Write a CMake toolchain file for qcc</h2><p class="lab-dur">5 minutes</p></div></header><p class="lab-goal"><span class="lab-tag">Goal</span>CMake builds for QNX with <code>qcc</code>, finds headers and libraries only in the QNX target tree, and still runs host programs from the host.</p>
+<p>Create <code>qnx-x86_64.cmake</code>:</p>
+<div class="pre"><span class="pre-lang">cmake</span><pre><code class="language-cmake"># CMake toolchain for QNX SDP 8.0 (source qnxsdp-env.sh first)
+set(CMAKE_SYSTEM_NAME QNX)
+set(CMAKE_SYSTEM_VERSION 8.0.0)
+set(CMAKE_SYSTEM_PROCESSOR x86_64)
+set(arch gcc_ntox86_64)
+set(CMAKE_C_COMPILER qcc)
+set(CMAKE_C_COMPILER_TARGET ${arch})
+set(CMAKE_CXX_COMPILER q++)
+set(CMAKE_CXX_COMPILER_TARGET ${arch})
+set(CMAKE_SYSROOT $ENV{QNX_TARGET})
+set(CMAKE_FIND_ROOT_PATH $ENV{QNX_TARGET} $ENV{QNX_TARGET}/x86_64)
+set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
+set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
+set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)</code></pre></div>
+<p>What each part does:</p>
+<ul>
+<li><code>CMAKE_SYSTEM_NAME QNX</code> turns on CMake's built in QNX platform support, which knows how to pass a target to <code>qcc</code> with <code>-V</code>. It also makes <code>${CMAKE_SYSTEM_NAME} MATCHES "QNX"</code> true, which you will use in Step 5.</li>
+<li><code>CMAKE_C_COMPILER_TARGET</code> is the <code>qcc</code> target from Step 1.</li>
+<li>The <code>FIND_ROOT_PATH</code> lines make <code>find_library</code> and <code>find_path</code> look only inside <code>$QNX_TARGET</code>, so nothing from the Linux host leaks into the QNX build.</li>
+</ul>
+<p>For 64 bit Arm, copy the file to <code>qnx-aarch64le.cmake</code> and change three lines: <code>CMAKE_SYSTEM_PROCESSOR aarch64</code>, <code>arch gcc_ntoaarch64le</code>, and <code>$ENV{QNX_TARGET}/aarch64le</code>. Both files are in <a href="https://github.com/jenzylove/gridtrip/tree/main/port/cmake" rel="noopener"><code>port/cmake</code></a>.</p>
+<p class="lab-check"><span class="lab-tag">Check</span>the file names <code>$ENV{QNX_TARGET}</code>, so CMake only works after <code>source ~/qnx800/qnxsdp-env.sh</code>. If you forget, the compiler check fails because <code>qcc</code> is not found.</p></section>
+
+<section class="step" id="step-5" aria-labelledby="step-5-h"><header class="step-head"><span class="step-n">05</span><div><h2 id="step-5-h">Fix the four things that break</h2><p class="lab-dur">20 minutes</p></div></header><p class="lab-goal"><span class="lab-tag">Goal</span>understand and fix the four problems that stop libiec61850 v1.6.2.1 from building and running on QNX.</p>
+<p>Get the source at a fixed tag:</p>
+<div class="pre"><span class="pre-lang">shell</span><button class="copy" type="button">Copy</button><pre><code class="language-bash">git clone --depth 1 --branch v1.6.2.1 https://github.com/mz-automation/libiec61850.git
+cd libiec61850</code></pre></div>
+<p>If you configure it now with the toolchain file and build, it fails. Here is why, one problem at a time. Each fix is a patch in <a href="https://github.com/jenzylove/gridtrip/tree/main/port/patches" rel="noopener"><code>port/patches</code></a>.</p>
+<h3>5.1 CMake has no QNX branch</h3>
+<p><code>hal/CMakeLists.txt</code> picks a set of platform sources: macOS, FreeBSD, Windows, and everything else gets the Linux layer. On QNX the Linux Ethernet layer includes <code>linux/filter.h</code> and <code>linux/version.h</code>, which do not exist, and it uses Linux packet sockets, which io-sock does not have.</p>
+<p>io-sock is derived from the FreeBSD network stack, so the right layers are the <strong>BSD</strong> ones: <code>socket_bsd.c</code> for TCP and UDP and <code>ethernet_bsd.c</code> for raw frames through BPF. Threads, files and the serial port are plain POSIX, so the Linux versions of those work.</p>
+<p>Add a QNX source list and a branch for it (<a href="https://github.com/jenzylove/gridtrip/blob/main/port/patches/0001-cmake-add-QNX-target.patch" rel="noopener">patch 0001</a>):</p>
+<div class="pre"><span class="pre-lang">cmake</span><pre><code class="language-cmake"># QNX 8.0: io-sock is derived from the FreeBSD network stack, so the BSD
+# socket and BPF Ethernet layers apply; threads are POSIX as on Linux.
+set (libhal_qnx_SRCS
+ ${CMAKE_CURRENT_LIST_DIR}/socket/bsd/socket_bsd.c
+ ${CMAKE_CURRENT_LIST_DIR}/ethernet/bsd/ethernet_bsd.c
+ ${CMAKE_CURRENT_LIST_DIR}/thread/linux/thread_linux.c
+ ${CMAKE_CURRENT_LIST_DIR}/filesystem/linux/file_provider_linux.c
+ ${CMAKE_CURRENT_LIST_DIR}/time/unix/time.c
+ ${CMAKE_CURRENT_LIST_DIR}/serial/linux/serial_port_linux.c
+ ${CMAKE_CURRENT_LIST_DIR}/memory/lib_memory.c
+)
+...
+ELSEIF(${CMAKE_SYSTEM_NAME} MATCHES "QNX")
+set (libhal_SRCS
+    ${libhal_qnx_SRCS}
+)
+ELSEIF(${CMAKE_SYSTEM_NAME} MATCHES "FreeBSD")</code></pre></div>
+<p>The QNX branch goes <strong>before</strong> the FreeBSD one and after <code>IF(APPLE)</code>.</p>
+<h3>5.2 There is no libpthread, and sockets live in libsocket</h3>
+<p>The library links <code>-lpthread -lrt</code> on every <code>UNIX</code> system. On QNX, threads and clocks are part of libc, and there is no libpthread to link:</p>
+<div class="pre"><span class="pre-lang">shell</span><button class="copy" type="button">Copy</button><pre><code class="language-bash">ls $QNX_TARGET/x86_64/lib/libpthread*
+ls $QNX_TARGET/x86_64/lib/libsocket*</code></pre></div>
+<div class="pre"><span class="pre-lang out">output</span><pre><code>ls: cannot access '/home/&lt;you&gt;/qnx800/target/qnx/x86_64/lib/libpthread*': No such file or directory
+/home/&lt;you&gt;/qnx800/target/qnx/x86_64/lib/libsocket.so
+/home/&lt;you&gt;/qnx800/target/qnx/x86_64/lib/libsocket.so.4
+/home/&lt;you&gt;/qnx800/target/qnx/x86_64/lib/libsocket.so.4.sym</code></pre></div>
+<p>The BSD socket calls are in <code>libsocket</code> instead. In <code>hal/CMakeLists.txt</code>:</p>
+<div class="pre"><span class="pre-lang">cmake</span><pre><code class="language-cmake">IF(${CMAKE_SYSTEM_NAME} MATCHES "QNX")
+    # QNX: pthreads and clocks are in libc; BSD sockets are in libsocket
+    target_link_libraries (hal socket)
+ELSEIF(UNIX)
+    target_link_libraries (hal
+        -lpthread
+        -lrt
+    )
+ENDIF()</code></pre></div>
+<p>and in <code>src/CMakeLists.txt</code>, link only <code>libm</code>:</p>
+<div class="pre"><span class="pre-lang">cmake</span><pre><code class="language-cmake">IF(${CMAKE_SYSTEM_NAME} MATCHES "QNX")
+    # QNX: pthreads and clocks are in libc; libm is separate
+    target_link_libraries (iec61850 -lm)
+ELSEIF(UNIX)</code></pre></div>
+<h3>5.3 struct dirent has no d_type</h3>
+<p>The file service lists directories and asks each entry whether it is a directory with <code>dir-&gt;d_type == DT_DIR</code>. QNX's <code>struct dirent</code> has no <code>d_type</code> field.</p>
+<p>QNX has its own way: ask the filesystem to attach a <code>stat</code> record to every entry with <code>dircntl(D_FLAG_STAT)</code>, then walk the extra records that follow the name with the <code>_DEXTRA_*</code> macros. All of it is in <code>&lt;dirent.h&gt;</code>:</p>
+<div class="pre"><span class="pre-lang">shell</span><button class="copy" type="button">Copy</button><pre><code class="language-bash">grep -n 'D_FLAG_STAT \|struct dirent_extra_stat' $QNX_TARGET/usr/include/dirent.h</code></pre></div>
+<div class="pre"><span class="pre-lang out">output</span><pre><code>119:struct dirent_extra_stat {
+210:#define     D_FLAG_STAT     0x00000002  /* Attempt to return extra stat information */</code></pre></div>
+<p>In <code>hal/filesystem/linux/file_provider_linux.c</code>, set the flag when the directory is opened (<a href="https://github.com/jenzylove/gridtrip/blob/main/port/patches/0003-filesystem-QNX-directory-type-via-dirent-extra.patch" rel="noopener">patch 0003</a>):</p>
+<div class="pre"><span class="pre-lang">c</span><pre><code class="language-c">DIR* dirHandle = opendir(directoryName);
+
+#if defined(__QNX__)
+    /* ask the QNX filesystem to attach a stat record to every entry */
+    if (dirHandle)
+        dircntl(dirHandle, D_SETFLAG, dircntl(dirHandle, D_GETFLAG) | D_FLAG_STAT);
+#endif</code></pre></div>
+<p>and read it for each entry:</p>
+<div class="pre"><span class="pre-lang">c</span><pre><code class="language-c">#if defined(__QNX__)
+    /* QNX dirent has no d_type: read the attached stat record */
+    struct dirent_extra* extra;
+    *isDirectory = false;
+    for (extra = _DEXTRA_FIRST(dir); _DEXTRA_VALID(extra, dir); extra = _DEXTRA_NEXT(extra)) {
+        if (extra-&gt;d_type == _DTYPE_STAT || extra-&gt;d_type == _DTYPE_LSTAT) {
+            *isDirectory = S_ISDIR(((struct dirent_extra_stat*) extra)-&gt;d_stat.st_mode) ? true : false;
+            break;
+        }
+    }
+#else
+    if (dir-&gt;d_type == DT_DIR)
+        *isDirectory = true;
+    else
+        *isDirectory = false;
+#endif</code></pre></div>
+<p>This costs no extra system call per entry: the filesystem fills in the stat record while it reads the directory.</p>
+<h3>5.4 POLL_IN is not a poll flag</h3>
+<p>In <code>hal/socket/bsd/socket_bsd.c</code>:</p>
+<div class="pre"><span class="pre-lang">c</span><pre><code class="language-c">self-&gt;fds[i].events = POLL_IN;</code></pre></div>
+<p><code>POLL_IN</code> is a <code>si_code</code> value for <code>SIGPOLL</code> from <code>&lt;signal.h&gt;</code>. The poll flag is <code>POLLIN</code>. The code works on Linux and FreeBSD only because both happen to give <code>POLL_IN</code> the value 1, the same as <code>POLLIN</code>. QNX does not expose <code>POLL_IN</code> there, so the build stops. This is an upstream bug on every platform. The fix is one character (<a href="https://github.com/jenzylove/gridtrip/blob/main/port/patches/0002-socket-bsd-use-POLLIN-poll-flag.patch" rel="noopener">patch 0002</a>):</p>
+<div class="pre"><span class="pre-lang">c</span><pre><code class="language-c">self-&gt;fds[i].events = POLLIN;</code></pre></div>
+<p class="lab-check"><span class="lab-tag">Check</span>apply the three patches. All of them must apply cleanly to v1.6.2.1:</p>
+<div class="pre"><span class="pre-lang">shell</span><button class="copy" type="button">Copy</button><pre><code class="language-bash">git apply --check /path/to/port/patches/000[1-3]*.patch &amp;&amp; echo ok</code></pre></div></section>
+
+<section class="step" id="step-6" aria-labelledby="step-6-h"><header class="step-head"><span class="step-n">06</span><div><h2 id="step-6-h">Cross compile libiec61850</h2><p class="lab-dur">5 minutes</p></div></header><p class="lab-goal"><span class="lab-tag">Goal</span>the shared library and the GOOSE example programs, built for QNX x86_64.</p>
+<p>The repository's <a href="https://github.com/jenzylove/gridtrip/blob/main/port/build.sh" rel="noopener"><code>port/build.sh</code></a> does the whole thing: clone at the tag, apply every patch, configure with the toolchain file, build.</p>
+<div class="pre"><span class="pre-lang">shell</span><button class="copy" type="button">Copy</button><pre><code class="language-bash">git clone https://github.com/jenzylove/gridtrip.git
+cd gridtrip
+port/build.sh x86_64          # or: port/build.sh aarch64le</code></pre></div>
+<p>The heart of the script is two CMake calls:</p>
+<div class="pre"><span class="pre-lang">shell</span><button class="copy" type="button">Copy</button><pre><code class="language-bash">cmake -S . -B "build-qnx-$ARCH" -G Ninja \
+  -DCMAKE_TOOLCHAIN_FILE="$HERE/cmake/qnx-$ARCH.cmake" -DBUILD_EXAMPLES=ON
+cmake --build "build-qnx-$ARCH"</code></pre></div>
+<p class="lab-expected"><span class="lab-tag">Expected output</span>the build ends at step 459 of 459 for each architecture, with <code>libiec61850.so.1.6.2</code> and 39 example programs. Check the results:</p>
+<div class="pre"><span class="pre-lang">shell</span><button class="copy" type="button">Copy</button><pre><code class="language-bash">B=third_party/libiec61850/build-qnx-x86_64
+file $B/src/libiec61850.so.1.6.2
+readelf -d $B/examples/goose_publisher/goose_publisher_example | grep NEEDED
+readelf -l $B/examples/goose_publisher/goose_publisher_example | grep interpreter</code></pre></div>
+<div class="pre"><span class="pre-lang out">output</span><pre><code>libiec61850.so.1.6.2: ELF 64-bit LSB shared object, x86-64, version 1 (SYSV), dynamically linked, BuildID[md5/uuid]=215632aa2dc5bb66793f1b3773dec07d, with debug_info, not stripped
+ 0x0000000000000001 (NEEDED)             Shared library: [libsocket.so.4]
+ 0x0000000000000001 (NEEDED)             Shared library: [libm.so.3]
+ 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]
+ 0x0000000000000001 (NEEDED)             Shared library: [libgcc_s.so.1]
+      [Requesting program interpreter: /usr/lib/ldqnx-64.so.2]</code></pre></div>
+<p>The aarch64le build gives <code>ELF 64-bit LSB shared object, ARM aarch64</code>.</p>
+<p class="lab-check"><span class="lab-tag">Check</span>the example needs only <code>libsocket</code>, <code>libm</code>, <code>libc</code> and <code>libgcc_s</code>, which every QNX image has. No <code>libpthread</code>. libiec61850 itself is linked in statically, so you can copy the one file to the target and run it.</p>
+<p>At this point everything compiles. It does not yet work on the wire. The next two steps fix that.</p></section>
+
+<section class="step" id="step-7" aria-labelledby="step-7-h"><header class="step-head"><span class="step-n">07</span><div><h2 id="step-7-h">Open the cloning /dev/bpf device</h2><p class="lab-dur">10 minutes</p></div></header><p class="lab-goal"><span class="lab-tag">Goal</span>the BSD Ethernet layer opens the packet filter that QNX 8.0 actually provides.</p>
+<p>Copy the GOOSE examples to the target, built <strong>without</strong> patch 0004, and run the publisher:</p>
+<div class="pre"><span class="pre-lang">shell</span><button class="copy" type="button">Copy</button><pre><code class="language-bash">scp $B/examples/goose_publisher/goose_publisher_example root@$IP:/tmp/
+ssh root@$IP '/tmp/goose_publisher_example vtnet0'</code></pre></div>
+<div class="pre"><span class="pre-lang out">output</span><pre><code>Error opening BPF file handle!</code></pre></div>
+<p>The upstream BSD layer looks for numbered devices, <code>/dev/bpf0</code> to <code>/dev/bpf98</code>, and takes the first free one. QNX 8.0, like current FreeBSD, provides one <strong>cloning</strong> device instead: every <code>open("/dev/bpf")</code> gets its own private filter instance. Look on the target:</p>
+<div class="pre"><span class="pre-lang">shell</span><button class="copy" type="button">Copy</button><pre><code class="language-bash">ssh root@$IP 'ls -l /dev/bpf*'</code></pre></div>
+<div class="pre"><span class="pre-lang out">output</span><pre><code>crw-rw----+ 1 root root 0,   1 2026-12-12 19:46 /dev/bpf</code></pre></div>
+<p>One node, no numbers. The <code>+</code> at the end of the mode means it carries an ACL; you will use that in Step 11.</p>
+<p>Try the cloning device first and keep the old loop as a fallback (<a href="https://github.com/jenzylove/gridtrip/blob/main/port/patches/0004-ethernet-bsd-cloning-bpf-device-VLAN-aware-filter-fixes.patch" rel="noopener">patch 0004</a>, in <code>hal/ethernet/bsd/ethernet_bsd.c</code>):</p>
+<div class="pre"><span class="pre-lang">c</span><pre><code class="language-c">/* Prefer the cloning device (QNX io-sock, current FreeBSD), then
+ * fall back to the first unused numbered BPF device node. */
+self-&gt;bpf = open("/dev/bpf", O_RDWR);
+for (i = 0; (self-&gt;bpf == -1) &amp;&amp; (i &lt; 99); ++i)
+{
+    sprintf(bpfFileStringBuffer, "/dev/bpf%i", i);
+    self-&gt;bpf = open(bpfFileStringBuffer, O_RDWR);
+}</code></pre></div>
+<p>Fix the non blocking setup in the same function while you are there. Upstream reads the flags with <code>ioctl</code> and passes a <strong>pointer</strong> where <code>fcntl</code> expects the flags:</p>
+<div class="pre"><span class="pre-lang">c</span><pre><code class="language-c">optval = ioctl(self-&gt;bpf, F_GETFL);         /* before */
+optval |= O_NONBLOCK;
+if (fcntl(self-&gt;bpf, F_SETFL, &amp;optval) == -1)</code></pre></div>
+<div class="pre"><span class="pre-lang">c</span><pre><code class="language-c">optval = fcntl(self-&gt;bpf, F_GETFL);         /* after */
+optval |= O_NONBLOCK;
+if (fcntl(self-&gt;bpf, F_SETFL, optval) == -1)</code></pre></div>
+<p>The rest of the BPF setup is standard and works on io-sock unchanged: <code>BIOCSETIF</code> binds the device to <code>vtnet0</code>, <code>BIOCIMMEDIATE</code> delivers each frame as it arrives, <code>BIOCPROMISC</code> lets multicast GOOSE addresses through, and <code>BIOCSETF</code> installs the filter program from the next step.</p>
+<p class="lab-check"><span class="lab-tag">Check</span>rebuild and run the publisher again. The error is gone: the program prints <code>Using interface vtnet0</code>, sends four GOOSE messages one second apart and exits. Step 9 proves the frames are really on the wire.</p></section>
+
+<section class="step" id="step-8" aria-labelledby="step-8-h"><header class="step-head"><span class="step-n">08</span><div><h2 id="step-8-h">Write a VLAN aware BPF filter</h2><p class="lab-dur">15 minutes</p></div></header><p class="lab-goal"><span class="lab-tag">Goal</span>a filter that passes GOOSE frames whether or not they carry an IEEE 802.1Q VLAN tag.</p>
+<p>With Step 7 done, the publisher works. The subscriber does not: run it on QNX while the host publishes, and it prints nothing, even though QNX's own <code>tcpdump -i vtnet0</code> shows the frames arriving. The frames reach io-sock, and the library's BPF filter throws them away.</p>
+<h3>Where the EtherType really is</h3>
+<p>A GOOSE frame is almost always VLAN tagged, because the tag carries the priority that switches use to put trips ahead of other traffic. Here is the start of a real one, as tcpdump decoded it in Step 9:</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Offset</th>
+<th>Bytes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0 to 5</td>
+<td><code>01 0c cd 01 00 01</code></td>
+<td>destination: the GOOSE multicast address</td>
+</tr>
+<tr>
+<td>6 to 11</td>
+<td><code>52 54 00 46 6e 14</code></td>
+<td>source: the QNX guest</td>
+</tr>
+<tr>
+<td><strong>12 to 13</strong></td>
+<td><strong><code>81 00</code></strong></td>
+<td><strong>802.1Q tag protocol ID</strong></td>
+</tr>
+<tr>
+<td>14 to 15</td>
+<td><code>80 00</code></td>
+<td>tag control: priority 4, VLAN 0</td>
+</tr>
+<tr>
+<td><strong>16 to 17</strong></td>
+<td><strong><code>88 b8</code></strong></td>
+<td><strong>EtherType: GOOSE</strong></td>
+</tr>
+<tr>
+<td>18 to 19</td>
+<td><code>03 e8</code></td>
+<td>GOOSE APPID 1000</td>
+</tr>
+</tbody>
+</table></div>
+<p>The upstream filter loads the half word at offset 12 and compares it with <code>0x88b8</code>. On a tagged frame, offset 12 holds <code>0x8100</code>, so every tagged GOOSE frame is dropped.</p>
+<p>Why did nobody notice? On Linux the packet socket usually gets the frame after the kernel has moved the tag out of the packet into metadata, so offset 12 really is <code>0x88b8</code> there. BPF on BSD stacks, and on io-sock, sees the frame as it was on the wire, tag included.</p>
+<h3>The program</h3>
+<p>Classic BPF is a tiny machine with one accumulator <code>A</code>. Each instruction is <code>{ code, jt, jf, k }</code>. The ones used here:</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Code</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0x00</code></td>
+<td><code>ld #k</code>: A = k</td>
+</tr>
+<tr>
+<td><code>0x20</code></td>
+<td><code>ld [k]</code>: A = 32 bit word at packet offset k</td>
+</tr>
+<tr>
+<td><code>0x28</code></td>
+<td><code>ldh [k]</code>: A = 16 bit half word at packet offset k</td>
+</tr>
+<tr>
+<td><code>0x15</code></td>
+<td><code>jeq #k, jt, jf</code>: if A == k skip jt instructions, else skip jf</td>
+</tr>
+<tr>
+<td><code>0x06</code></td>
+<td><code>ret #k</code>: accept k bytes of the frame (0 drops it)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Jumps are relative: a jump with offset <code>n</code> from instruction <code>i</code> lands on instruction <code>i + 1 + n</code>.</p>
+<p>The patched program in <code>Ethernet_createSocket</code> (<a href="https://github.com/jenzylove/gridtrip/blob/main/port/patches/0004-ethernet-bsd-cloning-bpf-device-VLAN-aware-filter-fixes.patch" rel="noopener">patch 0004</a>):</p>
+<div class="pre"><span class="pre-lang">c</span><pre><code class="language-c">struct bpf_insn destAddrFiltCode[] =
+{
+    /* Destination address filter, enabled by setting insn 0 to 1. The
+     * address is compared as big endian words, as BPF loads them. */
+    {0x00, 0, 0, 0x00000000},   /*  0 A0: ld #0                     */
+    {0x15, 4, 0, 0x00000000},   /*  1     jeq #0, P0, A1            */
+    {0x20, 0, 0, 0x00000002},   /*  2 A1: ld [2]                    */
+    {0x15, 0, 10, 0x00000000},  /*  3     jeq #addr[2..5], A2, KO   */
+    {0x28, 0, 0, 0x00000000},   /*  4 A2: ldh [0]                   */
+    {0x15, 0, 8, 0x00000000},   /*  5     jeq #addr[0..1], P0, KO   */
+
+    /* Ethertype filter, enabled by setting insn 6 to 1. Accepts the
+     * ethertype directly or behind an IEEE 802.1Q VLAN tag, since
+     * GOOSE and SV frames are normally VLAN tagged and BPF sees the tag. */
+    {0x00, 0, 0, 0x00000000},   /*  6 P0: ld #0                     */
+    {0x15, 5, 0, 0x00000000},   /*  7     jeq #0, OK, P1            */
+    {0x28, 0, 0, 0x0000000c},   /*  8 P1: ldh [12]                  */
+    {0x15, 3, 0, 0x00000000},   /*  9     jeq #etype, OK, V0        */
+    {0x15, 0, 3, 0x00008100},   /* 10 V0: jeq #0x8100, V1, KO       */
+    {0x28, 0, 0, 0x00000010},   /* 11 V1: ldh [16]                  */
+    {0x15, 0, 1, 0x00000000},   /* 12     jeq #etype, OK, KO        */
+    {0x06, 0, 0, 0x0000ffff},   /* 13 OK: ret #65535                */
+    {0x06, 0, 0, 0x00000000}    /* 14 KO: ret #0                    */
+};</code></pre></div>
+<p>Instructions 0 and 6 are switches. The library turns a check on by changing <code>ld #0</code> to <code>ld #1</code>; while the accumulator is 0, the following <code>jeq #0</code> jumps past that check. The EtherType goes into <code>k</code> of <strong>both</strong> compares, 9 and 12:</p>
+<div class="pre"><span class="pre-lang">c</span><pre><code class="language-c">self-&gt;bpfProgram.bf_insns[9].k = etherType;
+self-&gt;bpfProgram.bf_insns[12].k = etherType;</code></pre></div>
+<p>Instruction 10 has no <code>ld</code> before it on purpose: when 9 does not match, the accumulator still holds the half word from offset 12, so 10 can test it for <code>0x8100</code> straight away.</p>
+<h3>Do the jump arithmetic</h3>
+<p>Every jump target, worked out with <code>i + 1 + n</code>:</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Insn</th>
+<th>Test</th>
+<th>If true</th>
+<th>If false</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>address filter off?</td>
+<td>1 + 1 + 4 = <strong>6</strong> (P0)</td>
+<td>1 + 1 + 0 = 2 (A1)</td>
+</tr>
+<tr>
+<td>3</td>
+<td>bytes 2 to 5 match?</td>
+<td>3 + 1 + 0 = 4 (A2)</td>
+<td>3 + 1 + 10 = <strong>14</strong> (KO)</td>
+</tr>
+<tr>
+<td>5</td>
+<td>bytes 0 to 1 match?</td>
+<td>5 + 1 + 0 = 6 (P0)</td>
+<td>5 + 1 + 8 = <strong>14</strong> (KO)</td>
+</tr>
+<tr>
+<td>7</td>
+<td>type filter off?</td>
+<td>7 + 1 + 5 = <strong>13</strong> (OK)</td>
+<td>7 + 1 + 0 = 8 (P1)</td>
+</tr>
+<tr>
+<td>9</td>
+<td>offset 12 is the type?</td>
+<td>9 + 1 + 3 = <strong>13</strong> (OK)</td>
+<td>9 + 1 + 0 = 10 (V0)</td>
+</tr>
+<tr>
+<td>10</td>
+<td>offset 12 is <code>0x8100</code>?</td>
+<td>10 + 1 + 0 = 11 (V1)</td>
+<td>10 + 1 + 3 = <strong>14</strong> (KO)</td>
+</tr>
+<tr>
+<td>12</td>
+<td>offset 16 is the type?</td>
+<td>12 + 1 + 0 = <strong>13</strong> (OK)</td>
+<td>12 + 1 + 1 = <strong>14</strong> (KO)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Three things to get right when you add instructions to a filter like this:</p>
+<ol>
+<li>Every forward jump that crosses the new instructions grows. Upstream's <code>jeq</code> at 3 jumped 7 to reach KO; with three more instructions it jumps 10. The same for 5 (5 became 8) and 7 (2 became 5).</li>
+<li><code>bf_len</code> must match the array. Upstream hard coded <code>bf_len = 12</code>. Count it instead:</li>
+</ol>
+<div class="pre"><span class="pre-lang">c</span><pre><code class="language-c">self-&gt;bpfProgram.bf_len = sizeof(destAddrFiltCode) / sizeof(destAddrFiltCode[0]);</code></pre></div>
+<ol start="3">
+<li>The kernel checks the program when you install it with <code>BIOCSETF</code>. A jump past the end or a program that does not end in <code>ret</code> is refused, so check that call's return value.</li>
+</ol>
+<h3>The address filter had two bugs too</h3>
+<p>Upstream filled in the address compare with <code>memcpy(&amp;insns[5].k, &amp;addr, 2)</code>: that copies the first two bytes of the <strong>pointer</strong> <code>addr</code>, not of the address. It also copied in host byte order, while BPF loads words from the packet big endian. Build the constants from the bytes in network order:</p>
+<div class="pre"><span class="pre-lang">c</span><pre><code class="language-c">self-&gt;bpfProgram.bf_insns[3].k = ((uint32_t) addr[2] &lt;&lt; 24) | ((uint32_t) addr[3] &lt;&lt; 16) |
+                                 ((uint32_t) addr[4] &lt;&lt; 8) | (uint32_t) addr[5];
+self-&gt;bpfProgram.bf_insns[5].k = ((uint32_t) addr[0] &lt;&lt; 8) | (uint32_t) addr[1];</code></pre></div>
+<p class="lab-check"><span class="lab-tag">Check</span>apply patch 0004 (or run <code>port/build.sh x86_64</code>, which applies all five), rebuild, and copy the examples again. Steps 9 and 10 test both directions.</p></section>
+
+<section class="step" id="step-9" aria-labelledby="step-9-h"><header class="step-head"><span class="step-n">09</span><div><h2 id="step-9-h">Publish GOOSE from QNX and capture it on the host</h2><p class="lab-dur">5 minutes</p></div></header><p class="lab-goal"><span class="lab-tag">Goal</span>see GOOSE frames sent by QNX arrive on the Linux bridge.</p>
+<ol>
+<li>Copy the examples to the target:</li>
+</ol>
+<div class="pre"><span class="pre-lang">shell</span><button class="copy" type="button">Copy</button><pre><code class="language-bash">B=third_party/libiec61850/build-qnx-x86_64
+scp $B/examples/goose_publisher/goose_publisher_example \
+    $B/examples/goose_subscriber/goose_subscriber_example \
+    $B/examples/sv_publisher/sv_publisher_example root@$IP:/tmp/</code></pre></div>
+<ol start="2">
+<li>In one host terminal, capture GOOSE (EtherType <code>0x88b8</code>) and Sampled Values (<code>0x88ba</code>) on <code>br0</code>. tcpdump's <code>ether proto</code> looks through a VLAN tag for you:</li>
+</ol>
+<div class="pre"><span class="pre-lang">shell</span><button class="copy" type="button">Copy</button><pre><code class="language-bash">sudo timeout 12 tcpdump -i br0 -e -nn -c 6 'ether proto 0x88b8 or ether proto 0x88ba'</code></pre></div>
+<ol start="3">
+<li>In a second terminal, publish from QNX, GOOSE first, then a short burst of Sampled Values:</li>
+</ol>
+<div class="pre"><span class="pre-lang">shell</span><button class="copy" type="button">Copy</button><pre><code class="language-bash">ssh root@$IP 'cd /tmp &amp;&amp; timeout 6 ./goose_publisher_example vtnet0'
+ssh root@$IP 'cd /tmp &amp;&amp; (./sv_publisher_example vtnet0 &gt;/tmp/sv.log 2&gt;&amp;1 &amp;) ; sleep 2; slay sv_publisher_example'</code></pre></div>
+<p class="lab-expected"><span class="lab-tag">Expected output</span>on the host:</p>
+<div class="pre"><span class="pre-lang out">output</span><pre><code>listening on br0, link-type EN10MB (Ethernet), snapshot length 262144 bytes
+05:55:11.348705 52:54:00:46:6e:14 &gt; 01:0c:cd:01:00:01, ethertype 802.1Q (0x8100), length 202: vlan 0, p 4, ethertype Unknown (0x88b8),
+05:55:12.347420 52:54:00:46:6e:14 &gt; 01:0c:cd:01:00:01, ethertype 802.1Q (0x8100), length 202: vlan 0, p 4, ethertype Unknown (0x88b8),
+05:55:13.349518 52:54:00:46:6e:14 &gt; 01:0c:cd:01:00:01, ethertype 802.1Q (0x8100), length 202: vlan 0, p 4, ethertype Unknown (0x88b8),
+05:55:14.351565 52:54:00:46:6e:14 &gt; 01:0c:cd:01:00:01, ethertype 802.1Q (0x8100), length 205: vlan 0, p 4, ethertype Unknown (0x88b8),
+05:55:14.782386 52:54:00:46:6e:14 &gt; 01:0c:cd:01:00:01, ethertype 802.1Q (0x8100), length 115: vlan 0, p 4, ethertype Unknown (0x88ba),
+05:55:14.833331 52:54:00:46:6e:14 &gt; 01:0c:cd:01:00:01, ethertype 802.1Q (0x8100), length 115: vlan 0, p 4, ethertype Unknown (0x88ba),
+6 packets captured
+24 packets received by filter
+0 packets dropped by kernel</code></pre></div>
+<p>Add <code>-X</code> to see inside a frame. The first GOOSE frame from the same capture:</p>
+<div class="pre"><span class="pre-lang out">output</span><pre><code>    0x0000:  03e8 00b8 0000 0000 6181 ad80 2973 696d  ........a...)sim
+    0x0010:  706c 6549 4f47 656e 6572 6963 494f 2f4c  pleIOGenericIO/L
+    0x0020:  4c4e 3024 474f 2467 6362 416e 616c 6f67  LN0$GO$gcbAnalog
+    0x0030:  5661 6c75 6573 8102 01f4 8223 7369 6d70  Values.....#simp</code></pre></div>
+<p><code>03e8</code> is APPID 1000, <code>00b8</code> the length, and the text is the control block reference <code>simpleIOGenericIO/LLN0$GO$gcbAnalogValues</code>.</p>
+<p class="lab-check"><span class="lab-tag">Check</span></p>
+<ul>
+<li>The source MAC is the QNX guest's (<code>52:54:00:46:6e:14</code> here, yours from Step 3).</li>
+<li>Each frame is <code>802.1Q</code>, <code>vlan 0, p 4</code>, then <code>0x88b8</code>. That is the tag Step 8 is about.</li>
+<li>The GOOSE frames come one second apart, and the fourth is 3 bytes longer: the example adds a value to the data set on purpose before its last message, to show what an invalid message looks like.</li>
+</ul></section>
+
+<section class="step" id="step-10" aria-labelledby="step-10-h"><header class="step-head"><span class="step-n">10</span><div><h2 id="step-10-h">Subscribe to GOOSE on QNX</h2><p class="lab-dur">10 minutes</p></div></header><p class="lab-goal"><span class="lab-tag">Goal</span>QNX receives tagged GOOSE frames from another machine and decodes them.</p>
+<ol>
+<li>Build libiec61850 natively on the host, so the host can publish. The same tag, no patches, no toolchain file:</li>
+</ol>
+<div class="pre"><span class="pre-lang">shell</span><button class="copy" type="button">Copy</button><pre><code class="language-bash">cd libiec61850
+cmake -S . -B build-host -G Ninja -DBUILD_EXAMPLES=ON
+cmake --build build-host</code></pre></div>
+<ol start="2">
+<li>Start the subscriber on QNX. <code>-tt</code> gives it a terminal so its output is not buffered:</li>
+</ol>
+<div class="pre"><span class="pre-lang">shell</span><button class="copy" type="button">Copy</button><pre><code class="language-bash">ssh -tt root@$IP 'cd /tmp &amp;&amp; ./goose_subscriber_example vtnet0'</code></pre></div>
+<ol start="3">
+<li>In a second terminal, publish from the host into the bridge. Raw sockets on Linux need root:</li>
+</ol>
+<div class="pre"><span class="pre-lang">shell</span><button class="copy" type="button">Copy</button><pre><code class="language-bash">sudo timeout 6 build-host/examples/goose_publisher/goose_publisher_example br0</code></pre></div>
+<p class="lab-expected"><span class="lab-tag">Expected output</span>on QNX, one block per frame:</p>
+<div class="pre"><span class="pre-lang out">output</span><pre><code>Set interface id: vtnet0
+GOOSE event:
+  stNum: 1 sqNum: 0
+  ...
+  message is valid
+  allData: {1234,19840101000000.000Z,5678}
+GOOSE event:
+  stNum: 1 sqNum: 1
+  ...</code></pre></div>
+<p>(The <code>timeToLive</code> and <code>timestamp</code> lines are left out above.) <code>sqNum</code> counts 0, 1, 2 while <code>stNum</code> stays 1.</p>
+<p class="lab-check"><span class="lab-tag">Check</span>you see <code>message is valid</code> and <code>allData</code> with the publisher's values. If you see nothing, look at the raw traffic from QNX's side:</p>
+<div class="pre"><span class="pre-lang">shell</span><button class="copy" type="button">Copy</button><pre><code class="language-bash">ssh -tt root@$IP 'tcpdump -i vtnet0 -e -nn -c 3 "ether proto 0x88b8 or vlan"'</code></pre></div>
+<p>If tcpdump on QNX shows the frames and the subscriber does not, the filter is still dropping them: patch 0004 is not in the binary you copied.</p>
+<p>GOOSE now works both ways on QNX 8.0 through io-sock and BPF, with no UDP fallback.</p></section>
+
+<section class="step" id="step-11" aria-labelledby="step-11-h"><header class="step-head"><span class="step-n">11</span><div><h2 id="step-11-h">Lock it down: /dev/bpf for the publisher only</h2><p class="lab-dur">15 minutes</p></div></header><p class="lab-goal"><span class="lab-tag">Goal</span>the process that must publish GOOSE can open <code>/dev/bpf</code>; a web facing process on the same box cannot, even if an attacker takes it over.</p>
+<p>So far every example ran as root. Anyone who controls a root process can now forge a trip on the station bus. In GridTrip, the front panel is a web server, so it is the part most likely to be taken over. It must never reach the packet filter.</p>
+<ol>
+<li>Look at who may open <code>/dev/bpf</code>:</li>
+</ol>
+<div class="pre"><span class="pre-lang">shell</span><button class="copy" type="button">Copy</button><pre><code class="language-bash">ssh root@$IP 'getfacl /dev/bpf'</code></pre></div>
+<div class="pre"><span class="pre-lang out">output</span><pre><code># file: /dev/bpf
+# owner: root
+# group: root
+# flags: ---
+user::rw-
+user:38:rw-
+group::---
+mask::rw-
+other::---</code></pre></div>
+<p>Mode 660 plus an ACL. A user that is not the owner, not in the group, and has no <code>user:</code> entry gets nothing. io-sock is the resource manager behind <code>/dev/bpf</code>, and it checks this on every <code>open()</code>.</p>
+<ol start="2">
+<li>Run each part of the system under its own user ID, never root, and add an ACL entry only for the IDs that speak on the station bus. In GridTrip those are the simulated plant (2010), the relay (2011) and the breaker (2012); the web panel runs as 2020 and gets no entry:</li>
+</ol>
+<div class="pre"><span class="pre-lang">shell</span><button class="copy" type="button">Copy</button><pre><code class="language-bash">setfacl -m u:2010:rw,u:2011:rw,u:2012:rw /dev/bpf</code></pre></div>
+<p>Then start each process under its user ID and its security type with <code>on</code>:</p>
+<div class="pre"><span class="pre-lang">shell</span><button class="copy" type="button">Copy</button><pre><code class="language-bash">on -T gt_relay_t -u 2011:2011 ./gt-relay -i vtnet0 &amp;
+on -T gt_panel_t -u 2020:2020 ./gt-panel &amp;</code></pre></div>
+<p>This is what <a href="https://github.com/jenzylove/gridtrip/blob/main/deploy/start-secure.sh" rel="noopener"><code>deploy/start-secure.sh</code></a> does for all four processes.</p>
+<ol start="3">
+<li>Try it as the panel. GridTrip's attack tool, <code>gt-attack</code>, runs each attack under the type and user it is started as and prints whether QNX allowed it:</li>
+</ol>
+<div class="pre"><span class="pre-lang">shell</span><button class="copy" type="button">Copy</button><pre><code class="language-bash">on -T gt_panel_t -u 2020:2020 /data/gridtrip/bin/gt-attack -P &lt;pid of gt-plant&gt;</code></pre></div>
+<p class="lab-expected"><span class="lab-tag">Expected output</span>(from <a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/security/2026-12-08-attack.txt" rel="noopener"><code>evidence/security/2026-12-08-attack.txt</code></a>):</p>
+<div class="pre"><span class="pre-lang out">output</span><pre><code>S1.1  | open /dev/bpf (raw Ethernet)                               | DENIED  | Permission denied          | resource manager (io-sock: owner and ACL of /dev/bpf)
+S1.3  | open a raw IP socket                                       | DENIED  | Operation not permitted    | resource manager (io-sock: network/rawsocket ability from the policy)</code></pre></div>
+<p>The same tool run as root, the way an unprotected deployment starts the panel:</p>
+<div class="pre"><span class="pre-lang out">output</span><pre><code>S1.1  | open /dev/bpf (raw Ethernet)                               | ALLOWED | -                          | resource manager (io-sock: owner and ACL of /dev/bpf)
+S1.2  | send a GOOSE frame on the station bus                      | ALLOWED | -                          | resource manager (io-sock) | 60 byte GOOSE frame sent (appId 0x3FFF, ignored by the IEDs)</code></pre></div>
+<p class="lab-check"><span class="lab-tag">Check</span>as uid 2020 the <code>open("/dev/bpf")</code> fails with <code>EACCES</code>, while the relay, as uid 2011 with an ACL entry, keeps publishing and receiving GOOSE.</p>
+<h3>Why the ACL is not enough on its own</h3>
+<p>The ACL closes <code>/dev/bpf</code>. A taken over process could still try other ways onto the wire or into the relay: a raw IP socket, raising its priority to the relay's level, connecting straight to the breaker's channel, becoming root, starting a shell. A QNX security policy (<code>secpolcompile</code>, booted with <code>secpolpush</code> in secure mode) gives every process a type with only the abilities and channel connections it was seen to need, and the kernel refuses everything else. In GridTrip the panel's type has no <code>network/rawsocket</code>, <code>priority</code>, <code>spawn</code>, <code>setuid</code> or <code>mem_phys</code> ability, and no right to connect to the breaker mechanism. With the policy on, 14 of 15 attacks from the panel are refused.</p>
+<p>Read the full model, with every attack and which part of QNX stopped it: <a href="https://github.com/jenzylove/gridtrip/blob/main/docs/SECURITY.md" rel="noopener">docs/SECURITY.md</a>. The policy itself, commented: <a href="https://github.com/jenzylove/gridtrip/blob/main/security/gridtrip.policy" rel="noopener">security/gridtrip.policy</a>.</p></section>
+
+<section class="step step-end" id="troubleshooting" aria-labelledby="troubleshooting-h"><header class="step-head"><span class="step-n">&#10003;</span><div><h2 id="troubleshooting-h">Troubleshooting</h2></div></header><div class="tbl"><table>
+<thead>
+<tr>
+<th>What you see</th>
+<th>Why</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Error opening BPF file handle!</code></td>
+<td>The library only tries <code>/dev/bpf0</code> to <code>/dev/bpf98</code>; QNX 8.0 has the cloning <code>/dev/bpf</code></td>
+<td>Patch 0004, Step 7</td>
+</tr>
+<tr>
+<td>Same error, as a non root user</td>
+<td>No ACL entry for your user ID on <code>/dev/bpf</code></td>
+<td><code>setfacl -m u:&lt;uid&gt;:rw /dev/bpf</code>, Step 11</td>
+</tr>
+<tr>
+<td>The subscriber prints nothing, but <code>tcpdump</code> on QNX shows the frames</td>
+<td>The BPF filter compares offset 12 only and drops tagged frames</td>
+<td>Patch 0004, Step 8</td>
+</tr>
+<tr>
+<td><code>linux/filter.h</code> not found</td>
+<td>CMake chose the Linux HAL</td>
+<td>Patch 0001, Step 5.1</td>
+</tr>
+<tr>
+<td>The link fails on <code>-lpthread</code></td>
+<td>QNX has no libpthread</td>
+<td>Patch 0001, Step 5.2</td>
+</tr>
+<tr>
+<td>Compile error on <code>d_type</code></td>
+<td>QNX <code>struct dirent</code> has no <code>d_type</code></td>
+<td>Patch 0003, Step 5.3</td>
+</tr>
+<tr>
+<td>Compile error on <code>POLL_IN</code></td>
+<td>It is a signal code, not a poll flag</td>
+<td>Patch 0002, Step 5.4</td>
+</tr>
+<tr>
+<td>CMake cannot find <code>qcc</code></td>
+<td>The QNX environment is not loaded in this shell</td>
+<td><code>source ~/qnx800/qnxsdp-env.sh</code></td>
+</tr>
+<tr>
+<td><code>Startup complete</code> never appears</td>
+<td>No KVM, or <code>br0</code> is missing</td>
+<td>Run <code>qnx-net-up.sh</code> as root; in WSL2 check <code>nestedVirtualization=true</code></td>
+</tr>
+<tr>
+<td>QEMU stops with an error about the bridge helper or <code>br0</code></td>
+<td><code>br0</code> is not allowed in <code>/etc/qemu/bridge.conf</code></td>
+<td><code>echo "allow br0" \| sudo tee -a /etc/qemu/bridge.conf</code></td>
+</tr>
+<tr>
+<td>The host tcpdump sees nothing</td>
+<td>Wrong interface on either side</td>
+<td>Capture on <code>br0</code> on the host; publish on <code>vtnet0</code> on QNX</td>
+</tr>
+<tr>
+<td>Sampled Values at 4000 frames a second lose frames</td>
+<td>The default BPF buffer holds only a few dozen frames</td>
+<td>Patch 0005 asks for 512 KB with <code>BIOCSBLEN</code> before <code>BIOCSETIF</code>, and adds <code>Ethernet_getStatistics()</code> to read the kernel's drop counter</td>
+</tr>
+</tbody>
+</table></div></section>
+
+<section class="step step-end" id="what-you-built" aria-labelledby="what-you-built-h"><header class="step-head"><span class="step-n">&#10003;</span><div><h2 id="what-you-built-h">What you built</h2></div></header><ul>
+<li>A QNX 8.0 target in QEMU with KVM, bridged to the host so raw Ethernet is visible from both sides.</li>
+<li>libiec61850 cross compiled for QNX x86_64 (and aarch64le) with a CMake toolchain file, using its BSD socket and BPF layers on io-sock.</li>
+<li>Fixes for four porting problems that apply to many libraries: a missing CMake platform branch, libpthread and libsocket, <code>d_type</code> through <code>dirent_extra</code>, and <code>POLL_IN</code> against <code>POLLIN</code>.</li>
+<li>A BSD Ethernet layer that opens the cloning <code>/dev/bpf</code>, sets non blocking mode correctly, and filters GOOSE with or without a VLAN tag.</li>
+<li>GOOSE published from QNX and captured on Linux, and GOOSE from Linux received and decoded on QNX.</li>
+<li><code>/dev/bpf</code> closed to everything except the processes that speak on the station bus.</li>
+</ul>
+<p>Four of the bugs fixed here (<code>POLL_IN</code>, the cloning device, <code>fcntl</code>, the VLAN filter) affect every BSD style system, not only QNX.</p>
+<h3>Where to go next</h3>
+<ul>
+<li>Build for a Raspberry Pi 4: <code>port/build.sh aarch64le</code>.</li>
+<li>Sampled Values at 4000 frames a second with <a href="https://github.com/jenzylove/gridtrip/blob/main/port/patches/0005-ethernet-bsd-larger-BPF-buffer-and-drop-counters.patch" rel="noopener">patch 0005</a>.</li>
+<li>See what GridTrip builds on this port: a protection relay whose live state is a file, <code>cat /dev/gridtrip/relay</code>. <a href="https://github.com/jenzylove/gridtrip" rel="noopener">Repository</a>, <a href="https://gridtrip.vercel.app/" rel="noopener">site</a>.</li>
+<li>The port spikes this codelab is based on: <a href="https://github.com/jenzylove/gridtrip/blob/main/docs/spikes/01-libiec61850-qnx-build.md" rel="noopener">01, the build</a> and <a href="https://github.com/jenzylove/gridtrip/blob/main/docs/spikes/02-raw-ethernet-goose-sv-on-qnx.md" rel="noopener">02, raw Ethernet</a>.</li>
+</ul></section>
+  </div>
+</div>
+
+</main>
+
+<footer class="foot">
+  <div class="foot-top">
+    <div class="foot-brand">
+      <a class="brand" href="/">
+        <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+          <path class="mark-line" d="M2 21h8.5M21.5 21H30"/>
+          <circle class="mark-pivot" cx="10.5" cy="21" r="2.1"/>
+          <path class="mark-blade" d="M10.5 21 21 10.5"/>
+          <path class="mark-contact" d="M21.5 17.5v7"/>
+        </svg>
+        <span class="wordmark">GridTrip</span>
+      </a>
+      <p>An open source protection relay for the power grid, on QNX 8.0.</p>
+    </div>
+    <nav class="foot-cols" aria-label="Footer">
+      <div><h3>Product</h3><a href="/app/">Open the relay</a><a href="/#how">How it works</a><a href="/#lockout">See it work</a><a href="/#faq">Questions</a></div>
+      <div><h3>Proof</h3><a href="/#proof">Measured numbers</a><a href="https://github.com/jenzylove/gridtrip/tree/main/evidence">Evidence files</a><a href="https://github.com/jenzylove/gridtrip/tree/main/docs/spikes">Port spikes</a></div>
+      <div><h3>Code</h3><a href="/codelab/">Codelab</a><a href="https://github.com/jenzylove/gridtrip">Repository</a><a href="https://github.com/jenzylove/gridtrip/tree/main/port">libiec61850 port</a><a href="https://github.com/mz-automation/libiec61850">Upstream libiec61850</a></div>
+      <div><h3>Security</h3><a href="/#security">Attack results</a><a href="https://github.com/jenzylove/gridtrip/blob/main/docs/SECURITY.md">Security model</a><a href="https://github.com/jenzylove/gridtrip/blob/main/security/gridtrip.policy">The policy</a></div>
+    </nav>
+  </div>
+  <p class="foot-word" aria-hidden="true">GridTrip</p>
+  <div class="foot-base">
+    <span>Built for the QNX Global Hackathon 2026.</span>
+    <span>Code under GPL 3.0. Fonts: Big Shoulders Display, Overpass and Overpass Mono, SIL Open Font License.</span>
+    <span>QNX is a trademark of BlackBerry Limited. Not a certified protection device.</span>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var root = document.documentElement;
+  document.getElementById('themeBtn').addEventListener('click', function () {
+    root.dataset.theme = root.dataset.theme === 'light' ? 'dark' : 'light';
+    try { localStorage.setItem('gt-theme', root.dataset.theme); } catch (e) {}
+  });
+  var nav = document.getElementById('nav');
+  var bar = document.getElementById('labBar');
+  function onScroll() {
+    nav.classList.toggle('scrolled', window.scrollY > 10);
+    var h = document.documentElement.scrollHeight - window.innerHeight;
+    if (bar) bar.style.width = (h > 0 ? Math.min(100, window.scrollY / h * 100) : 0) + '%';
+  }
+  window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
+
+  document.querySelectorAll('.pre .copy').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var txt = b.parentNode.querySelector('code').textContent;
+      var done = function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy'; }, 1400); };
+      if (navigator.clipboard) navigator.clipboard.writeText(txt).then(done, function () {}); else done();
+    });
+  });
+
+  var links = {};
+  document.querySelectorAll('.lab-toc a').forEach(function (a) { links[a.getAttribute('href').slice(1)] = a; });
+  if ('IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        Object.keys(links).forEach(function (k) { links[k].classList.toggle('on', k === e.target.id); });
+      });
+    }, { rootMargin: '-30% 0px -60% 0px' });
+    document.querySelectorAll('.step').forEach(function (s) { io.observe(s); });
+  }
+})();
+</script>
+</body>
+</html>
