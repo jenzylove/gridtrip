@@ -53,7 +53,7 @@ def main():
     L = open(EV, encoding="utf-8").read().splitlines()
     find = lambda pat, frm=0: next(i for i in range(frm, len(L)) if re.search(pat, L[i]))
 
-    out = {"source": "evidence/security/2026-12-08-attack.txt"}
+    out = {"source": "evidence/security/2026-12-12b-attack.txt"}
     out["captured"] = L[find(r"^captured ")].strip()
     out["target"] = L[find(r"^QNX ")].strip()
     procs = []

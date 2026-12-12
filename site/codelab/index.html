@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Codelab: send and receive raw IEC 61850 GOOSE on QNX 8.0 | GridTrip</title>
 <meta name="description" content="A step by step codelab: port libiec61850 to QNX 8.0 io-sock, open the cloning /dev/bpf, write a VLAN aware BPF filter, publish and subscribe GOOSE, and lock /dev/bpf down with an ACL.">
-<meta name="theme-color" content="#0b0e10">
+<meta name="theme-color" content="#07080a">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="preload" href="/fonts/big-shoulders-display-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/anton-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/overpass-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/css/landing.css">
 <link rel="stylesheet" href="/codelab/codelab.css">
@@ -15,8 +15,7 @@
   (function () {
     var t = null;
     try { t = localStorage.getItem('gt-theme'); } catch (e) {}
-    if (t !== 'light' && t !== 'dark') t = window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
-    document.documentElement.dataset.theme = t;
+    document.documentElement.dataset.theme = t === 'light' ? 'light' : 'dark';
     document.documentElement.classList.add('js');
   })();
 </script>
@@ -38,9 +37,7 @@
   <nav class="nav-links" aria-label="Site">
     <a href="/#how">How it works</a>
     <a href="/#proof">Proof</a>
-    <a href="/#qnx">Why QNX</a>
     <a href="/#security">Security</a>
-    <a href="/#use">Use it</a>
     <a class="on" href="/codelab/" aria-current="page">Codelab</a>
   </nav>
   <div class="nav-end">
@@ -653,7 +650,7 @@ on -T gt_panel_t -u 2020:2020 ./gt-panel &amp;</code></pre></div>
 <li>Try it as the panel. GridTrip's attack tool, <code>gt-attack</code>, runs each attack under the type and user it is started as and prints whether QNX allowed it:</li>
 </ol>
 <div class="pre"><span class="pre-lang">shell</span><button class="copy" type="button">Copy</button><pre><code class="language-bash">on -T gt_panel_t -u 2020:2020 /data/gridtrip/bin/gt-attack -P &lt;pid of gt-plant&gt;</code></pre></div>
-<p class="lab-expected"><span class="lab-tag">Expected output</span>(from <a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/security/2026-12-08-attack.txt" rel="noopener"><code>evidence/security/2026-12-08-attack.txt</code></a>):</p>
+<p class="lab-expected"><span class="lab-tag">Expected output</span>(from <a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/security/2026-12-12b-attack.txt" rel="noopener"><code>evidence/security/2026-12-12b-attack.txt</code></a>):</p>
 <div class="pre"><span class="pre-lang out">output</span><pre><code>S1.1  | open /dev/bpf (raw Ethernet)                               | DENIED  | Permission denied          | resource manager (io-sock: owner and ACL of /dev/bpf)
 S1.3  | open a raw IP socket                                       | DENIED  | Operation not permitted    | resource manager (io-sock: network/rawsocket ability from the policy)</code></pre></div>
 <p>The same tool run as root, the way an unprotected deployment starts the panel:</p>
@@ -758,32 +755,17 @@ S1.2  | send a GOOSE frame on the station bus                      | ALLOWED | -
 </main>
 
 <footer class="foot">
-  <div class="foot-top">
-    <div class="foot-brand">
-      <a class="brand" href="/">
-        <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
-          <path class="mark-line" d="M2 21h8.5M21.5 21H30"/>
-          <circle class="mark-pivot" cx="10.5" cy="21" r="2.1"/>
-          <path class="mark-blade" d="M10.5 21 21 10.5"/>
-          <path class="mark-contact" d="M21.5 17.5v7"/>
-        </svg>
-        <span class="wordmark">GridTrip</span>
-      </a>
-      <p>An open source protection relay for the power grid, on QNX 8.0.</p>
-    </div>
-    <nav class="foot-cols" aria-label="Footer">
-      <div><h3>Product</h3><a href="/app/">Open the relay</a><a href="/#how">How it works</a><a href="/#lockout">See it work</a><a href="/#faq">Questions</a></div>
-      <div><h3>Proof</h3><a href="/#proof">Measured numbers</a><a href="https://github.com/jenzylove/gridtrip/tree/main/evidence">Evidence files</a><a href="https://github.com/jenzylove/gridtrip/tree/main/docs/spikes">Port spikes</a></div>
-      <div><h3>Code</h3><a href="/codelab/">Codelab</a><a href="https://github.com/jenzylove/gridtrip">Repository</a><a href="https://github.com/jenzylove/gridtrip/tree/main/port">libiec61850 port</a><a href="https://github.com/mz-automation/libiec61850">Upstream libiec61850</a></div>
-      <div><h3>Security</h3><a href="/#security">Attack results</a><a href="https://github.com/jenzylove/gridtrip/blob/main/docs/SECURITY.md">Security model</a><a href="https://github.com/jenzylove/gridtrip/blob/main/security/gridtrip.policy">The policy</a></div>
+  <div class="foot-row">
+    <a class="foot-word" href="/">GridTrip</a>
+    <nav class="foot-links" aria-label="Footer">
+      <a href="/app/">Relay</a>
+      <a href="/codelab/">Codelab</a>
+      <a href="https://github.com/jenzylove/gridtrip">Code</a>
+      <a href="/#security">Security</a>
+      <a href="https://github.com/jenzylove/gridtrip/tree/main/evidence">Evidence</a>
     </nav>
   </div>
-  <p class="foot-word" aria-hidden="true">GridTrip</p>
-  <div class="foot-base">
-    <span>Built for the QNX Global Hackathon 2026.</span>
-    <span>Code under GPL 3.0. Fonts: Big Shoulders Display, Overpass and Overpass Mono, SIL Open Font License.</span>
-    <span>QNX is a trademark of BlackBerry Limited. Not a certified protection device.</span>
-  </div>
+  <p class="foot-base"><span>Built for the QNX Global Hackathon 2026.</span><span>Open source under GPL 3.0.</span></p>
 </footer>
 
 <script>

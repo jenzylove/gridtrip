@@ -1,5 +1,5 @@
 {
- "source": "evidence/security/2026-12-08-attack.txt",
+ "source": "evidence/security/2026-12-12b-attack.txt",
  "captured": "captured 2026-12-12 20:08:53 UTC on the x86_64 QEMU target (2 vCPU), image: mkqnximage --secpol=secure --policy=security/gridtrip.policy --maxprio=40",
  "target": "QNX noname 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64",
  "processes": [

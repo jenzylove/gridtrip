@@ -40,11 +40,11 @@
     counted.add(el);
     const to = parseFloat(el.dataset.to), dec = +(el.dataset.dec || 0);
     const fmt = (v) => v.toFixed(dec);
-    if (still() || to === 0) { el.textContent = fmt(to); return; }
+    if (still() || to === 0 || dec > 0) { el.textContent = fmt(to); return; }
     const t0 = performance.now(), dur = 1400;
     const step = (now) => {
       const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 4);
-      el.textContent = fmt(to * e);
+      el.textContent = fmt(Math.round(to * e));
       if (k < 1) requestAnimationFrame(step); else el.textContent = fmt(to);
     };
     el.textContent = fmt(0);
@@ -162,8 +162,8 @@
       const lab = $('sClockLabel'), val = $('sClock');
       if (t < 0) { const a = rms(r); lab.textContent = 'Line current'; val.textContent = (a == null ? Math.round(H.load_before_a[0]) : Math.round(a)) + ' A'; }
       else if (t < M.BREAKER_CLOSED) {
-        if (t >= M.FAULT_CLEARED && t < M.RECLOSE) { lab.textContent = 'Line dead, waiting'; val.textContent = fmtMs(t); }
-        else { lab.textContent = 'Since the fault'; val.textContent = fmtMs(t); }
+        if (t >= M.FAULT_CLEARED && t < M.RECLOSE) { lab.textContent = 'Clock, line dead'; val.textContent = fmtMs(t); }
+        else { lab.textContent = 'Clock since the fault'; val.textContent = fmtMs(t); }
       } else { lab.textContent = 'Back in service'; val.textContent = Math.round(after) + ' A'; }
     }
 
@@ -358,7 +358,7 @@
     let raf = 0, t0 = 0, on = false;
     function setLink(i) {
       paths.forEach((p, j) => p.classList.toggle('on', j === i));
-      lis.forEach((li) => li.classList.toggle('hot', li.dataset.lk === order[i]));
+      lis.forEach((li) => li.classList.toggle('hot', li.dataset.lk.split(' ').indexOf(order[i]) >= 0));
       pkt.classList.toggle('red', order[i] === 'lkGoose');
     }
     function frame(now) {
@@ -377,6 +377,61 @@
     onScreen(svg, run);
   }
   loop();
+
+  /* ====================================== hero: the switch, timed by the recording */
+  function heroObj() {
+    const svg = $('heroObj'); if (!svg) return;
+    const ns = 'http://www.w3.org/2000/svg', hero = $('top'), stateEl = $('heroState');
+    const el = (n, at) => { const e = document.createElementNS(ns, n); for (const k in at) e.setAttribute(k, at[k]); return e; };
+    const shed = (g, cx, cy, rx, ry) => { g.append(el('ellipse', { cx, cy: cy + ry * .8, rx: rx * .97, ry, fill: 'url(#porcUnder)' }), el('ellipse', { cx, cy, rx, ry, fill: 'url(#porc)' })); };
+    const sh = $('sheds');
+    for (let i = 0; i < 10; i++) { const y = 300 + i * 52; shed(sh, 800, y, 60, 9); shed(sh, 800, y + 26, 40, 6); }
+    const po = $('posts');
+    for (const x of [700, 900]) { po.append(el('rect', { x: x - 8, y: 228, width: 16, height: 24, fill: 'url(#porcUnder)' })); shed(po, x, 236, 22, 5); shed(po, x, 245, 18, 4); }
+    const blade = $('blade'), bolt = $('arcBolt'), glow = $('arcGlow'), flash = $('arcFlash');
+    const OPEN = -56, P = [700, 222], JAW = [898, 222];
+    const ease = (k) => 1 - Math.pow(1 - k, 3);
+    // display seconds of one cycle; the words carry the recorded times
+    const T = { fault: 1.4, open: 1.62, dead: 2.0, close: 5.0, back: 5.22, end: 11 };
+    const say = [[0, 'Line live'], [T.fault, 'Fault. Trip sent at 10.25 ms'], [T.open, 'Breaker open at 51 ms'], [T.dead, 'Line dead. Waiting 0.5 s'], [T.close, 'Trying again at 578.75 ms'], [T.back, 'Power back at 639.5 ms'], [T.back + 3.2, 'Line live']];
+    function arcPath(x1, y1, x2, y2) {
+      const n = 18, dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1, px = -dy / len, py = dx / len;
+      let d = 'M' + x1.toFixed(1) + ' ' + y1.toFixed(1);
+      for (let i = 1; i < n; i++) { const o = (Math.random() * 2 - 1) * Math.min(14, 3 + len * .06) * Math.sin(Math.PI * i / n); d += 'L' + (x1 + dx * i / n + px * o).toFixed(1) + ' ' + (y1 + dy * i / n + py * o).toFixed(1); }
+      return d + 'L' + x2 + ' ' + y2;
+    }
+    let lastSay = '';
+    function at(t) {
+      let ang = 0;
+      if (t >= T.open && t < T.close) ang = OPEN * ease(Math.min(1, (t - T.open) / .16));
+      else if (t >= T.close && t < T.back) ang = OPEN * (1 - ease(Math.min(1, (t - T.close) / .14)));
+      blade.setAttribute('transform', 'rotate(' + ang.toFixed(2) + ' ' + P[0] + ' ' + P[1] + ')');
+      const arcOn = t >= T.fault && t < T.dead;
+      if (arcOn) {
+        const a = ang * Math.PI / 180, tip = [P[0] + 196 * Math.cos(a), P[1] + 196 * Math.sin(a)];
+        const d = arcPath(tip[0], tip[1], JAW[0], JAW[1]);
+        bolt.setAttribute('d', d); glow.setAttribute('d', d);
+        const k = t < T.open ? 1 : 1 - (t - T.open) / (T.dead - T.open);
+        bolt.style.opacity = (0.55 + Math.random() * .45) * Math.max(.25, k);
+        glow.style.opacity = .55 * Math.max(.2, k);
+        flash.style.opacity = (t < T.fault + .08 ? 1 : .35 + Math.random() * .3) * Math.max(.15, k);
+      } else { bolt.style.opacity = 0; glow.style.opacity = 0; flash.style.opacity = 0; }
+      svg.classList.toggle('dead', t >= T.open + .1 && t < T.back);
+      hero.dataset.state = arcOn || (t >= T.open && t < T.dead) ? 'fault' : 'live';
+      let w = say[0][1]; for (const [s0, txt] of say) if (t >= s0) w = txt;
+      if (w !== lastSay) { stateEl.textContent = w; lastSay = w; }
+    }
+    let raf = 0, t0 = 0, on = false, offset = 0;
+    function frame(now) { if (!t0) t0 = now - offset * 1000; at(((now - t0) / 1000) % T.end); raf = requestAnimationFrame(frame); }
+    function run(v) {
+      if (still()) { cancelAnimationFrame(raf); on = false; at(0); return; }
+      if (v && !on) { on = true; raf = requestAnimationFrame(frame); }
+      else if (!v && on) { on = false; cancelAnimationFrame(raf); offset = ((performance.now() - t0) / 1000) % T.end; t0 = 0; }
+    }
+    at(0);
+    onScreen(hero, run);
+  }
+  heroObj();
 
   /* ============================================ hack the panel, recorded */
   const PLAIN = {
@@ -421,9 +476,9 @@
       const li = document.createElement('li');
       const a = document.createElement('span'); a.className = 'h-a'; a.textContent = r.name;
       const st = document.createElement('span'); st.className = 'h-s';
-      const b = document.createElement('b'); b.textContent = 'Not tried yet';
+      const b = document.createElement('b'); b.textContent = '';
       const w = document.createElement('i');
-      st.append(b, w); li.append(a, st);
+      st.append(b, w); li.append(a, st); li.hidden = true;
       if (r.det) { const d = document.createElement('span'); d.className = 'h-d'; d.textContent = r.det; li.append(d); }
       return li;
     }));
@@ -443,16 +498,17 @@
     let timers = [];
     function reset() {
       timers.forEach(clearTimeout); timers = [];
-      lis.forEach((li) => { li.className = ''; li.querySelector('b').textContent = 'Not tried yet'; li.querySelector('i').textContent = ''; });
+      lis.forEach((li) => { li.className = ''; li.hidden = true; li.querySelector('b').textContent = ''; li.querySelector('i').textContent = ''; });
       end.hidden = true;
+      $('hackPrompt').hidden = true; $('hackWho').hidden = false; $('hackRawBox').hidden = false;
     }
     btn.addEventListener('click', () => {
       reset();
       btn.disabled = true;
-      if (still()) { lis.forEach((li, i) => settle(li, rows[i])); end.hidden = false; btn.disabled = false; return; }
+      if (still()) { lis.forEach((li, i) => { li.hidden = false; settle(li, rows[i]); }); end.hidden = false; btn.disabled = false; return; }
       const per = 620;
       lis.forEach((li, i) => {
-        timers.push(setTimeout(() => { li.classList.add('trying'); li.querySelector('b').textContent = 'Trying'; if (i % 4 === 0) li.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, i * per));
+        timers.push(setTimeout(() => { li.hidden = false; li.classList.add('trying'); li.querySelector('b').textContent = 'Trying'; if (i % 4 === 0) li.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, i * per));
         timers.push(setTimeout(() => settle(li, rows[i]), i * per + 380));
       });
       timers.push(setTimeout(() => { end.hidden = false; end.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); btn.disabled = false; btn.lastChild.textContent = 'Hack it again'; }, lis.length * per + 300));
@@ -460,7 +516,7 @@
     // a real reading of /dev/gridtrip/relay
     const R = D.relay_read;
     $('relayRead').textContent = JSON.stringify(R.excerpt, null, 2).replace(/\[\s+([^\[\]{}]*?)\s+\]/g, (x, y) => '[' + y.replace(/\s+/g, ' ') + ']');
-    $('relayReadSrc').textContent = 'Recorded ' + new Date(R.recorded_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) + ' on ' + R.target + ', just after the reclose in the run shown at the top of this page, as the panel read it from /dev/gridtrip/relay. Some fields are left out.';
+    $('relayReadSrc').textContent = 'Recorded ' + new Date(R.recorded_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) + ' on ' + R.target + ', just after the reclose in the recorded fault above, as the panel read it from /dev/gridtrip/relay. Some fields are left out.';
   }
   document.querySelectorAll('.copy').forEach((b) => b.addEventListener('click', () => {
     const done = () => { b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy'; }, 1600); };
