@@ -254,9 +254,9 @@
       <a class="ev" href="https://github.com/jenzylove/gridtrip/blob/main/docs/BUILD_LOG.md">Build log</a>
     </div>
     <div class="stat reveal">
-      <p class="stat-n"><span class="count" data-to="14">14</span><small>of 15</small></p>
+      <p class="stat-n"><span class="count" data-to="17">17</span><small>of 18</small></p>
       <p class="stat-l">Attacks from a taken over front panel refused by QNX. The one let through cost the relay nothing.</p>
-      <a class="ev" href="https://github.com/jenzylove/gridtrip/blob/main/evidence/security/2026-12-08-attack.txt">Attack run</a>
+      <a class="ev" href="https://github.com/jenzylove/gridtrip/blob/main/evidence/security/2026-12-12b-attack.txt">Attack run</a>
     </div>
     <div class="stat reveal">
       <p class="stat-n"><span class="count" data-to="0">0</span><small>ms stood still</small></p>
@@ -315,9 +315,9 @@
     </ul>
 
     <div class="sec-side reveal">
-      <p class="vs"><b>14</b> of 15 refused, policy on.</p>
-      <p class="vs off"><b>15</b> of 16 got through, policy off. With nothing in the way, one more attack could be tried.</p>
-      <p class="src-note">Captured 8 December 2026 on QNX 8.0 under QEMU, by an attack tool run as the panel's own user and type.</p>
+      <p class="vs"><b>17</b> of 18 refused, policy on.</p>
+      <p class="vs off"><b>18</b> of 19 got through, policy off. With nothing in the way, one more attack could be tried.</p>
+      <p class="src-note">Captured 12 December 2026 on QNX 8.0 under QEMU, by an attack tool run as the panel's own user and type.</p>
     </div>
   </div>
 
@@ -330,7 +330,7 @@
       </div>
       <div class="hack-go">
         <button class="btn btn-solid" id="hackBtn" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4.5v11l9-5.5z"/></svg>Hack the panel</button>
-        <span class="tag"><span class="dot"></span>Recording of a real run on QNX 8.0, 8 December 2026</span>
+        <span class="tag"><span class="dot"></span>Recording of a real run on QNX 8.0, 12 December 2026</span>
       </div>
     </div>
     <p class="hack-who" id="hackWho">Logged in as the panel: user 2020, security type gt_panel_t.</p>
@@ -349,12 +349,12 @@
     <h3 class="hack-title" id="vsTitle">Same attack, policy off and policy on.</h3>
     <div class="vs-grid" role="table">
       <div class="vs-row vs-headrow" role="row"><span role="columnheader">The panel tries to</span><span role="columnheader">Policy off</span><span role="columnheader">Policy on</span></div>
-      <div class="vs-row" role="row"><span role="rowheader">Spin on the relay's CPU at the highest priority it can get</span><span class="vs-off" role="cell">Spun at 63. The relay stood still for <b>1999 ms</b>.</span><span class="vs-on" role="cell">Held to 39. The relay never stood still, in <b>5 of 5</b> runs.</span></div>
+      <div class="vs-row" role="row"><span role="rowheader">Spin on the relay's CPU at the highest priority it can get</span><span class="vs-off" role="cell">Spun at 63. The relay stood still for <b>1996 ms</b>.</span><span class="vs-on" role="cell">Held to 39. The relay never stood still, in <b>5 of 5</b> runs.</span></div>
       <div class="vs-row" role="row"><span role="rowheader">Reach the breaker mechanism</span><span class="vs-off" role="cell">Connected, and it answered. An open command would be taken the same way.</span><span class="vs-on" role="cell">Refused by the QNX kernel.</span></div>
       <div class="vs-row" role="row"><span role="rowheader">Change a protection setting</span><span class="vs-off" role="cell">Accepted by the relay.</span><span class="vs-on" role="cell">Refused by the relay, which checks the policy.</span></div>
       <div class="vs-row" role="row"><span role="rowheader">Send a GOOSE frame on the substation network</span><span class="vs-off" role="cell">Sent, a 60 byte frame.</span><span class="vs-on" role="cell">Never got the network device.</span></div>
     </div>
-    <p class="src-note">Both runs on the same QEMU target and the same binaries, 8 December 2026. Policy off is the normal deployment, every process as root. <a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/security/2026-12-08-attack.txt">The evidence file</a></p>
+    <p class="src-note">Both runs on the same QEMU target and the same binaries, 12 December 2026. Policy off is the normal deployment, every process as root. <a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/security/2026-12-12b-attack.txt">The evidence file</a></p>
   </div>
 
   <details class="drop reveal">
@@ -371,7 +371,7 @@
           <tr><td>Raise its priority to 63</td><td class="no">Refused</td><td class="yes">Got through</td><td>Kernel</td></tr>
           <tr><td>Raise its priority above its cap of 39</td><td class="no">Refused</td><td class="yes">Got through</td><td>Kernel</td></tr>
           <tr><td>Pin itself to the relay's CPU</td><td class="yes">Got through</td><td class="yes">Got through</td><td>Nothing, QNX has no guard for this</td></tr>
-          <tr><td>Spin 2 s on the relay's CPU</td><td class="no">Relay never stood still</td><td class="yes">Relay stood still 1999 ms</td><td>Kernel scheduler</td></tr>
+          <tr><td>Spin 2 s on the relay's CPU</td><td class="no">Relay never stood still</td><td class="yes">Relay stood still 1996 ms</td><td>Kernel scheduler</td></tr>
           <tr><td>Change a relay setting</td><td class="no">Refused</td><td class="yes">Got through</td><td>Relay, checking the policy</td></tr>
           <tr><td>Reset the lockout</td><td class="no">Refused</td><td class="yes">Got through</td><td>Relay, checking the policy</td></tr>
           <tr><td>Close the upstream breaker</td><td class="no">Refused</td><td class="yes">Got through</td><td>Breaker, checking the policy</td></tr>
@@ -531,7 +531,7 @@
       <div><h3>Product</h3><a href="/app/">Open the relay</a><a href="#how">How it works</a><a href="#lockout">See it work</a><a href="#faq">Questions</a></div>
       <div><h3>Proof</h3><a href="#proof">Measured numbers</a><a href="https://github.com/jenzylove/gridtrip/tree/main/evidence">Evidence files</a><a href="https://github.com/jenzylove/gridtrip/blob/main/docs/BUILD_LOG.md">Build log</a><a href="https://github.com/jenzylove/gridtrip/tree/main/docs/spikes">Port spikes</a></div>
       <div><h3>Code</h3><a href="#use">Use it in your project</a><a href="/codelab/">Codelab: GOOSE on QNX</a><a href="https://github.com/jenzylove/gridtrip">Repository</a><a href="https://github.com/jenzylove/gridtrip/tree/main/port">libiec61850 port</a><a href="https://github.com/mz-automation/libiec61850">Upstream libiec61850</a><a href="https://github.com/jenzylove/gridtrip/blob/main/LICENSE">Licence, GPL 3.0</a></div>
-      <div><h3>Security</h3><a href="#security">Attack results</a><a href="https://github.com/jenzylove/gridtrip/blob/main/docs/SECURITY.md">Security model</a><a href="https://github.com/jenzylove/gridtrip/blob/main/security/gridtrip.policy">The policy</a><a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/security/2026-12-08-attack.txt">Attack evidence</a></div>
+      <div><h3>Security</h3><a href="#security">Attack results</a><a href="https://github.com/jenzylove/gridtrip/blob/main/docs/SECURITY.md">Security model</a><a href="https://github.com/jenzylove/gridtrip/blob/main/security/gridtrip.policy">The policy</a><a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/security/2026-12-12b-attack.txt">Attack evidence</a></div>
     </nav>
   </div>
   <p class="foot-word" aria-hidden="true">GridTrip</p>

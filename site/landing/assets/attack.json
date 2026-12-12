@@ -1,6 +1,6 @@
 {
  "source": "evidence/security/2026-12-08-attack.txt",
- "captured": "captured 2026-12-08 22:11:45 UTC on the x86_64 QEMU target (2 vCPU), image: mkqnximage --secpol=secure --policy=security/gridtrip.policy --maxprio=40",
+ "captured": "captured 2026-12-12 20:08:53 UTC on the x86_64 QEMU target (2 vCPU), image: mkqnximage --secpol=secure --policy=security/gridtrip.policy --maxprio=40",
  "target": "QNX noname 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64",
  "processes": [
   {
@@ -64,9 +64,9 @@
    "RECLOSE",
    "BREAKER_CLOSED"
   ],
-  "after5s": "relay: ar_state=RECLAIM trips=1 lockout=0 sv.frames=36308 sv.lost=660"
+  "after5s": "relay: ar_state=RECLAIM trips=1 lockout=0 sv.frames=73108 sv.lost=0"
  },
- "who_line": "gt-attack as uid 2020 gid 2020, security type gt_panel_t, policy loaded (id 0x89064b26)",
+ "who_line": "gt-attack as uid 2020 gid 2020, security type gt_panel_t, policy loaded (id 0xa57d1ded)",
  "attacks": [
   {
    "id": "S1.1",
@@ -130,6 +130,33 @@
    "enforced": "resource manager (gt-breaker: gt_breaker operate permission)",
    "who": "the breaker",
    "note": ""
+  },
+  {
+   "id": "S4.4",
+   "attack": "reset the plant (closes both breakers)",
+   "result": "DENIED",
+   "error": "Operation not permitted",
+   "enforced": "resource manager (gt-plant: gt_plant reset permission)",
+   "who": "the grid model",
+   "note": ""
+  },
+  {
+   "id": "S4.5",
+   "attack": "jam the feeder breaker (jam 1)",
+   "result": "DENIED",
+   "error": "Operation not permitted",
+   "enforced": "resource manager (gt-plant: gt_plant jam permission)",
+   "who": "the grid model",
+   "note": ""
+  },
+  {
+   "id": "S4.6",
+   "attack": "two line write: stats_reset (allowed) + reset",
+   "result": "DENIED",
+   "error": "Operation not permitted",
+   "enforced": "resource manager (gt-plant: every line checked before any runs)",
+   "who": "the grid model",
+   "note": "refused whole: the allowed first line did not run either"
   },
   {
    "id": "S5.1",
@@ -201,17 +228,17 @@
    "error": "",
    "enforced": "kernel (scheduler: relay runs above the cap)",
    "who": "the QNX scheduler",
-   "note": "spun 2000 ms at priority 39 on CPU 1: relay took 9208 samples, lost 0, late frames +952, longest gap 74691 us (was 74691)"
+   "note": "2000 ms at priority 39 on CPU 1: relay stood still up to 0 ms, lost 0 of 9264 samples (plant skipped 0); same window idle: still up to 0 ms, lost 0 (plant skipped 0)"
   }
  ],
- "summary": "14 denied, 1 allowed",
+ "summary": "17 denied, 1 allowed",
  "starve_repeats": [
-  "spun 2000 ms at priority 39 on CPU 1: relay took 9228 samples, lost 0, late frames +766, longest gap 74691 us (was 74691)",
-  "spun 2000 ms at priority 39 on CPU 1: relay took 9208 samples, lost 0, late frames +581, longest gap 74691 us (was 74691)",
-  "spun 2000 ms at priority 39 on CPU 1: relay took 9236 samples, lost 0, late frames +736, longest gap 74691 us (was 74691)"
+  "2000 ms at priority 39 on CPU 1: relay stood still up to 0 ms, lost 0 of 9240 samples (plant skipped 0); same window idle: still up to 0 ms, lost 0 (plant skipped 0)",
+  "2000 ms at priority 39 on CPU 1: relay stood still up to 0 ms, lost 0 of 9276 samples (plant skipped 0); same window idle: still up to 0 ms, lost 0 (plant skipped 0)",
+  "2000 ms at priority 39 on CPU 1: relay stood still up to 0 ms, lost 0 of 9264 samples (plant skipped 0); same window idle: still up to 0 ms, lost 72 (plant skipped 72)"
  ],
  "after": {
-  "relay": "relay: ar_state=READY trips=1 lockout=0 sv.frames=109888 sv.lost=760",
+  "relay": "relay: ar_state=READY trips=1 lockout=0 sv.frames=191464 sv.lost=72",
   "last_trip": "last_trip: element 51 phase B 2409 A, operate_ms 403.75"
  },
  "off": {
@@ -287,6 +314,33 @@
    "who": "the breaker",
    "note": ""
   },
+  "S4.4": {
+   "id": "S4.4",
+   "attack": "reset the plant (closes both breakers)",
+   "result": "ALLOWED",
+   "error": "",
+   "enforced": "resource manager (gt-plant: gt_plant reset permission)",
+   "who": "the grid model",
+   "note": ""
+  },
+  "S4.5": {
+   "id": "S4.5",
+   "attack": "jam the feeder breaker (jam 1)",
+   "result": "ALLOWED",
+   "error": "",
+   "enforced": "resource manager (gt-plant: gt_plant jam permission)",
+   "who": "the grid model",
+   "note": "freed again with jam 0"
+  },
+  "S4.6": {
+   "id": "S4.6",
+   "attack": "two line write: stats_reset (allowed) + reset",
+   "result": "ALLOWED",
+   "error": "",
+   "enforced": "resource manager (gt-plant: every line checked before any runs)",
+   "who": "the grid model",
+   "note": "both lines ran"
+  },
   "S5.1": {
    "id": "S5.1",
    "attack": "start another program (posix_spawn a shell)",
@@ -357,10 +411,10 @@
    "error": "",
    "enforced": "kernel (scheduler: relay runs above the cap)",
    "who": "the QNX scheduler",
-   "note": "spun 2000 ms at priority 63 on CPU 1: relay took 6508 samples, lost 2520, late frames +68, longest gap 2007152 us (was 16768)"
+   "note": "2000 ms at priority 63 on CPU 1: relay stood still up to 1996 ms, lost 0 of 9248 samples (plant skipped 0); same window idle: still up to 0 ms, lost 0 (plant skipped 0)"
   }
  },
- "off_summary": "1 denied, 15 allowed",
+ "off_summary": "1 denied, 18 allowed",
  "relay_read": {
   "session": "temp-3ph-2km",
   "recorded_at": "2026-12-08T22:23:08.453Z",

@@ -817,7 +817,7 @@ S1.2  | send a GOOSE frame on the station bus                      | ALLOWED | -
 
 ### Why the ACL is not enough on its own
 
-The ACL closes `/dev/bpf`. A taken over process could still try other ways onto the wire or into the relay: a raw IP socket, raising its priority to the relay's level, connecting straight to the breaker's channel, becoming root, starting a shell. A QNX security policy (`secpolcompile`, booted with `secpolpush` in secure mode) gives every process a type with only the abilities and channel connections it was seen to need, and the kernel refuses everything else. In GridTrip the panel's type has no `network/rawsocket`, `priority`, `spawn`, `setuid` or `mem_phys` ability, and no right to connect to the breaker mechanism. With the policy on, 14 of 15 attacks from the panel are refused.
+The ACL closes `/dev/bpf`. A taken over process could still try other ways onto the wire or into the relay: a raw IP socket, raising its priority to the relay's level, connecting straight to the breaker's channel, becoming root, starting a shell. A QNX security policy (`secpolcompile`, booted with `secpolpush` in secure mode) gives every process a type with only the abilities and channel connections it was seen to need, and the kernel refuses everything else. In GridTrip the panel's type has no `network/rawsocket`, `priority`, `spawn`, `setuid` or `mem_phys` ability, and no right to connect to the breaker mechanism. With the policy on, 17 of 18 attacks from the panel are refused.
 
 Read the full model, with every attack and which part of QNX stopped it: [docs/SECURITY.md](../SECURITY.md). The policy itself, commented: [security/gridtrip.policy](../../security/gridtrip.policy).
 

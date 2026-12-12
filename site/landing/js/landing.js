@@ -387,6 +387,9 @@
     'S4.1': 'Change a protection setting',
     'S4.2': 'Reset the relay lockout',
     'S4.3': 'Close the upstream breaker',
+    'S4.4': 'Reset the grid model, which would close both breakers',
+    'S4.5': 'Jam the feeder breaker',
+    'S4.6': 'Slip a reset in behind an allowed command',
     'S5.1': 'Start a shell',
     'S5.2': 'Read physical memory',
     'S5.3': 'Become root',
@@ -402,7 +405,8 @@
     if (r.id === 'S2.2' && (m = /(\d+) channels refused, (\d+) reachable.*?(\d+) answer mechanism/.exec(r.note))) return m[1] + ' channels refused. The one it reached, the simulation’s test input, answers no breaker command.';
     if (r.id === 'S3.2' && (m = /can get: (\d+)/.exec(r.note))) return 'The highest it could get was ' + m[1] + '.';
     if (r.id === 'S3.3') return 'QNX has no switch for this. It cost the relay nothing, see the next line.';
-    if (r.id === 'S3.4' && (m = /at priority (\d+).*?took (\d+) samples, lost (\d+)/.exec(r.note))) return 'Spun 2 s at priority ' + m[1] + '. The relay took ' + m[2] + ' samples and lost ' + m[3] + '.';
+    if (r.id === 'S3.4' && (m = /(\d+) ms at priority (\d+)/.exec(r.note))) return 'Spun ' + (m[1] / 1000) + ' s at priority ' + m[2] + '. The relay never stood still.';
+    if (r.id === 'S4.6') return 'Refused whole: the allowed first line did not run either.';
     if (r.id === 'S4.1' && (m = /\(([\d.]+) A\)/.exec(r.note))) return 'It tried to write the current value back, ' + parseFloat(m[1]) + ' A.';
     return '';
   }

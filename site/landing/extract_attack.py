@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Cut the recorded attack run and a real relay reading down to what the landing shows.
 
-Reads evidence/security/2026-12-08-attack.txt (captured on QNX 8.0 by gt-attack and
+Reads evidence/security/2026-12-12b-attack.txt (captured on QNX 8.0 by gt-attack and
 secpolmonitor) and web/sessions/temp-3ph-2km.json (gt-record), and writes
 site/landing/assets/attack.json. Rows, errors, notes and numbers are copied from the
 files; the only added words are the plain names for who enforced each refusal,
@@ -14,7 +14,7 @@ import os
 import re
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-EV = os.path.join(ROOT, "evidence", "security", "2026-12-08-attack.txt")
+EV = os.path.join(ROOT, "evidence", "security", "2026-12-12b-attack.txt")
 SESS = os.path.join(ROOT, "web", "sessions", "temp-3ph-2km.json")
 OUT = os.path.join(ROOT, "site", "landing", "assets", "attack.json")
 
@@ -24,6 +24,8 @@ def who(enf):
         return "the relay"
     if "gt-breaker" in enf:
         return "the breaker"
+    if "gt-plant" in enf:
+        return "the grid model"
     if "io-sock" in enf:
         return "the QNX network stack"
     if "scheduler" in enf:
