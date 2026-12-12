@@ -1,7 +1,9 @@
 /*
  * gt_scenarios: runs the GridTrip scenario suite, closed loop grid -> relay -> grid.
  *
- *   gt_scenarios [--out FILE] [--only ID] [--list]
+ *   gt_scenarios [--coord] [--out FILE] [--only ID] [--list]
+ *
+ * --coord runs the two relay coordination suite instead (gt_coord_run.h).
  *
  * For each scenario (tests/scenarios/gt_suite.h):
  *  1. Label. The expected outcome comes from physics and design intent, not from
@@ -513,25 +515,33 @@ static void emit(FILE *f, const gt_scn_t *x, const label_t *L, const result_t *R
 
 static void usage(void)
 {
-    fprintf(stderr, "usage: gt_scenarios [--out FILE] [--only ID] [--list]\n");
+    fprintf(stderr, "usage: gt_scenarios [--coord] [--out FILE] [--only ID] [--list]\n");
 }
+
+#include "gt_coord_run.h"
 
 static gt_scn_t suite[GT_SCN_MAX];
 
 int main(int argc, char **argv)
 {
     const char *out_path = NULL, *only = NULL;
-    int list = 0;
+    int list = 0, coord = 0;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--out") && i + 1 < argc) out_path = argv[++i];
         else if (!strcmp(argv[i], "--only") && i + 1 < argc) only = argv[++i];
         else if (!strcmp(argv[i], "--list")) list = 1;
+        else if (!strcmp(argv[i], "--coord")) coord = 1;
         else { usage(); return 2; }
     }
     FILE *out = stdout;
     if (out_path && !(out = fopen(out_path, "w"))) {
         fprintf(stderr, "Could not open %s for writing.\n", out_path);
         return 2;
+    }
+    if (coord) {
+        int rc = coord_main(out, only, list);
+        if (out != stdout) fclose(out);
+        return rc;
     }
     gt_grid_t *g = malloc(gt_grid_size());
     gt_relay_t *r = malloc(gt_relay_size());
