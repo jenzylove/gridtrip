@@ -20,6 +20,8 @@
 #   has    the log must contain this fixed text
 #   hasre  the log must match this extended regex
 #   lacks  the log must not contain this fixed text
+#   nocore added for every example in a case: it left no core file on the target
+#          (a crash once filled the target's disk and hid itself as other failures)
 # An example passes when every rule written for it holds. An example with no rule,
 # or whose case did not run, fails. Nothing else decides the verdict.
 set -uo pipefail
@@ -48,13 +50,16 @@ done
 ls "$OUT/bin" | sort > "$OUT/examples.txt"
 CHECKS="$OUT/checks.tsv"; : > "$CHECKS"
 PARTNERS="$OUT/partners.tsv"; : > "$PARTNERS"
-CASE=""; RULES=(); HOSTPIDS=(); PROGS=()
+CASE=""; RULES=(); HOSTPIDS=(); PROGS=(); STAGED=()
 
 tq() { ssh "${SSHO[@]}" root@"$IP" "$@"; }
 
-# stage <binary>...: fresh /tmp/gtx on the target holding just these binaries
+# stage <binary>...: fresh /tmp/gtx on the target holding just these binaries.
+# Old core files of these binaries are removed so a crash in this case shows up.
+DUMPS="${GT_DUMPDIR:-/var/dumper}"
 stage() {
-  tq "rm -rf $T; mkdir -p $T" || return 1
+  STAGED=("$@")
+  tq "rm -rf $T; mkdir -p $T; for b in $*; do rm -f $DUMPS/\$b.core; done" || return 1
   local f files=()
   for f in "$@"; do files+=("$OUT/bin/$f"); done
   scp "${SSHO[@]}" "${files[@]}" root@"$IP":$T/ >/dev/null && tq "chmod 755 $T/*"
@@ -102,7 +107,15 @@ rule() { RULES+=("$1"$'\t'"$2"$'\t'"$3"$'\t'"$4"); }
 partner() { printf '%s\t%s\t%s\n' "$1" "$CASE" "$2" >> "$PARTNERS"; }
 
 judge() {
-  local r ex name kind pat f ok
+  local r ex name kind pat f ok b
+  # every staged binary that has rules in this case must also leave no core file
+  local cores; cores="$(tq "ls $DUMPS" 2>/dev/null)"
+  for b in "${STAGED[@]}"; do
+    printf '%s\n' "${RULES[@]}" | cut -f1 | grep -qx -- "$b" || continue
+    ok=1; grep -qx -- "$b.core" <<< "$cores" && ok=0
+    printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$b" "$CASE" "target" "nocore" "$DUMPS/$b.core" "$ok" >> "$CHECKS"
+    [ $ok = 0 ] && tq "rm -f $DUMPS/$b.core"
+  done
   for r in "${RULES[@]}"; do
     IFS=$'\t' read -r ex name kind pat <<< "$r"
     f="$(log "$name")"; ok=0
@@ -179,7 +192,8 @@ stopall; judge
 begin basic_io_reporting
 stage server_example_basic_io iec61850_client_example_reporting
 partner iec61850_client_example_reporting "server_example_basic_io over loopback TCP 102"
-rule iec61850_client_example_reporting client has "received report for simpleIOGenericIO/LLN0.RP.EventsRCB01 with rptId"
+# revised after run 2: the example prints the RCB reference it installed its handler for, without the instance number
+rule iec61850_client_example_reporting client has "received report for simpleIOGenericIO/LLN0.RP.EventsRCB with rptId"
 rule iec61850_client_example_reporting client has "(included for reason"
 rule iec61850_client_example_reporting client lacks "Reading data set directory failed"
 rule iec61850_client_example_reporting client lacks "failed to read dataset"
@@ -197,7 +211,8 @@ begin basic_io_client4
 stage server_example_basic_io iec61850_client_example4
 partner iec61850_client_example4 "server_example_basic_io over loopback TCP 102"
 rule iec61850_client_example4 client hasre "GGIO1\.AnIn1\.mag\.f: -?[0-9]"
-rule iec61850_client_example4 client hasre "GGIO1\.AnIn4\.mag\.f: -?[0-9]"
+# revised after run 2: the example numbers its four lines from 0 (AnIn0 to AnIn3)
+rule iec61850_client_example4 client hasre "GGIO1\.AnIn3\.mag\.f: -?[0-9]"
 rule iec61850_client_example4 client lacks "Failed to create data set"
 rule iec61850_client_example4 client lacks "Failed to read data set"
 rule iec61850_client_example4 client lacks "Failed to connect"
@@ -230,11 +245,15 @@ stopall; judge
 begin basic_io_rcbAsync
 stage server_example_basic_io iec61850_client_example_rcbAsync
 partner iec61850_client_example_rcbAsync "server_example_basic_io over loopback TCP 102"
-rule iec61850_client_example_rcbAsync client hasre "simpleIOGenericIO/GGIO1\.AnIn1\.mag\.f: -?[0-9]"
+# revised after run 2: the example labels its read of AnIn1 with the string "simpleIOGenericIO/GGIO1.AnIn2.mag.f"
+rule iec61850_client_example_rcbAsync client hasre "simpleIOGenericIO/GGIO1\.AnIn[12]\.mag\.f: -?[0-9]"
 rule iec61850_client_example_rcbAsync client hasre "Data set has [0-9]+ entries"
 rule iec61850_client_example_rcbAsync client has "RptEna = "
 rule iec61850_client_example_rcbAsync client has "Success triggering a GI report"
-rule iec61850_client_example_rcbAsync client has "received report for simpleIOGenericIO/LLN0.RP.EventsRCB01"
+# revised after run 2: the example defines a report callback but never installs it, so it cannot print reports;
+# the server side shows the RCB enabled (event 4) and the GI it triggered (event 6) instead
+rule iec61850_client_example_rcbAsync server has "RCB: EventsRCB01 event: 4"
+rule iec61850_client_example_rcbAsync server has "RCB: EventsRCB01 event: 6"
 rule iec61850_client_example_rcbAsync client lacks "Failed to connect"
 rule iec61850_client_example_rcbAsync client lacks "Failed to read object"
 rule iec61850_client_example_rcbAsync client lacks "Failed to read data set"
@@ -488,6 +507,127 @@ start server ./server_example_config_file
 sleep 2
 mms_probe server_example_config_file simpleIOGenericIO
 stopall; judge
+
+###########################################################################
+# Cases for the examples that only build with the optional upstream
+# dependencies (GT_FULL=1 port/build.sh: mbedtls 3.6.0, sqlite). Each runs only
+# when its binaries were built. Rules written before their first run.
+###########################################################################
+have() { local b; for b in "$@"; do [ -f "$OUT/bin/$b" ] || return 1; done; }
+EX="$SRC/examples"
+
+# C27 log service on sqlite: the server's own startup query, MMS journal read, the log client
+if have server_example_logging iec61850_client_example_log mms_utility; then
+begin logging
+stage server_example_logging iec61850_client_example_log mms_utility
+partner server_example_logging "mms_utility journal read and iec61850_client_example_log over loopback TCP 102"
+partner iec61850_client_example_log "server_example_logging over loopback TCP 102; its hardcoded LD TestIEDGenericIO is in no shipped server, so the rule is that its log services are answered"
+rule server_example_logging server has "Found entry ID:"
+rule server_example_logging server lacks "Starting server failed"
+rule server_example_logging probe has "MMS journals for domain simpleIOGenericIO"
+rule server_example_logging probe has "  LLN0\$EventLog"
+rule server_example_logging journal has "EntryID:"
+rule iec61850_client_example_log logc lacks "Failed to connect"
+rule iec61850_client_example_log logc has "Failed to enable log"
+rule iec61850_client_example_log logc has "Read LCB failed!"
+start server ./server_example_logging
+sleep 2
+run probe 15 ./mms_utility -h localhost -t simpleIOGenericIO
+run journal 15 ./mms_utility -h localhost -j "'simpleIOGenericIO/LLN0\$EventLog'"
+run logc 15 ./iec61850_client_example_log localhost
+stopall; judge
+fi
+
+# C28 MMS over TLS: the shipped certificates, mutual authentication, port 3782
+if have tls_server_example tls_client_example; then
+begin tls
+stage tls_server_example tls_client_example
+scp "${SSHO[@]}" "$EX/tls_server_example/server_CA1_1.key" "$EX/tls_server_example/server_CA1_1.pem" \
+  "$EX/tls_server_example/root_CA1.pem" "$EX/tls_server_example/client_CA1_1.pem" \
+  "$EX/tls_server_example/client_CA1_2.pem" root@"$IP":$T/ >/dev/null
+# the client loads client.key and client.crt; upstream ships them as client_CA1_1.key and .pem
+scp "${SSHO[@]}" "$EX/tls_client_example/client_CA1_1.key" root@"$IP":$T/client.key >/dev/null
+scp "${SSHO[@]}" "$EX/tls_client_example/client_CA1_1.pem" root@"$IP":$T/client.crt >/dev/null
+partner tls_server_example "tls_client_example over loopback TLS (port 3782) with the shipped certificates"
+partner tls_client_example "tls_server_example over loopback TLS (port 3782) with the shipped certificates"
+rule tls_server_example server has "Connection opened"
+rule tls_server_example server lacks "Starting server failed"
+rule tls_server_example server lacks "ERROR: Failed to load"
+rule tls_server_example server lacks "Failed to load private key"
+rule tls_client_example client has "read float value: "
+rule tls_client_example client has "RptEna = "
+rule tls_client_example client has "received report for simpleIOGenericIO/LLN0.RP.EventsRCB01"
+rule tls_client_example client lacks "ERROR: Failed to load"
+rule tls_client_example client lacks "Failed to connect"
+rule tls_client_example client lacks "failed to read dataset"
+rule tls_client_example client lacks "report activation failed"
+start server ./tls_server_example
+sleep 2
+run client 8 ./tls_client_example localhost
+stopall; judge
+fi
+
+# C29 R-GOOSE (routable GOOSE over UDP, AES-128-GCM): unicast to 127.0.0.1, then the default multicast group
+if have r_goose_publisher_example r_goose_receiver_example; then
+begin r_goose
+stage r_goose_publisher_example r_goose_receiver_example
+partner r_goose_publisher_example "r_goose_receiver_example over UDP 102, unicast 127.0.0.1 and multicast 230.0.10.11"
+partner r_goose_receiver_example "r_goose_publisher_example over UDP 102, unicast 127.0.0.1 and multicast 230.0.10.11"
+rule r_goose_publisher_example pub_uc has "Using destination address 127.0.0.1"
+rule r_goose_publisher_example pub_uc lacks "Error sending message"
+rule r_goose_publisher_example pub_mc has "Using destination address 230.0.10.11"
+rule r_goose_publisher_example pub_mc lacks "Error sending message"
+rule r_goose_receiver_example recv_uc has "GOOSE event:"
+rule r_goose_receiver_example recv_uc has "message is valid"
+rule r_goose_receiver_example recv_uc has "allData: {1234,"
+rule r_goose_receiver_example recv_mc has "GOOSE event:"
+rule r_goose_receiver_example recv_mc has "message is valid"
+rule r_goose_receiver_example recv_uc lacks "Failed to start GOOSE subscriber"
+start recv_uc ./r_goose_receiver_example
+sleep 1
+run pub_uc 4 ./r_goose_publisher_example 127.0.0.1
+stopall
+PROGS=(); HOSTPIDS=()
+start recv_mc ./r_goose_receiver_example
+sleep 1
+run pub_mc 4 ./r_goose_publisher_example
+stopall; judge
+fi
+
+# C30 R-SV (routable Sampled Values over UDP multicast 230.0.10.10, AES-128-GCM with key change)
+if have rsv_publisher_example rsv_subscriber_example; then
+begin r_sv
+stage rsv_publisher_example rsv_subscriber_example
+partner rsv_publisher_example "rsv_subscriber_example over UDP multicast 230.0.10.10 port 102"
+partner rsv_subscriber_example "rsv_publisher_example over UDP multicast 230.0.10.10 port 102"
+rule rsv_publisher_example pub lacks "Failed to create SV publisher"
+rule rsv_publisher_example sub has "svID=("
+rule rsv_subscriber_example sub has "Received SV message:"
+rule rsv_subscriber_example sub hasre "smpCnt: [0-9]+"
+rule rsv_subscriber_example sub hasre "DATA\[0\]: [0-9]"
+rule rsv_subscriber_example sub lacks "Failed to start SV subscriber"
+start sub ./rsv_subscriber_example
+sleep 1
+run pub 4 ./rsv_publisher_example
+sleep 0.5
+stopall; judge
+fi
+
+# C31 SNTP client against QNX's own ntpd. The example hardcodes server 192.168.178.74,
+# so that address is added as an alias on the interface for the run and removed after.
+if have sntp_example; then
+begin sntp
+stage sntp_example
+partner sntp_example "QNX ntpd (local clock, stratum 10) on alias 192.168.178.74, UDP 123"
+rule sntp_example client has "SNTP: Clock synchronized"
+rule sntp_example client lacks "SNTP: Clock not synchronized"
+tq "ifconfig $IFC alias 192.168.178.74/32; mkdir -p $T/ntp; printf 'server 127.127.1.0 minpoll 4 maxpoll 4\nfudge 127.127.1.0 stratum 10\ndriftfile $T/ntp/drift\n' > $T/ntp/ntp.conf; ntpd -c $T/ntp/ntp.conf -g" > "$(log ntpd)" 2>&1
+for i in $(seq 1 30); do tq "ntpq -pn" 2>/dev/null | grep -q '^\*127.127.1.0' && break; sleep 5; done
+tq "ntpq -pn" >> "$(log ntpd)" 2>&1
+run client 40 ./sntp_example
+tq "slay -f ntpd; ifconfig $IFC -alias 192.168.178.74" >/dev/null 2>&1
+stopall; judge
+fi
 
 tq "rm -rf $T"
 
