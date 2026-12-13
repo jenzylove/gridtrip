@@ -376,7 +376,6 @@
     }
     onScreen(svg, run);
   }
-  loop();
 
   /* ====================================== hero: the switch, timed by the recording */
   function heroObj() {
@@ -393,7 +392,7 @@
     const ease = (k) => 1 - Math.pow(1 - k, 3);
     // display seconds of one cycle; the words carry the recorded times
     const T = { fault: 1.4, open: 1.62, dead: 2.0, close: 5.0, back: 5.22, end: 11 };
-    const say = [[0, 'Line live'], [T.fault, 'Fault. Trip sent at 10.25 ms'], [T.open, 'Breaker open at 51 ms'], [T.dead, 'Line dead. Waiting 0.5 s'], [T.close, 'Trying again at 578.75 ms'], [T.back, 'Power back at 639.5 ms'], [T.back + 3.2, 'Line live']];
+    const say = [[0, 'Power on'], [T.fault, 'A fault on the line'], [T.open, 'Line cut'], [T.dead, 'Waiting half a second'], [T.close, 'Trying the power again'], [T.back, 'Power back'], [T.back + 3.2, 'Power on']];
     function arcPath(x1, y1, x2, y2) {
       const n = 18, dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1, px = -dy / len, py = dx / len;
       let d = 'M' + x1.toFixed(1) + ' ' + y1.toFixed(1);
@@ -517,7 +516,7 @@
         timers.push(setTimeout(() => { li.hidden = false; li.classList.add('trying'); li.querySelector('b').textContent = 'Trying'; if (i % 4 === 0) li.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, i * per));
         timers.push(setTimeout(() => settle(li, rows[i]), i * per + 380));
       });
-      timers.push(setTimeout(() => { end.hidden = false; end.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); btn.disabled = false; btn.lastChild.textContent = 'Hack it again'; }, lis.length * per + 300));
+      timers.push(setTimeout(() => { end.hidden = false; end.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); btn.disabled = false; btn.lastChild.textContent = 'Play it again'; }, lis.length * per + 300));
     });
     // a real reading of /dev/gridtrip/relay
     const R = D.relay_read;
@@ -693,19 +692,76 @@
       timers.push(setTimeout(() => { btn.disabled = false; btn.lastChild.textContent = 'Send them again'; }, lis.length * 900));
     });
   }
-  fetch('assets/features.json').then((r) => (r.ok ? r.json() : Promise.reject(new Error('no data'))))
-    .then((F) => { standbyViz(F.standby); coordViz(F.coord); signedViz(F.goose); })
-    .catch(() => { ['sbFig', 'coFig', 'sgBox'].forEach((id) => { const e = $(id); if (e) e.hidden = true; }); });
-
-  /* --------------------------------------------------------------- data */
+  /* ================================================ the story, scroll driven */
+  function story(W) {
+    const dia = $('dia'); if (!dia) return;
+    const ns = 'http://www.w3.org/2000/svg';
+    const el = (n, at) => { const e = document.createElementNS(ns, n); for (const k in at) e.setAttribute(k, at[k]); return e; };
+    // the relay's own record of the fault (runs.json, from the temp-3ph-2km session)
+    if (W) {
+      const n = W.ia.length, X = (i) => 768 + i / (n - 1) * 194, Y = (a) => 92 - a / 9000 * 46;
+      [[W.ia, 'pa'], [W.ib, 'pb'], [W.ic, 'pc']].forEach(([arr, c]) => {
+        let d = ''; arr.forEach((v, i) => { d += (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1); });
+        $('scopeW').append(el('path', { d, class: 'sw ' + c, pathLength: 1 }));
+      });
+      const f0 = Math.round(W.fault_at_ms / 1000 * W.fs);
+      for (let i = f0; i < Math.min(n, f0 + 160); i += 2) $('scopeD').append(el('circle', { cx: X(i).toFixed(1), cy: Y(W.ia[i]).toFixed(1), r: 1.3, class: 'sd', style: '--i:' + (i - f0) }));
+    }
+    // three fake frames on the network, and 24 shots at the wall from the panel
+    for (let i = 0; i < 3; i++) $('fakes').append(el('circle', { cx: 698, cy: 372, r: 7, class: 'fk', style: '--i:' + i }));
+    for (let i = 0; i < 24; i++) {
+      const pass = i === 23, x = 420 + (i % 12) * 14 + (i >= 12 ? 7 : 0);
+      $('shots').append(el('circle', { cx: x, cy: 348, r: 4.5, class: 'sh' + (pass ? ' pass' : ''), style: '--i:' + i + ';--dx:' + (pass ? (230 - x) : 0) + 'px;--dy:' + (pass ? -246 : -26) + 'px' }));
+    }
+    const flt = $('flt'), cur = $('cur');
+    const faultAt = (x) => { flt.setAttribute('transform', 'translate(' + x + ' 230)'); cur.setAttribute('d', 'M208 230H' + x); };
+    const txt = (id, t) => { const e = $(id); if (e) e.textContent = t; };
+    // each step: a base state and a short loop of moments, in milliseconds
+    const S = {
+      1: { base: 'on', seq: [] },
+      2: { base: 'on fault scope draw', fx: 348, seq: [] },
+      3: { base: 'on fault scope draw samples', fx: 348, seq: [] },
+      4: { base: 'on fault scope samples', fx: 348, loop: 5200, seq: [[0, ''], [900, 'tripA'], [1500, 'tripA cutA'], [4200, 'tripA cutA hold']] },
+      5: { base: '', fx: 348, loop: 5600, seq: [[0, 'cutA'], [1900, 'cutA closeA'], [2300, 'on'], [5000, 'on']] },
+      6: { base: 'q2 on', fx: 755, loop: 6000, seq: [[0, ''], [700, 'fault'], [1700, 'fault trip2'], [2300, 'trip2 cutB'], [5200, 'trip2 cutB']] },
+      7: { base: 'q2 stuck on', fx: 755, loop: 7000, seq: [[0, ''], [600, 'fault'], [1400, 'fault trip2'], [2900, 'fault trip2 tripA'], [3500, 'trip2 tripA cutA'], [6200, 'trip2 tripA cutA']] },
+      8: { base: 'pair on', fx: 574, loop: 7600, seq: [[0, ''], [700, 'fault'], [1600, 'fault aDead'], [1900, 'fault aDead bOn'], [3100, 'fault aDead bOn tripB'], [3700, 'aDead bOn tripB cutA'], [5600, 'bOn aBack'], [7000, 'bOn aBack']] },
+      9: { base: 'net on', fx: 348, loop: 7400, seq: [[0, ''], [200, 'fakes'], [3200, 'fault'], [3900, 'fault tripA'], [4500, 'tripA cutA'], [6400, 'on']] },
+      10: { base: 'pan on', loop: 5200, seq: [[0, ''], [200, 'shoot'], [4600, 'shoot done']] }
+    };
+    const LBL = {
+      rlAs: (c) => c.includes('aDead') ? 'killed' : c.includes('aBack') ? 'back, standing by' : c.includes('tripA') ? 'trip sent' : c.includes('trip2') && c.includes('stuck') ? 'waiting, on purpose' : (c.includes('fault') ? 'fault seen' : 'watching'),
+      rlBs: (c) => c.includes('tripB') ? 'trip sent' : c.includes('bOn') ? 'took over' : 'standing by',
+      rl2s: (c) => c.includes('trip2') ? 'trip sent' : c.includes('fault') ? 'fault seen' : 'watching',
+      bk2t: (c) => c.includes('stuck') && c.includes('trip2') ? 'far breaker stuck' : 'far breaker'
+    };
+    let timers = [], cur_ = 0;
+    function apply(n, extra) {
+      const st = S[n], c = (st.base + ' ' + extra).trim();
+      dia.setAttribute('class', 'dia s' + n + (c ? ' ' + c.split(/\s+/).map((k) => 'k-' + k).join(' ') : ''));
+      for (const k in LBL) txt(k, LBL[k](c));
+    }
+    function play(n) {
+      timers.forEach(clearTimeout); timers = [];
+      const st = S[n]; if (!st) return;
+      if (st.fx) faultAt(st.fx);
+      if (still() || !st.seq.length) { apply(n, st.seq.length ? st.seq[st.seq.length - 1][1] : ''); return; }
+      const run = () => { st.seq.forEach(([t, c]) => timers.push(setTimeout(() => apply(n, c), t))); if (st.loop) timers.push(setTimeout(run, st.loop)); };
+      run();
+    }
+    const steps = [...document.querySelectorAll('#storySteps .st')];
+    function setStep(n) {
+      if (n === cur_) return; cur_ = n;
+      steps.forEach((li) => li.classList.toggle('on', +li.dataset.s === n));
+      play(n);
+    }
+    if ('IntersectionObserver' in window) {
+      const io = new IntersectionObserver((es) => { es.forEach((e) => { if (e.isIntersecting) setStep(+e.target.dataset.s); }); }, { rootMargin: innerWidth < 760 ? '-62% 0px -34% 0px' : '-48% 0px -48% 0px' });
+      steps.forEach((li) => io.observe(li));
+    }
+    setStep(1);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { timers.forEach(clearTimeout); timers = []; } else { const n = cur_; cur_ = 0; setStep(n); } });
+  }
   fetch('assets/runs.json').then((r) => (r.ok ? r.json() : Promise.reject(new Error('no data'))))
-    .then((d) => {
-      const go = () => { hero(d.hero); if ($('strip')) strip(d.lockout); };
-      if (document.fonts && document.fonts.ready) document.fonts.ready.then(go); else go();
-    })
-    .catch(() => {
-      // without the recording the page still reads: the steps are in the page text
-      $('steps').querySelectorAll('li').forEach((li) => li.classList.add('done'));
-      if ($('strip')) $('strip').hidden = true;
-    });
+    .then((d) => story(d.hero.wave)).catch(() => story(null));
 })();

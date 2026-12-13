@@ -36,7 +36,7 @@
   <nav class="nav-links" aria-label="Sections">
     <a href="#how">How it works</a>
     <a href="#proof">Proof</a>
-    <a href="#security">Security</a>
+    <a href="#security">Try it</a>
     <a href="/codelab/">Codelab</a>
   </nav>
   <div class="nav-end">
@@ -109,215 +109,150 @@
   </svg>
 
   <div class="hero-foot">
-    <p class="hero-line">An open source protection relay for the power grid, on QNX. It cuts a faulted line in milliseconds and brings the power back by itself.</p>
+    <p class="hero-claim">Kill the relay in the middle of a fault. The power still gets cut on time.</p>
     <div class="ctas center">
       <a class="btn btn-solid" href="/app/"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4.5v11l9-5.5z"/></svg>Watch a fault</a>
       <a class="btn btn-ghost" href="https://github.com/jenzylove/gridtrip" rel="noopener"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 6 3 10l4 4M13 6l4 4-4 4"/></svg>Read the code</a>
     </div>
   </div>
   <p class="hero-cap hero-cap-l"><span class="dot"></span>Recorded on QNX 8.0</p>
-  <p class="hero-cap hero-cap-r" aria-live="off"><span id="heroState">Line live</span></p>
+  <p class="hero-cap hero-cap-r" aria-live="off"><span id="heroState">Power on</span></p>
 </section>
 
 <!-- ============================================================ PROOF STRIP -->
 <section class="proofs" id="proof" aria-label="Measured results">
   <ol class="proof-list">
-    <li class="reveal"><span class="pf-n">403.75 ms</span><span class="pf-t">Kill the relay mid fault: the standby trips on time (403.75 ms, 10 of 10).</span><a class="ev" href="https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-12-standby.json">Evidence</a></li>
-    <li class="reveal"><span class="pf-n">588.75 ms</span><span class="pf-t">Two relays, one feeder: the nearest trips first, the other backs up at least 588.75 ms later (0.3 s required).</span><span class="pf-ev"><a class="ev" href="https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-12-coordination.json">Evidence</a><a class="ev" href="https://github.com/jenzylove/gridtrip/blob/main/web/sessions/coord-q2-jammed.json">Recording</a></span></li>
-    <li class="reveal"><span class="pf-n">15 of 15</span><span class="pf-t">Forged and replayed trips refused: 15 of 15.</span><a class="ev" href="https://github.com/jenzylove/gridtrip/blob/main/evidence/security/2026-12-12-goose-auth.txt">Evidence</a></li>
-    <li class="reveal"><span class="pf-n">23 of 24</span><span class="pf-t">Attacks from a hijacked panel refused: 23 of 24.</span><a class="ev" href="https://github.com/jenzylove/gridtrip/blob/main/evidence/security/2026-12-12-attack-full.txt">Evidence</a></li>
+    <li class="reveal"><span class="pf-n">403.75 ms</span><span class="pf-t">Relay killed mid fault. The power is still cut on time (403.75 ms, 10 of 10).</span><a class="ev" href="https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-12-standby.json">Evidence</a></li>
+    <li class="reveal"><span class="pf-n">588.75 ms</span><span class="pf-t">Two relays: the backup waits at least this long, on purpose, so only the faulted end goes dark.</span><a class="ev" href="https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-12-coordination.json">Evidence</a></li>
+    <li class="reveal"><span class="pf-n">15 of 15</span><span class="pf-t">Fake trip messages refused: 15 of 15.</span><a class="ev" href="https://github.com/jenzylove/gridtrip/blob/main/evidence/security/2026-12-12-goose-auth.txt">Evidence</a></li>
+    <li class="reveal"><span class="pf-n">23 of 24</span><span class="pf-t">Attacks from a hijacked panel refused: 23 of 24. The last one is harmless.</span><a class="ev" href="https://github.com/jenzylove/gridtrip/blob/main/evidence/security/2026-12-12-attack-full.txt">Evidence</a></li>
   </ol>
-  <p class="src-note">Recorded on QNX 8.0 under QEMU, 12 December 2026. Trip times are on the relays' sample clock.</p>
+  <details class="raw pf-more">
+    <summary>What each number means</summary>
+    <div class="pf-detail">
+      <p><b>403.75 ms.</b> The active relay was killed 150 ms into a timed fault, 10 times. The standby took over and tripped at 403.75 ms on the relay's clock every time, the same as 10 runs with no kill.</p>
+      <p><b>588.75 ms.</b> Two relays share the line and the nearest trips first. If its breaker sticks, the substation relay backs it up at least 588.75 ms later (0.3 s required); 588.75 to 597 ms across the live runs.</p>
+      <p><b>15 of 15.</b> Trip messages with no signature, a stale signature or a made up key, and replays of a real trip, sent from another machine. All refused; real trips still worked.</p>
+      <p><b>23 of 24.</b> The one let through: the panel pinned itself to the relay's CPU. QNX has no switch for that, and it did no harm: the relay runs above anything the panel can reach, so it never stood still.</p>
+      <p class="src-note">All recorded on QNX 8.0 under QEMU, 12 December 2026. Trip times are on the relays' sample clock; wall clock times under QEMU are emulated.</p>
+    </div>
+  </details>
 </section>
 
 <!-- ============================================================ STAKES -->
 <section class="stakes reveal" aria-labelledby="stakesLine">
-  <p class="stakes-line" id="stakesLine">
-    A trip message in a substation gets <em>3&nbsp;ms</em> to cross the network. In 2016, malware that spoke the same language turned off the lights in Kyiv.
-  </p>
+  <p class="stakes-line" id="stakesLine">A trip message in a substation gets <em>3&nbsp;ms</em> to cross the network. In 2016, malware that spoke the same language turned off the lights in Kyiv.</p>
   <p class="src-note">Trip transfer class TT6, IEC 61850&#8209;5 Ed.2. Industroyer, Ukraine, December 2016. Both in <a href="https://github.com/jenzylove/gridtrip/blob/main/docs/PRD.md">docs/PRD.md</a>.</p>
 </section>
 
-<!-- ============================================================ THE MOMENT -->
-<section class="moment" id="moment" aria-labelledby="momentTitle">
+<!-- ============================================================ THE STORY -->
+<section class="story" id="how" aria-labelledby="storyTitle">
   <header class="sec-head reveal">
-    <p class="kicker">The moment, recorded</p>
-    <h2 id="momentTitle">A fault, a trip, and the lights back in under a second.</h2>
-    <p class="sec-lede">A short circuit 2 km down the line, recorded on QNX. This is the relay's own record, slowed down so you can see it.</p>
+    <p class="kicker">Follow one fault</p>
+    <h2 id="storyTitle">Scroll, and watch the relay work.</h2>
   </header>
-
-  <figure class="scene reveal" id="scene" aria-label="A recorded fault on QNX: the relay trips, the breaker opens, waits, recloses and the power comes back">
-    <div class="scene-head">
-      <span class="tag"><span class="dot rec"></span>Recorded on QNX 8.0</span>
-      <span class="scene-clock" aria-hidden="true"><span id="sClockLabel">Line current</span><b id="sClock">262&nbsp;A</b></span>
-    </div>
-    <div class="scene-grid">
-      <svg class="sld" id="sld" viewBox="0 0 640 214" role="img" aria-labelledby="sldTitle">
-        <title id="sldTitle">One line diagram: source, breaker Q1 with its relay, a 10 km line, and the load at the far end</title>
-        <g class="km" aria-hidden="true"><path d="M220 166h360"/><g id="kmTicks"></g></g>
-        <g class="src"><circle cx="38" cy="120" r="19"/><path d="M27 120c3.5-9 7.5-9 11 0s7.5 9 11 0"/><text x="38" y="160" text-anchor="middle">Source</text></g>
-        <path class="bus" d="M84 84v72"/>
-        <path class="wire live-always" d="M57 120h27M84 120h56"/>
-        <g class="brk" id="brk"><rect x="140" y="106" width="28" height="28" rx="2"/><path class="brk-blade" d="M147 127 161 113"/><text class="brk-label" x="154" y="152" text-anchor="middle" id="brkLabel">Q1 closed</text></g>
-        <path class="wire feeder" id="feeder" d="M168 120h432"/>
-        <path class="wire fault-path" id="faultPath" d="M168 120h124"/>
-        <circle class="ct" cx="196" cy="120" r="7"/>
-        <g class="relay" id="relay"><rect x="166" y="16" width="112" height="44" rx="4"/><text class="relay-name" x="180" y="36">Relay</text><text class="relay-sub" x="180" y="51">on QNX</text><circle class="lamp" id="relayLamp" cx="258" cy="38" r="7"/></g>
-        <path class="sig" id="sigSv" d="M196 113V60"/>
-        <path class="sig" id="sigGoose" d="M166 38h-12v68"/>
-        <text class="sig-label" x="204" y="92">samples</text>
-        <text class="sig-label" x="104" y="74" id="gooseLabel">trip</text>
-        <g class="fault" id="fault"><path class="bolt" d="M296 96l-10 16h9l-8 17 17-22h-9l8-11z"/><path class="gnd" d="M292 132v12M282 144h20M286 149h12M290 154h4"/><text x="292" y="86" text-anchor="middle">Fault, 2 km</text></g>
-        <g class="load" id="load"><path class="wire load-drop" id="loadDrop" d="M600 120v18"/><circle class="bulb" id="bulb" cx="600" cy="150" r="12"/><path class="bulb-glow" d="M600 128v-6M617 133l5-4M583 133l-5-4" id="bulbRays"/><text x="604" y="108" text-anchor="end">Load</text></g>
+  <div class="story-wrap">
+    <div class="stage" id="stage">
+      <svg class="dia" id="dia" viewBox="0 0 1000 420" role="img" aria-labelledby="diaTitle">
+        <title id="diaTitle">A power line from the source to two groups of homes, with a breaker, its relay, a second breaker and relay at the far end, a standby relay, the station network and the web panel</title>
+        <defs><marker id="arrS" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 10 5 0 10z"/></marker></defs>
+        <!-- source, bus -->
+        <g class="d-src"><circle cx="58" cy="230" r="22"/><path d="M45 230c4-10 9-10 13 0s9 10 13 0"/></g>
+        <path class="d-bus" d="M112 190v80"/>
+        <path class="w w0" d="M80 230h32M112 230h68"/>
+        <!-- the line, in two halves either side of the far breaker -->
+        <path class="w wA" d="M208 230H584"/>
+        <path class="w wB" d="M584 230H940"/>
+        <path class="cur" id="cur" d="M208 230H348"/>
+        <circle class="ct" cx="252" cy="230" r="8"/>
+        <!-- homes near and far -->
+        <g class="homes hA"><path class="w wA" d="M420 230v26"/><g transform="translate(372 258)"><path class="house" d="M2 20 16 8 30 20v20H2z"/><rect class="win" x="11" y="24" width="10" height="9"/></g><g transform="translate(404 258)"><path class="house" d="M2 20 16 8 30 20v20H2z"/><rect class="win" x="11" y="24" width="10" height="9"/></g><g transform="translate(436 258)"><path class="house" d="M2 20 16 8 30 20v20H2z"/><rect class="win" x="11" y="24" width="10" height="9"/></g></g>
+        <g class="homes hB"><path class="w wB" d="M860 230v26"/><g transform="translate(812 258)"><path class="house" d="M2 20 16 8 30 20v20H2z"/><rect class="win" x="11" y="24" width="10" height="9"/></g><g transform="translate(844 258)"><path class="house" d="M2 20 16 8 30 20v20H2z"/><rect class="win" x="11" y="24" width="10" height="9"/></g><g transform="translate(876 258)"><path class="house" d="M2 20 16 8 30 20v20H2z"/><rect class="win" x="11" y="24" width="10" height="9"/></g></g>
+        <!-- breakers -->
+        <g class="bk" id="bk1"><rect x="180" y="216" width="28" height="28" rx="2"/><path class="bl" d="M187 237 201 223"/></g>
+        <g class="bk q2" id="bk2"><rect x="570" y="216" width="28" height="28" rx="2"/><path class="bl" d="M577 237 591 223"/><text class="d-t" x="584" y="208" text-anchor="middle" id="bk2t">far breaker</text></g>
+        <!-- relays -->
+        <g class="rl" id="rlA"><rect x="120" y="40" width="190" height="62" rx="5"/><text class="rl-n" x="136" y="66">Relay</text><text class="rl-s" x="136" y="86" id="rlAs">watching</text><circle class="lp" cx="288" cy="62" r="8"/><path class="xo" d="M124 44l182 54M306 44 124 98"/></g>
+        <g class="rl rlB" id="rlB"><rect x="330" y="40" width="190" height="62" rx="5"/><text class="rl-n" x="346" y="66">Backup relay</text><text class="rl-s" x="346" y="86" id="rlBs">standing by</text><circle class="lp" cx="498" cy="62" r="8"/></g>
+        <g class="rl rl2" id="rl2"><rect x="540" y="40" width="190" height="62" rx="5"/><text class="rl-n" x="556" y="66">Far relay</text><text class="rl-s" x="556" y="86" id="rl2s">watching</text><circle class="lp" cx="708" cy="62" r="8"/></g>
+        <!-- what the relays hear and say -->
+        <path class="sv" d="M252 222V102"/>
+        <path class="go goA" d="M194 102V216"/>
+        <path class="go goB" d="M425 102v40H200v74"/>
+        <path class="sv sv2 q2" d="M640 222V102"/>
+        <path class="go go2" d="M584 102V216"/>
+        <!-- faults -->
+        <g class="flt" id="flt"><path class="br" d="M-14-38c6 10 10 16 14 22M0-16c4-8 10-12 18-14M-2-28c-6-4-10-4-16-2"/><path class="bt" d="M4-14l-8 12h7l-6 13 13-17h-7l6-8z"/></g>
+        <!-- the relay's own record -->
+        <g class="scope" id="scope"><rect x="760" y="36" width="210" height="120" rx="6"/><g id="scopeW"></g><g id="scopeD"></g><text class="d-t" x="770" y="150">current, 4000 samples a second</text></g>
+        <!-- the station network and an attacker on it -->
+        <g class="net"><path class="netl" d="M150 372H940"/><text class="d-t" x="420" y="362">station network</text>
+          <g class="ied"><path class="w0n" d="M194 244V350"/><rect x="160" y="350" width="70" height="40" rx="4"/><text class="d-t" x="195" y="374" text-anchor="middle">breaker</text></g>
+          <g class="lap" transform="translate(700 320)"><text class="d-t" x="0" y="-30" text-anchor="middle">attacker</text><rect x="-26" y="-20" width="52" height="34" rx="3"/><path d="M-34 18h68M0 18v34"/></g>
+          <g id="fakes"></g><path class="xmk" d="M236 356l14 14M250 356l-14 14"/></g>
+        <!-- the hacked web panel and the wall it hits -->
+        <g class="pan"><path class="wall" d="M110 322H760"/><text class="d-t wall-t" x="760" y="316" text-anchor="end">QNX security policy</text>
+          <rect x="400" y="350" width="200" height="50" rx="6"/><text class="rl-n" x="420" y="381">Web panel, hacked</text><g id="shots"></g></g>
       </svg>
-      <div class="scope">
-        <canvas id="scope" aria-hidden="true"></canvas>
-        <div class="scope-legend" aria-hidden="true"><span class="ph a">A</span><span class="ph b">B</span><span class="ph c">C</span><span class="scope-note">Phase currents, 4000 samples a second</span></div>
-      </div>
     </div>
-    <ol class="steps" id="steps">
-      <li><b>0</b><span>A short circuit lands 2 km down the line.</span></li>
-      <li><b>10.25 ms</b><span>Current passes 3000 A. The relay sends the trip.</span></li>
-      <li><b>51 ms</b><span>The breaker opens. The line goes dead.</span></li>
-      <li><b>78.75 ms</b><span>The fault current is gone and the arc dies.</span></li>
-      <li><b>578.75 ms</b><span>After a 0.5 s wait the relay tries the power again.</span></li>
-      <li><b>639.5 ms</b><span>Breaker closed. The load is back at 262 A.</span></li>
-    </ol>
-    <figcaption class="scene-src">Temporary three phase fault, recorded 8 December 2026 on QNX 8.0 under QEMU. Times are on the relay's sample clock, from the start of the fault.</figcaption>
-  </figure>
-</section>
-
-<!-- ============================================================ HOW IT WORKS -->
-<section class="how" id="how" aria-labelledby="howTitle">
-  <header class="sec-head reveal">
-    <p class="kicker">How it works</p>
-    <h2 id="howTitle">One loop, running on QNX.</h2>
-  </header>
-  <div class="loop">
-    <svg class="loop-svg reveal" id="loopSvg" viewBox="0 0 560 420" role="img" aria-labelledby="loopTitle">
-      <title id="loopTitle">The loop: the grid model sends samples to the relay, the relay sends a trip to the breaker, the breaker opens the line in the grid model</title>
-      <defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z"/></marker></defs>
-      <path class="lk lk-sv" id="lkSv" d="M170 92H390" marker-end="url(#arr)"/>
-      <path class="lk lk-goose" id="lkGoose" d="M470 130V290" marker-end="url(#arr)"/>
-      <path class="lk lk-msg" id="lkMsg" d="M390 330H170" marker-end="url(#arr)"/>
-      <path class="lk lk-back" id="lkBack" d="M90 290V130" marker-end="url(#arr)"/>
-      <circle class="pkt" r="5" id="pkt"/>
-      <g class="node"><rect x="10" y="54" width="160" height="76" rx="6"/><text class="n-t" x="90" y="98" text-anchor="middle">Grid</text></g>
-      <g class="node"><rect x="390" y="54" width="160" height="76" rx="6"/><text class="n-t" x="470" y="98" text-anchor="middle">Relay</text></g>
-      <g class="node"><rect x="390" y="292" width="160" height="76" rx="6"/><text class="n-t" x="470" y="336" text-anchor="middle">Breaker</text></g>
-      <g class="node"><rect x="10" y="292" width="160" height="76" rx="6"/><text class="n-t" x="90" y="336" text-anchor="middle">Line</text></g>
-      <text class="lk-t" x="280" y="78" text-anchor="middle">4000 samples a second</text>
-      <text class="lk-t" x="486" y="215">trip</text>
-      <text class="lk-t" x="280" y="354" text-anchor="middle">open</text>
-      <text class="lk-t" x="100" y="215">line dead</text>
-    </svg>
-    <ol class="how-steps">
-      <li class="reveal" data-lk="lkSv"><span class="n">01</span><div><h3>The grid streams its current.</h3><p>4000 samples a second over Ethernet, in the IEC 61850 format real substations use.</p></div></li>
-      <li class="reveal" data-lk="lkSv"><span class="n">02</span><div><h3>The relay checks every sample.</h3><p>Five protection checks tell a real fault from a harmless surge.</p></div></li>
-      <li class="reveal" data-lk="lkGoose"><span class="n">03</span><div><h3>A fault gets a trip message.</h3><p>Straight onto the network, in milliseconds.</p></div></li>
-      <li class="reveal" data-lk="lkMsg lkBack"><span class="n">04</span><div><h3>The breaker opens, then tries again.</h3><p>After 0.5 s the power goes back on. If the fault is still there, it locks out and calls a crew.</p></div></li>
+    <ol class="steps-story" id="storySteps">
+      <li class="st" data-s="1"><span class="st-n">01</span><p class="st-c">Power flows down the line to the homes.</p><p class="st-d">262 A on the line, recorded on QNX 8.0.</p><a class="st-e" href="https://github.com/jenzylove/gridtrip/blob/main/web/sessions/temp-3ph-2km.json">See the recording</a></li>
+      <li class="st" data-s="2"><span class="st-n">02</span><p class="st-c">A branch hits the line. The current jumps.</p><p class="st-d">Past 3000 A in 10.25 ms, from the relay's own record.</p><a class="st-e" href="https://github.com/jenzylove/gridtrip/blob/main/web/sessions/temp-3ph-2km.json">See the recording</a></li>
+      <li class="st" data-s="3"><span class="st-n">03</span><p class="st-c">The relay sees it in the samples, 4000 times a second.</p><p class="st-d">Each sample arrives over Ethernet, in the format real substations use.</p><a class="st-e" href="https://github.com/jenzylove/gridtrip/blob/main/docs/PRD.md">See the evidence</a></li>
+      <li class="st" data-s="4"><span class="st-n">04</span><p class="st-c">It sends a trip. The breaker opens in milliseconds.</p><p class="st-d">Trip sent at 10.25 ms. Breaker open at 51 ms.</p><a class="st-e" href="https://github.com/jenzylove/gridtrip/blob/main/web/sessions/temp-3ph-2km.json">See the recording</a></li>
+      <li class="st" data-s="5"><span class="st-n">05</span><p class="st-c">It waits half a second and tries the power again. It holds.</p><p class="st-d">Tried again at 578.75 ms. Power back at 639.5 ms.</p><a class="st-e" href="https://github.com/jenzylove/gridtrip/blob/main/web/sessions/temp-3ph-2km.json">See the recording</a></li>
+      <li class="st" data-s="6"><span class="st-n">06</span><p class="st-c">A second relay guards the far end. A fault there darkens only that end.</p><p class="st-d">This recording: the far relay trips at 258.5 ms, its breaker opens at 300 ms.</p><a class="st-e" href="https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-12-coordination.json">See the evidence</a></li>
+      <li class="st" data-s="7"><span class="st-n">07</span><p class="st-c">If that breaker sticks, the first relay steps in, later on purpose.</p><p class="st-d">This recording: it steps in at 847.25 ms. In every live run, at least 588.75 ms later (0.3 s required).</p><a class="st-e" href="https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-12-coordination.json">See the evidence</a></li>
+      <li class="st" data-s="8"><span class="st-n">08</span><p class="st-c">We kill the relay mid fault. The backup takes over and trips on time.</p><p class="st-d">Killed at 150 ms. This recording trips at 404 ms; all 10 evidence runs at 403.75 ms.</p><a class="st-e" href="https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-12-standby.json">See the evidence</a></li>
+      <li class="st" data-s="9"><span class="st-n">09</span><p class="st-c">A hacker sends a fake trip. It bounces off. Real trips still work.</p><p class="st-d">This recording: 12 of 12 fake frames refused. Evidence run: 15 of 15.</p><a class="st-e" href="https://github.com/jenzylove/gridtrip/blob/main/evidence/security/2026-12-12-goose-auth.txt">See the evidence</a></li>
+      <li class="st" data-s="10"><span class="st-n">10</span><p class="st-c">A hacked web panel tries 24 attacks. QNX refuses 23; the last does no harm.</p><p class="st-d">The one let through pinned itself to the relay's CPU. The relay never stood still.</p><a class="st-e" href="https://github.com/jenzylove/gridtrip/blob/main/evidence/security/2026-12-12-attack-full.txt">See the evidence</a></li>
     </ol>
   </div>
 </section>
 
-<!-- ============================================================ HOT STANDBY -->
-<section class="feat" id="standby" aria-labelledby="sbTitle">
+<!-- ============================================================ TRY IT -->
+<section class="sec" id="security" aria-labelledby="secTitle">
   <header class="sec-head reveal">
-    <p class="kicker">Hot standby</p>
-    <h2 id="sbTitle">Kill the relay in the middle of a fault. The trip still lands on time.</h2>
-    <p class="sec-lede">Two relays watch the same line and only one speaks; when it dies, the QNX kernel tells the other, which takes over and trips on the curve.</p>
+    <p class="kicker">Try it</p>
+    <h2 id="secTitle">Play the attack yourself.</h2>
   </header>
-  <figure class="fig reveal" id="sbFig">
-    <div class="scene-head">
-      <span class="tag"><span class="dot rec"></span>Recorded on QNX 8.0</span>
-      <span class="scene-clock" aria-hidden="true"><span>Clock since the fault</span><b id="sbClock">0&nbsp;ms</b></span>
-    </div>
-    <svg class="sld mini" id="sbSld" viewBox="0 0 640 214" role="img" aria-label="Relay A and relay B above breaker Q1 on a 10 km line with a fault at 5 km">
-      <g class="src"><circle cx="38" cy="150" r="19"/><path d="M27 150c3.5-9 7.5-9 11 0s7.5 9 11 0"/></g>
-      <path class="bus" d="M84 116v68"/>
-      <path class="wire live-always" d="M57 150h27M84 150h56"/>
-      <g class="brk"><rect x="140" y="136" width="28" height="28" rx="2"/><path class="brk-blade" d="M147 157 161 143"/><text class="brk-label" x="154" y="182" text-anchor="middle" id="sbBrk">Q1 closed</text></g>
-      <path class="wire feeder" d="M168 150h432"/>
-      <path class="wire fault-path" d="M168 150h232"/>
-      <g class="rbox" id="sbA"><rect x="196" y="14" width="150" height="50" rx="4"/><text class="relay-name" x="210" y="36">Relay A</text><text class="rsub" x="210" y="53" id="sbAst">active</text><circle class="lamp" cx="326" cy="38" r="7"/><path class="xout" d="M200 18l142 42M342 18 200 60"/></g>
-      <g class="rbox" id="sbB"><rect x="372" y="14" width="150" height="50" rx="4"/><text class="relay-name" x="386" y="36">Relay B</text><text class="rsub" x="386" y="53" id="sbBst">standby</text><circle class="lamp" cx="502" cy="38" r="7"/></g>
-      <path class="sig" d="M271 64v86M447 64v40H160v32"/>
-      <path class="sig sig-trip" id="sbTripSig" d="M447 64v40H160v32"/>
-      <g class="fault"><path class="bolt" d="M404 126l-10 16h9l-8 17 17-22h-9l8-11z"/><text x="400" y="200" text-anchor="middle">Fault, 5 km</text></g>
-      <g class="load"><path class="wire load-drop" d="M600 150v18"/><circle class="bulb" cx="600" cy="180" r="12"/><path class="bulb-glow" d="M600 158v-6M617 163l5-4M583 163l-5-4"/></g>
-    </svg>
-    <ol class="steps steps5" id="sbSteps"></ol>
-    <div class="dots" id="sbDots" aria-label="Trip time in the 20 evidence runs"></div>
-    <figcaption class="scene-src" id="sbSrc"></figcaption>
-  </figure>
-  <div class="feat-foot reveal">
-    <p class="src-note">Evidence: the active relay killed 150 ms into a timed fault, 10 times; the trip landed at 403.75 ms on the relay's clock every time, the same as 10 runs with no kill. This recording: 404 ms. <a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-12-standby.json">The standby runs</a></p>
-    <a class="btn btn-solid btn-sm" href="/app/?s=standby-kill">Watch it in the relay</a>
-  </div>
-</section>
-
-<!-- ============================================================ COORDINATION -->
-<section class="feat" id="coord" aria-labelledby="coTitle">
-  <header class="sec-head reveal">
-    <p class="kicker">Two relays, one feeder</p>
-    <h2 id="coTitle">Only the faulted section goes dark.</h2>
-    <p class="sec-lede">R2 at the mid line breaker Q2 trips first; if Q2 sticks, R1 at the substation backs it up after a set margin.</p>
-  </header>
-  <figure class="fig reveal" id="coFig">
-    <div class="scene-head">
-      <div class="seg" role="tablist" aria-label="Case">
-        <button type="button" role="tab" class="on" data-case="beyond" aria-selected="true">Q2 opens</button>
-        <button type="button" role="tab" data-case="jammed" aria-selected="false">Q2 jammed</button>
-      </div>
-      <span class="scene-clock" aria-hidden="true"><span>Clock since the fault</span><b id="coClock">0&nbsp;ms</b></span>
-    </div>
-    <svg class="sld mini" id="coSld" viewBox="0 0 640 214" role="img" aria-label="A feeder with breaker Q1 and relay R1 at the substation, breaker Q2 and relay R2 at 5 km, a tap load before Q2 and a fault at 7.5 km">
-      <g class="src"><circle cx="38" cy="130" r="19"/><path d="M27 130c3.5-9 7.5-9 11 0s7.5 9 11 0"/></g>
-      <path class="bus" d="M84 96v68"/>
-      <path class="wire live-always" d="M57 130h27M84 130h46"/>
-      <g class="brk" id="coQ1"><rect x="130" y="116" width="28" height="28" rx="2"/><path class="brk-blade" d="M137 137 151 123"/><text class="brk-label" x="144" y="162" text-anchor="middle">Q1</text></g>
-      <path class="wire seg1" d="M158 130h212"/>
-      <g class="brk" id="coQ2"><rect x="370" y="116" width="28" height="28" rx="2"/><path class="brk-blade" d="M377 137 391 123"/><text class="brk-label" x="384" y="162" text-anchor="middle" id="coQ2l">Q2</text></g>
-      <path class="wire seg2" d="M398 130h202"/>
-      <path class="wire fault-path" id="coFp" d="M158 130h342"/>
-      <g class="rbox" id="coR1"><rect x="84" y="20" width="162" height="46" rx="4"/><text class="relay-name" x="96" y="41">R1</text><text class="rsub" x="96" y="57" id="coR1st">watching</text><circle class="lamp" cx="228" cy="42" r="7"/></g>
-      <g class="rbox" id="coR2"><rect x="324" y="20" width="150" height="46" rx="4"/><text class="relay-name" x="336" y="41">R2</text><text class="rsub" x="336" y="57" id="coR2st">watching</text><circle class="lamp" cx="456" cy="42" r="7"/></g>
-      <path class="sig" d="M159 66v50M399 66v50"/>
-      <g class="tap seg1b"><path class="wire" d="M264 130v24"/><circle class="bulb" cx="264" cy="166" r="11"/><text x="264" y="196" text-anchor="middle">Tap load</text></g>
-      <g class="fault"><path class="bolt" d="M504 106l-10 16h9l-8 17 17-22h-9l8-11z"/><text x="500" y="96" text-anchor="middle">Fault, 7.5 km</text></g>
-      <g class="load seg2b"><path class="wire load-drop" d="M600 130v18"/><circle class="bulb" cx="600" cy="160" r="12"/><text x="600" y="196" text-anchor="middle">End load</text></g>
-    </svg>
-    <div class="tl" id="coTl" aria-hidden="true"></div>
-    <figcaption class="scene-src" id="coSrc"></figcaption>
-  </figure>
-  <div class="feat-foot reveal">
-    <p class="src-note">Across the live runs, with Q2 jammed R1 backed up 588.75 to 597 ms after R2 (0.3 s required); 285 of 285 coordination cases pass offline. <a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-12-coordination.json">The coordination runs</a></p>
-    <a class="btn btn-solid btn-sm" id="coWatch" href="/app/?s=coord-beyond-q2">Watch it in the relay</a>
-  </div>
-</section>
-
-<!-- ============================================================ SIGNED TRIPS -->
-<section class="feat" id="signed" aria-labelledby="sgTitle">
-  <header class="sec-head reveal">
-    <p class="kicker">Signed trips</p>
-    <h2 id="sgTitle">A forged trip is refused. A real one still works.</h2>
-    <p class="sec-lede">Every trip message carries a signature and a counter, so an attacker on the network can neither fake one nor replay an old one.</p>
-  </header>
-  <div class="hack reveal" id="sgBox">
+  <div class="hack reveal" id="hack">
     <div class="hack-head">
-      <div><h3 class="hack-title">Send the forged trips.</h3><p class="hack-lede">Replays the attack as it ran on the station bus, from another machine with no key.</p></div>
+      <p class="hack-lede">You are the hacked web panel. Press play and every recorded attack fires, in the order it ran on QNX, with who stopped it.</p>
       <div class="hack-go">
-        <button class="btn btn-solid" id="sgBtn" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4.5v11l9-5.5z"/></svg>Send them</button>
-        <span class="tag"><span class="dot"></span>Recording of a real run on QNX 8.0</span>
+        <button class="btn btn-solid" id="hackBtn" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4.5v11l9-5.5z"/></svg>Play the attack</button>
+        <span class="tag"><span class="dot"></span>Recording of the full system run, 12 December 2026</span>
       </div>
     </div>
-    <p class="hack-prompt" id="sgPrompt">Press Send them to replay the recorded attack.</p>
-    <ol class="hack-list" id="sgList" aria-live="polite"></ol>
-    <p class="scene-src" id="sgSrc"></p>
+    <p class="hack-prompt" id="hackPrompt">Press Play the attack to run the recorded attacks.</p>
+    <p class="hack-who" id="hackWho" hidden>Logged in as the panel: user 2020, security type gt_panel_t.</p>
+    <ol class="hack-list" id="hackList" aria-live="polite"></ol>
+    <div class="hack-end" id="hackEnd" hidden>
+      <p class="hack-score"><b id="hackScore">23</b><span id="hackScoreL"></span></p>
+      <p class="hack-loop" id="hackLoop"></p>
+    </div>
+    <details class="raw" id="hackRawBox" hidden><summary>The recorded lines</summary><pre id="hackRaw"></pre></details>
   </div>
-  <div class="feat-foot reveal">
-    <p class="src-note">Evidence run: a fifth attack, a replay to a freshly restarted breaker, was refused too, 15 of 15 frames in all; real trips still worked. <a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/security/2026-12-12-goose-auth.txt">The signed trip run</a></p>
-    <a class="btn btn-solid btn-sm" href="/app/?s=goose-attack">Watch it in the relay</a>
+</section>
+
+<!-- ============================================================ CHECK IT -->
+<section class="check" id="check" aria-labelledby="checkTitle">
+  <header class="sec-head reveal">
+    <p class="kicker">Don't trust us</p>
+    <h2 id="checkTitle">Check every number yourself.</h2>
+    <p class="sec-lede">One script reads the evidence files in the repository and works out each headline number again from the raw data.</p>
+  </header>
+  <div class="check-box reveal">
+    <p class="cmd-line"><code>python3 tools/check_claims.py</code><button class="copy" type="button" data-copy="python3 tools/check_claims.py">Copy</button></p>
+    <pre class="check-out">[ok] standby: killed runs operate 403.75 ms, 10 of 10
+[ok] coordination: minimum margin across both
+[ok] GOOSE auth: 15 frames refused, breaker stayed closed
+[ok] attacks: panel 23 of 24 denied, the one allowed
+[ok] scenario suite: 194 of 207, 0 wrong
+[ok] unit tests: 1,355 checks
+...
+14 claims checked, 14 ok, 0 mismatch</pre>
+    <p class="src-note">Real output from this repository, excerpt. <a href="https://github.com/jenzylove/gridtrip/blob/main/docs/CHECK.md">How the check works</a></p>
   </div>
 </section>
 
@@ -325,60 +260,14 @@
 <section class="qnx" id="qnx" aria-labelledby="qnxTitle">
   <header class="sec-head reveal">
     <p class="kicker">Why QNX</p>
-    <h2 id="qnxTitle">What QNX does, and what it means for the grid.</h2>
+    <h2 id="qnxTitle">What QNX does here that matters.</h2>
   </header>
-  <div class="pairs" role="table">
-    <div class="pair pair-head" role="row"><span role="columnheader">QNX</span><span role="columnheader">For the grid</span></div>
-    <div class="pair reveal" role="row"><span role="cell">The kernel decides who may talk to whom.</span><span role="cell">The web panel has no line to the breaker at all: the kernel refused its connection to the breaker mechanism in the recorded runs.</span></div>
-    <div class="pair reveal" role="row"><span role="cell">Every program gets a type and a short list of abilities.</span><span role="cell">The panel cannot become root, start programs or rise above the relay. Each refusal is logged as it happens.</span></div>
-    <div class="pair reveal" role="row"><span role="cell">Every part is a file you can read.</span><span role="cell">An engineer checks the relay with <code>cat /dev/gridtrip/relay</code> and changes it with one line, if the policy allows.</span></div>
-    <div class="pair reveal" role="row"><span role="cell">Every part is its own program, talking by messages.</span><span role="cell">The relay, the breaker and the grid can be stopped and started without taking the panel down, and a bug in one cannot touch the others' memory.</span></div>
+  <div class="pairs">
+    <div class="pair reveal"><span>The kernel tells the backup relay the moment the first one dies.</span><span>So the backup takes over at once and the power is still cut on time.</span></div>
+    <div class="pair reveal"><span>The kernel decides which program may talk to which.</span><span>A hacked web panel has no line to the breakers, the relays or the signing key.</span></div>
+    <div class="pair reveal"><span>Every part is its own program, and each can be read like a file.</span><span>A bug in one cannot touch the others, and anyone can check the relay with <code>cat</code>.</span></div>
   </div>
-  <p class="src-note reveal qnx-note">Trip times on this site are counted on the relay's own sample clock, so they show the relay doing the right thing at the right moment, not QNX speed. All runs were made under QEMU, where wall clock timing is emulated. <a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/security/2026-12-12-attack-full.txt">The refusals, logged</a></p>
-</section>
-
-<!-- ============================================================ SECURITY -->
-<section class="sec" id="security" aria-labelledby="secTitle">
-  <header class="sec-head reveal">
-    <p class="kicker">Safe by design</p>
-    <h2 id="secTitle">We hacked the front panel and attacked the relay from it.</h2>
-    <p class="sec-lede">The panel is the part that talks to people over the network, so it is the part most likely to be hacked.</p>
-  </header>
-
-  <div class="hack reveal" id="hack">
-    <div class="hack-head">
-      <div>
-        <h3 class="hack-title">Hack the panel yourself.</h3>
-        <p class="hack-lede">Replay the attack tool exactly as it ran against the whole system on QNX, as the panel's own user. Every attack fires in order and shows who stopped it.</p>
-      </div>
-      <div class="hack-go">
-        <button class="btn btn-solid" id="hackBtn" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4.5v11l9-5.5z"/></svg>Hack the panel</button>
-        <span class="tag"><span class="dot"></span>Recording of the full system run, 12 December 2026</span>
-      </div>
-    </div>
-    <p class="hack-prompt" id="hackPrompt">Press Hack the panel to run the recorded attacks.</p>
-    <p class="hack-who" id="hackWho" hidden>Logged in as the panel: user 2020, security type gt_panel_t.</p>
-    <ol class="hack-list" id="hackList" aria-live="polite"></ol>
-    <div class="hack-end" id="hackEnd" hidden>
-      <p class="hack-score"><b id="hackScore">23</b><span id="hackScoreL"></span></p>
-      <p class="hack-loop" id="hackLoop"></p>
-    </div>
-    <details class="raw" id="hackRawBox" hidden>
-      <summary>The recorded lines</summary>
-      <pre id="hackRaw"></pre>
-    </details>
-  </div>
-
-  <div class="versus reveal" aria-labelledby="vsTitle">
-    <h3 class="hack-title" id="vsTitle">Same attack, policy off and on.</h3>
-    <div class="vs-grid" role="table">
-      <div class="vs-row vs-headrow" role="row"><span role="columnheader">The panel tries to</span><span role="columnheader">Policy off</span><span role="columnheader">Policy on</span></div>
-      <div class="vs-row" role="row"><span role="rowheader">Hog the relay's CPU for 2 s</span><span class="vs-off" role="cell">The relay stood still for <b>1996 ms</b>.</span><span class="vs-on" role="cell">The relay never stood still, in <b>5 of 5</b> runs.</span></div>
-      <div class="vs-row" role="row"><span role="rowheader">Reach the breaker mechanism</span><span class="vs-off" role="cell">Connected, and it answered.</span><span class="vs-on" role="cell">Refused by the QNX kernel.</span></div>
-      <div class="vs-row" role="row"><span role="rowheader">Change a protection setting</span><span class="vs-off" role="cell">Accepted.</span><span class="vs-on" role="cell">Refused by the relay.</span></div>
-    </div>
-    <p class="src-note">From the single relay run with the policy off and on, same QEMU target and binaries, 12 December 2026. <a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/security/2026-12-12b-attack.txt">The policy off and on run</a></p>
-  </div>
+  <p class="src-note reveal qnx-note">Want to build on it? <a href="/codelab/">The codelab</a> ports the open IEC 61850 stack to QNX 8.0 step by step.</p>
 </section>
 
 <!-- ============================================================ FAQ -->

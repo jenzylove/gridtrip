@@ -377,7 +377,7 @@ main > section { padding: clamp(56px, 6.5vw, 96px) var(--pad); max-width: calc(v
 /* ------------------------------------------------------------ footer: minimal */
 .foot { border-top: 1px solid var(--rule); padding: 44px var(--pad) 26px; }
 .foot-row { max-width: var(--wrap); margin: 0 auto; display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; flex-wrap: wrap; }
-.foot-word { font: 400 clamp(56px, 8vw, 112px)/.8 var(--f-disp); text-transform: uppercase; letter-spacing: .005em; text-decoration: none; color: var(--ink); }
+.foot-word { font: 400 clamp(56px, 8vw, 112px)/.8 var(--f-disp); text-transform: uppercase; letter-spacing: .005em; text-decoration: none; color: var(--bg); -webkit-text-stroke: 1.2px var(--ink-2); }
 .foot-links { display: flex; flex-wrap: wrap; gap: 8px 26px; }
 .foot-links a { font: 600 11.5px/1 var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-2); text-decoration: none; }
 .foot-links a:hover { color: var(--ink); }
@@ -449,6 +449,114 @@ main > section { padding: clamp(56px, 6.5vw, 96px) var(--pad); max-width: calc(v
 .hack-list li.worked b::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--arc); margin-right: 8px; box-shadow: 0 0 8px var(--arc); }
 #sgBox { border-top: 1px solid var(--rule); }
 
+
+/* ------------------------------------------------------------ hero claim */
+.hero-claim { font: 700 clamp(18px, 1.7vw, 25px)/1.3 var(--f-body); color: var(--ink); text-wrap: balance; }
+
+/* ------------------------------------------------------------ proof strip details */
+.pf-more { margin-top: 16px; }
+.pf-detail { margin-top: 14px; display: grid; gap: 10px; max-width: 900px; color: var(--ink-2); font-size: 15.5px; }
+.pf-detail b { color: var(--ink); }
+
+/* ------------------------------------------------------------ the story */
+.story { max-width: calc(1320px + 2 * var(--pad)) !important; }
+.story-wrap { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr); gap: clamp(24px, 4vw, 64px); align-items: start; }
+.stage { position: sticky; top: 76px; height: calc(100svh - 96px); display: flex; align-items: center; }
+.dia { width: 100%; height: auto; max-height: 100%; overflow: visible; }
+.steps-story { list-style: none; margin: 0; padding: 0; }
+.st { min-height: 64svh; display: flex; flex-direction: column; justify-content: center; gap: 12px; opacity: .28; transition: opacity .5s var(--ease); }
+.st:first-child { min-height: 60svh; }
+.st:last-child { min-height: 100svh; justify-content: flex-start; padding-top: 38svh; }
+.st.on { opacity: 1; }
+.st-n { font: 600 12px/1 var(--f-mono); color: var(--arc); letter-spacing: .12em; }
+.st-c { font: 400 clamp(28px, 2.6vw, 40px)/1.08 var(--f-disp); text-transform: uppercase; letter-spacing: .01em; text-wrap: balance; }
+.st-d { font: 400 13px/1.55 var(--f-mono); color: var(--ink-2); max-width: 34em; }
+.st-e { font: 600 12px/1 var(--f-mono); color: var(--ink-3); text-decoration: none; border-bottom: 1px solid var(--rule-2); align-self: flex-start; padding-bottom: 3px; }
+.st-e::after { content: " \2197"; color: var(--arc); }
+.st-e:hover { color: var(--ink); }
+
+/* diagram: everything quiet by default, each step lights what it needs */
+.dia text { font-family: var(--f-mono); }
+.d-t { font: 600 13px var(--f-mono); fill: var(--ink-3); letter-spacing: .03em; }
+.d-src circle { fill: none; stroke: var(--ink-2); stroke-width: 2.5; }
+.d-src path { fill: none; stroke: var(--ink); stroke-width: 2.5; stroke-linecap: round; }
+.d-bus { stroke: var(--ink); stroke-width: 6; stroke-linecap: round; }
+.dia .w { fill: none; stroke: var(--dead); stroke-width: 5; stroke-linecap: round; transition: stroke .35s; }
+.dia .w0 { stroke: var(--ink); }
+.dia.k-on .wA, .dia.k-on .wB { stroke: var(--ink); }
+.dia.k-cutA .wA, .dia.k-cutA .wB, .dia.k-cutB .wB { stroke: var(--dead); }
+.ct { fill: var(--bg); stroke: var(--ink-2); stroke-width: 2.5; }
+.house { fill: var(--surface-2); stroke: var(--ink-3); stroke-width: 1.5; stroke-linejoin: round; }
+.win { fill: var(--dead); transition: fill .35s, filter .35s; }
+.dia.k-on .win { fill: var(--pb); filter: drop-shadow(0 0 6px var(--pb)); }
+.dia.k-cutA .win, .dia.k-cutB .hB .win { fill: var(--dead); filter: none; }
+.bk rect { fill: var(--ink); stroke: var(--ink); stroke-width: 2.5; transition: fill .2s; }
+.bk .bl { stroke: var(--ink); stroke-width: 2.5; stroke-linecap: round; opacity: 0; }
+.dia.k-cutA #bk1 rect, .dia.k-cutB #bk2 rect { fill: var(--bg); }
+.dia.k-cutA #bk1 .bl, .dia.k-cutB #bk2 .bl { opacity: 1; }
+.dia .q2, .dia .rl2, .dia .rlB, .dia .scope, .dia .net, .dia .pan, .dia .flt { opacity: 0; transition: opacity .45s var(--ease); }
+.dia.k-q2 .q2, .dia.k-q2 .rl2 { opacity: 1; }
+.dia.k-pair .rlB { opacity: 1; }
+.dia.k-scope .scope, .dia.k-net .net, .dia.k-pan .pan { opacity: 1; }
+.dia.k-fault .flt { opacity: 1; }
+.dia.k-stuck.k-trip2 #bk2 rect { stroke: var(--arc); }
+.rl rect { fill: var(--surface-2); stroke: var(--rule-2); stroke-width: 1.8; transition: stroke .25s, opacity .3s; }
+.rl-n { font: 400 22px var(--f-disp) !important; fill: var(--ink); letter-spacing: .04em; text-transform: uppercase; }
+.rl-s { font: 600 12px var(--f-mono); fill: var(--ink-3); letter-spacing: .06em; text-transform: uppercase; }
+.lp { fill: var(--dead); transition: fill .15s; }
+.xo { stroke: var(--arc); stroke-width: 3.5; stroke-linecap: round; opacity: 0; }
+.dia.k-fault #rlA rect, .dia.k-fault.k-q2 #rl2 rect { stroke: var(--ink-2); }
+.dia.k-tripA #rlA .lp, .dia.k-trip2 #rl2 .lp, .dia.k-tripB #rlB .lp { fill: var(--arc); filter: drop-shadow(0 0 8px var(--arc)); }
+.dia.k-tripA #rlA .rl-s, .dia.k-trip2 #rl2 .rl-s, .dia.k-tripB #rlB .rl-s { fill: var(--arc); }
+.dia.k-aDead #rlA rect { opacity: .35; }
+.dia.k-aDead #rlA .xo { opacity: 1; }
+.dia.k-aDead #rlA .rl-s { fill: var(--arc); }
+.dia.k-bOn #rlB rect { stroke: var(--ink); }
+.dia.k-bOn #rlB .rl-s { fill: var(--ink); }
+.sv { fill: none; stroke: var(--ink-4); stroke-width: 2; stroke-dasharray: 3 6; animation: flow .8s linear infinite; }
+.dia.k-samples .sv { stroke: var(--arc); animation-duration: .25s; }
+.dia.k-pair .sv, .dia.k-q2 .sv2 { stroke: var(--ink-3); }
+.go { fill: none; stroke: transparent; stroke-width: 3; stroke-dasharray: 6 7; }
+.dia.k-tripA .goA, .dia.k-trip2 .go2, .dia.k-tripB .goB { stroke: var(--arc); animation: flow-d .3s linear infinite; filter: drop-shadow(0 0 5px var(--arc)); }
+.dia.k-closeA .goA { stroke: var(--ink); animation: flow-d .3s linear infinite; }
+.dia.k-pair .goB { stroke: var(--rule-2); }
+.cur { fill: none; stroke: var(--arc); stroke-width: 6; stroke-linecap: round; opacity: 0; transition: opacity .2s; filter: drop-shadow(0 0 8px var(--arc)); }
+.dia.k-fault:not(.k-cutA):not(.k-cutB) .cur { opacity: 1; animation: surge .16s linear infinite alternate; }
+.dia.k-fault.k-trip2.k-cutB .cur, .dia.k-cutB .cur { opacity: 0; }
+.flt .br { fill: none; stroke: var(--ink-2); stroke-width: 3; stroke-linecap: round; }
+.flt .bt { fill: var(--arc); }
+.dia.k-cutA .flt, .dia.k-cutB .flt { opacity: .3; }
+.scope rect { fill: var(--surface); stroke: var(--rule-2); stroke-width: 1.5; }
+.sw { fill: none; stroke-width: 1.8; stroke-dasharray: 1; stroke-dashoffset: 1; }
+.dia.k-draw .sw { transition: stroke-dashoffset 2.4s linear; stroke-dashoffset: 0; }
+.sw.pa { stroke: var(--pa); } .sw.pb { stroke: var(--pb); } .sw.pc { stroke: var(--pc); }
+.sd { fill: var(--ink); opacity: 0; }
+.dia.k-samples .sd { opacity: 1; transition: opacity .2s; transition-delay: calc(var(--i) * 8ms); }
+.netl { fill: none; stroke: var(--ink-3); stroke-width: 2; stroke-dasharray: 8 6; }
+.ied rect, .lap rect { fill: var(--surface-2); stroke: var(--rule-2); stroke-width: 1.8; }
+.lap path, .w0n { stroke: var(--ink-3); stroke-width: 2; fill: none; }
+.fk { fill: var(--arc); opacity: 0; }
+.fk, .sh { transform-box: fill-box; transform-origin: center; }
+.dia.k-fakes .fk { animation: fake 2.6s var(--ease) both; animation-delay: calc(var(--i) * .55s); }
+@keyframes fake { 0% { opacity: 1; transform: translateX(0); } 62% { opacity: 1; transform: translateX(-450px); } 72% { opacity: 1; transform: translateX(-450px) scale(1.8); } 100% { opacity: 0; transform: translateX(-400px) scale(.4); } }
+.xmk { stroke: var(--arc); stroke-width: 3; stroke-linecap: round; opacity: 0; }
+.dia.k-fakes .xmk { animation: xflash 2.6s steps(1) 3; }
+@keyframes xflash { 0%, 60% { opacity: 0; } 62%, 90% { opacity: 1; } }
+.pan rect { fill: var(--surface-2); stroke: var(--arc); stroke-width: 1.8; }
+.wall { stroke: var(--ink); stroke-width: 4; stroke-linecap: round; }
+.wall-t { fill: var(--ink-2); }
+.sh { fill: var(--arc); opacity: 0; }
+.dia.k-shoot .sh { animation: shot 1.6s var(--ease) both; animation-delay: calc(var(--i) * .12s); }
+.dia.k-shoot .sh.pass { fill: var(--ink-3); animation-name: pass; animation-duration: 2s; }
+@keyframes shot { 0% { opacity: 1; transform: translate(0, 0); } 45% { opacity: 1; transform: translate(0, var(--dy)); } 100% { opacity: 0; transform: translate(0, 20px); } }
+@keyframes pass { 0% { opacity: 1; transform: translate(0, 0); } 100% { opacity: 1; transform: translate(var(--dx), var(--dy)); } }
+.dia.k-done .sh.pass { opacity: 1; transform: translate(var(--dx), var(--dy)); }
+
+/* ------------------------------------------------------------ check it */
+.check-box { border-top: 1px solid var(--rule); padding-top: 22px; max-width: 980px; }
+.check-out { margin: 16px 0 12px; padding: 18px 20px; background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; font: 400 13px/1.7 var(--f-mono); color: var(--ink-2); overflow-x: auto; }
+.qnx-note a { color: var(--ink); }
+
 /* ------------------------------------------------------------ responsive */
 @media (max-width: 1100px) {
   .nav-links { display: none; }
@@ -471,6 +579,14 @@ main > section { padding: clamp(56px, 6.5vw, 96px) var(--pad); max-width: calc(v
   .hero-foot { bottom: 60px; }
   .steps { grid-template-columns: 1fr 1fr; }
   .steps5 { grid-template-columns: 1fr 1fr; }
+  .story-wrap { display: block; }
+  .stage { top: 54px; height: auto; z-index: 3; background: var(--bg); padding: 10px 0 8px; border-bottom: 1px solid var(--rule); }
+  .st { min-height: 62svh; justify-content: flex-start; padding-top: 30px; }
+  .st:first-child { min-height: 52svh; }
+  .st-c { font-size: 26px; }
+  .dia .rl-n { font-size: 26px !important; }
+  .dia .rl-s { font-size: 17px; }
+  .dia .d-t { font-size: 20px; }
   .scene-head { flex-wrap: wrap; row-gap: 10px; }
   .scene-clock { width: 100%; justify-content: space-between; }
   .scene-clock b { font-size: 30px; }
