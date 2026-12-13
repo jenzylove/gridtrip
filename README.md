@@ -73,6 +73,8 @@ The times above are from [temp-3ph-2km](web/sessions/temp-3ph-2km.json), recorde
 
 All QNX runs were made on 8 and 12 December 2026 on QNX 8.0 x86_64 under QEMU. Trip times are counted on the relay's own sample clock (model time), which does not depend on the host. Wall clock delays measured under QEMU are marked **emulated**: they show the loop works, not how fast QNX is on hardware.
 
+Check every number yourself: `python3 tools/check_claims.py` ([what it does and its output](docs/CHECK.md)).
+
 | Number | What it means | Evidence |
 |---|---|---|
 | **Trip unchanged with the relay killed** | The active relay was killed 150 ms into a timed fault, 10 times. The hot standby relay took over (median 6.4 ms from the kill to its first GOOSE, emulated) and the trip still landed at 403.75 ms every time, the same as the 10 runs with no kill. | [standby runs](evidence/live/2026-12-12-standby.json) |
