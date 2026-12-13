@@ -34,7 +34,7 @@ GridTrip is an open source protection relay for the power grid, running on QNX 8
 | Path | What you see | Sign in | Minutes |
 |---|---|---|---|
 | **A. Open the site** | [gridtrip.vercel.app](https://gridtrip.vercel.app) tells the story. [/app](https://gridtrip.vercel.app/app/) is the relay console playing back nine real runs recorded on QNX 8.0: a temporary fault, a lockout, a timed trip, a jammed breaker, a transformer inrush, the relay killed mid fault, two coordination runs and a forged trip attack. No setup. | None | 3 |
-| **B. Run it live on QNX** | The full loop on QNX 8.0 x86_64 in QEMU, the console at port 8080, and the attack tool against the security policy. Steps in [Build and run](#build-and-run). | QNX SDP 8.0 licence (free for non commercial use) | 45 |
+| **B. Run it live on QNX** | The full loop on QNX 8.0 x86_64 in QEMU, or on real hardware with the QNX OS 8.0.5 image on an AWS Graviton3 instance ([step 4b](#4b-or-real-hardware-qnx-on-aws-graviton)), the console at port 8080, and the attack tool against the security policy (QEMU secure image). Steps in [Build and run](#build-and-run). | QNX SDP 8.0 licence (free for non commercial use) | 45 |
 | **C. Read the evidence** | Every number below links to the run that produced it, in [evidence/](evidence). | None | 10 |
 
 <p align="center">
@@ -71,9 +71,30 @@ The times above are from [temp-3ph-2km](web/sessions/temp-3ph-2km.json), recorde
 
 ## Measured, not guessed
 
-All QNX runs were made on 8, 12 and 13 December 2026 on QNX 8.0 x86_64 under QEMU. Trip times are counted on the relay's own sample clock (model time), which does not depend on the host. Wall clock delays measured under QEMU are marked **emulated**: they show the loop works, not how fast QNX is on hardware.
-
 Check every number yourself: `python3 tools/check_claims.py` ([what it does and its output](docs/CHECK.md)).
+
+### QNX OS 8.0.5 on AWS Graviton3, real hardware
+
+Run on 13 December 2026 on an AWS c7g.xlarge: 4 vCPU Graviton3 (Arm Neoverse V1), QNX OS 8.0.5 for aarch64. The plant runs with its defaults: timer pacing, one sample per Sampled Values frame, 4000 frames a second, none of the QEMU workarounds. The whole loop runs on the one instance, so GOOSE and Sampled Values go out and come back through BPF on its network interface (`ena0`); no cable or switch is in these numbers. Wall clock times are on the target's own clock. The plan and pass rules were pushed before the runs: [docs/notes/hardware.md](docs/notes/hardware.md).
+
+| On Graviton3 | What it means | Evidence |
+|---|---|---|
+| **77.5 µs median, 111.0 µs worst, signed** | A trip from end to end: from the relay reading the Sampled Values frame that trips, through the signed GOOSE (HMAC SHA256), to the breaker mechanism's reply over QNX message passing, over 200 trips. Unsigned GOOSE: 60.4 µs median, 84.3 µs worst, 200 trips. A trip message gets 3 ms in transfer class TT6 for the network alone; this whole path, relay and breaker work included, took at most 3.7 % of it. The relay's own part (sample in to GOOSE out, unsigned) was 273 µs median under QEMU and 45.5 µs here. | [signed](evidence/hw/2026-12-14-graviton/03-latency-signed.txt), [unsigned](evidence/hw/2026-12-14-graviton/03-latency-unsigned.txt) |
+| **110.8 µs from the kill to the standby's first GOOSE** | The active relay killed 150 ms into a timed fault, 10 times, GOOSE signed: the hot standby's first GOOSE left a median 110.8 µs after the kill, worst 126.0 µs (6.4 ms median under QEMU). The trip landed at 403.75 ms in all 20 runs, kill or no kill. All 20 pass with the default heartbeat window of 20 ms: no standby took over unasked. | [standby runs](evidence/hw/2026-12-14-graviton/04-standby.txt) |
+| **403.75 ms in 20 of 20, no holds** | The timed (51) fault repeated 20 times: every run tripped at 403.75 ms with no measurement hold, because no sample went missing (0 lost of 1,775,293). Under QEMU 5 of 20 needed their held time taken out. | [scenario run](evidence/hw/2026-12-14-graviton/02-scenarios.txt) |
+| **6 of 6 scenarios, same trip times** | Temporary fault and reclose, permanent fault and lockout, jammed breaker, inrush, load step, and the 51 repeat: all pass. Instant trips at 6.0 ms and 10.25 ms and breaker failure at 160.25 ms, the same model times as under QEMU. | [scenario run](evidence/hw/2026-12-14-graviton/02-scenarios.json) |
+| **0 samples skipped of 1,775,730** | The plant on its timer, one sample per frame: none skipped, and the relay lost none, held none, and BPF dropped none. 469 samples left more than 250 µs late, the worst 5.6 ms; each still reached the relay, which never had a gap to bridge. | [scenario run](evidence/hw/2026-12-14-graviton/02-scenarios.json) `end_state` |
+| **300.5 ms, 1,000 homes dark, with either standby** | R2 killed at the inception of a fault beyond Q2, 10 runs each. With the kernel death notice the standby took over a median 0.05 ms after the kill; with heartbeats only, on a 20 ms window, a median 19.66 ms. Both cleared at 300.5 ms with 1,000 homes dark, because a 20 ms takeover still lands before the trip decision. No standby: R1 cleared at 897.62 ms and all 2,000 homes went dark. Instant fault: 54.75 ms either way. With the 20 ms window the pair ran 5 minutes with no fault and took over 0 times unasked. HB50_ROW | [stakes, 20 ms window](evidence/hw/2026-12-14-graviton/05-stakes-hb20.txt), HB50_LINK |
+| **597.25 ms grading margin** | Two relays on one feeder (0.3 s required), plant defaults, two Sampled Values streams: 4 of 4 checks pass. R2 trips at 260.25 ms, R1 backs up at 857.5 ms when Q2 is jammed or R2 is out. | [coordination](evidence/hw/2026-12-14-graviton/06-coordination.txt) |
+PORT_ROW
+UNIT_ROW
+MMS_ROW
+
+What changed from QEMU: the trip times on the sample clock are the same, as they should be; every wall clock number fell by one to two orders of magnitude; the QEMU workarounds (spin pacing, 8 samples per frame) are not needed; and the heartbeat comparison changed, see [Why QNX](#why-qnx-and-what-is-not-qnx).
+
+### Earlier runs: QNX 8.0 x86_64 under QEMU
+
+All these runs were made on 8, 12 and 13 December 2026 on QNX 8.0 x86_64 under QEMU. Trip times are counted on the relay's own sample clock (model time), which does not depend on the host. Wall clock delays measured under QEMU are marked **emulated**: they show the loop works, not how fast QNX is on hardware.
 
 | Number | What it means | Evidence |
 |---|---|---|
@@ -98,7 +119,7 @@ Check every number yourself: `python3 tools/check_claims.py` ([what it does and 
 
 ### What it saves
 
-The same faults on the two relay feeder (1,000 homes before Q2, 1,000 beyond it, illustrative), with R2 killed at the fault's inception, 10 live runs each on QNX. **When** is the median from the fault to the clearing breaker opening (model time). The landing shows the instant fault rows rounded: 63 and 528 ms.
+On Graviton3, with the heartbeat window a real relay pair would use (20 ms), the two kinds of standby tie: both clear the fault beyond Q2 with 1,000 homes dark, and only the no standby case darkens all 2,000 (the Graviton3 table above). The table below is the earlier QEMU run, where the heartbeat window had to be 500 ms to ride out guest stalls, and there the heartbeat standby was slower to clear. The same faults on the two relay feeder (1,000 homes before Q2, 1,000 beyond it, illustrative), with R2 killed at the fault's inception, 10 live runs each on QNX under QEMU. **When** is the median from the fault to the clearing breaker opening (model time). The landing shows the instant fault rows rounded: 63 and 528 ms.
 
 | Case | Who trips | When | Homes dark |
 |---|---|---|---|
@@ -115,7 +136,7 @@ Kill to takeover is a different measure (wall clock from the kill, emulated), me
 The trip times above are not a QNX result. They come from the protection logic and the relay's sample clock, and the same core on Linux trips within a quarter millisecond (one sample) of QNX: 10.25 ms instant on both, 403.5 ms timed on Linux against 403.75 ms on QNX, where the Linux fault starts at 90 degrees instead of 0 ([Linux run](evidence/host/2026-12-13-linux-same-faults.txt)). What QNX gives the relay is the part around the logic:
 
 1. **The kernel decides who may talk to whom.** Under the security policy the web panel has no channel to the breakers and no raw socket, has none of GridTrip's own permissions (`gt_relay { settings reset }`, `gt_breaker { operate }`), and is capped below the relay's priority. A hacked panel is refused, 23 of 24 attacks.
-2. **The kernel reports a dead relay.** The standby holds a blocked `MsgSend` on the active relay. When the active relay dies, the kernel fails that call, so the standby needs no supervision timeout to know. In the 12 December standby runs (killed 150 ms into a timed fault, 10 runs), kill to the standby's first GOOSE: median 6.4 ms, worst 24.07 ms (emulated). The other way is a heartbeat timeout, and it must outlast the longest stall of a live relay: we chose 500 ms to ride out QEMU stalls, and even then one standby took over unasked (no kill run 2 above). With that timeout, an instant fault was cleared a median 527.88 ms after it started, against 63.0 ms with the kernel notice ([What it saves](#what-it-saves)).
+2. **The kernel reports a dead relay.** The standby holds a blocked `MsgSend` on the active relay. When the active relay dies, the kernel fails that call, so the standby needs no supervision timeout to know. On Graviton3 the standby knew a median 0.05 ms after the kill. A heartbeat watch has to wait out its window: with 20 ms it took over a median 19.66 ms after the kill, about 400 times later, yet still early enough that the fault cleared at the same 300.5 ms with the same 1,000 homes dark. So on hardware the kernel notice does not save homes against a well tuned heartbeat. What it saves is the tuning: there is no window to choose, and nothing that fires when a live relay merely stalls. Under QEMU, stalls forced the window up, and then it did cost homes. In the 12 December standby runs (killed 150 ms into a timed fault, 10 runs), kill to the standby's first GOOSE: median 6.4 ms, worst 24.07 ms (emulated). The other way is a heartbeat timeout, and it must outlast the longest stall of a live relay: we chose 500 ms to ride out QEMU stalls, and even then one standby took over unasked (no kill run 2 above). With that timeout, an instant fault was cleared a median 527.88 ms after it started, against 63.0 ms with the kernel notice ([What it saves](#what-it-saves)).
 3. **Every setting change goes through one checked door.** Relay, breaker and plant are resource managers, and under the policy every write to `/dev/gridtrip/*` passes a permission check before it changes anything.
 
 Linux can do each of these too (a pidfd gives a death notice, SELinux a policy, FUSE a file per process), so none is something only QNX can do. On QNX they are the normal way a system is built, and GridTrip uses them as built.
@@ -212,8 +233,8 @@ Two clients, the SV client and the log client, ask for objects no shipped server
 | QNX version | QNX SDP 8.0 (build 141), target OS QNX 8.0.0 |
 | Toolchain | `qcc` 12.2.0, targets `gcc_ntox86_64` and `gcc_ntoaarch64le`; CMake toolchain files in [port/cmake](port/cmake); CMake 3.20 or newer and Ninja |
 | Host | Linux x86_64 (built and tested on Ubuntu 24.04 in WSL2) |
-| Target, run | QNX 8.0 x86_64 in QEMU with KVM, built with `mkqnximage` |
-| Target, builds for | QNX 8.0 aarch64le (Raspberry Pi 4 class); cross built, not run on hardware |
+| Target, run | QNX OS 8.0.5 aarch64le on an AWS Graviton3 instance (c7g.xlarge, 4 vCPU, real hardware), and QNX 8.0 x86_64 in QEMU with KVM, built with `mkqnximage` |
+| Target, builds for | QNX 8.0 aarch64le (Graviton3 run above; Raspberry Pi 4 class, Pi GPIO not run on a Pi) and x86_64 |
 
 ### 1. Toolchain
 
@@ -257,6 +278,24 @@ cat /dev/gridtrip/relay                         # live state and settings, one J
 echo "fault 3PH 0.5 0 0 temp" > /dev/gridtrip/plant
 cat /dev/gridtrip/events                        # every pickup, trip and reclose as it happens
 ```
+
+### 4b. Or real hardware: QNX on AWS Graviton
+
+The hardware numbers above came from the QNX OS 8.0.5 image on an AWS c7g.xlarge (Graviton3, 4 vCPU), with only TCP 22 open. The whole stack runs on the one instance; Sampled Values and GOOSE go out on `ena0` and come back through BPF.
+
+```sh
+export GT_SSH_KEY=~/.ssh/<your key>              # every deploy script and runner reads it
+port/build.sh aarch64le && deploy/build-qnx.sh aarch64le
+ssh -i $GT_SSH_KEY root@<ip> 'for a in head tail tr sort cut wc; do [ -e /usr/bin/$a ] || ln -s /usr/bin/toybox /usr/bin/$a; done'
+deploy/install.sh <ip> aarch64le
+deploy/start.sh <ip> ena0                         # no plant arguments: timer pacing, one sample per frame, 4000 frames/s
+GT_EMULATED=no GT_REPEAT51=20 deploy/live-scenarios.sh <ip> graviton
+python3 deploy/live_latency.py <ip> --label graviton-latency --trips 200
+GT_PLANT_ARGS= deploy/start-coord.sh <ip> ena0 && python3 deploy/live_coord.py <ip> --emulated no --ifname ena0
+ssh -i $GT_SSH_KEY -L 8080:127.0.0.1:8080 root@<ip>   # the console, as in step 4
+```
+
+The image is minimal (toybox supplies `head` and friends, hence the links). No QEMU workaround is needed there: the plant runs with its defaults. Every command, pass rule and result of that run: [docs/notes/hardware.md](docs/notes/hardware.md).
 
 ### 5. Run the live scenario set
 
@@ -331,7 +370,8 @@ Full model, every attack row and who enforced it (kernel or resource manager): [
 - GridTrip is a research and teaching relay, not a certified protection device.
 - Timings measured under QEMU are emulated and labelled that way; trip times are on the sample clock.
 - GOOSE can be authenticated in the spirit of IEC 62351-6 (`-K`, an HMAC-SHA256-128 trailer with replay protection; [docs/SECURITY.md](docs/SECURITY.md)); Sampled Values are not authenticated.
-- The aarch64le (Raspberry Pi 4) build is cross built and has not been run on hardware.
+- The aarch64le build runs on real hardware (QNX OS 8.0.5 on AWS Graviton3). On one machine the GOOSE and Sampled Values frames go out and back through BPF on the instance's own network interface; they never cross a cable or a substation switch. The Raspberry Pi GPIO lamps have not been run on a Pi.
+- The security policy runs are on the QEMU secure image only; the Graviton3 image does not boot in secure mode.
 
 ## Licence
 

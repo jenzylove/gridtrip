@@ -611,6 +611,180 @@ def c_port_build():
             ("full build examples", claimed(README, fp, 3), float(min(int(x) for x in exf)))]
 
 
+# ------------------------------------------------------- real hardware: QNX OS 8.0.5 on AWS Graviton3
+HW = "evidence/hw/2026-12-14-graviton/"
+F_HW_SCEN = HW + "02-scenarios.json"
+F_HW_LATU = HW + "03-latency-unsigned.json"
+F_HW_LATS = HW + "03-latency-signed.json"
+F_HW_STBY = HW + "04-standby.json"
+F_HW_STK20 = HW + "05-stakes-hb20.json"
+F_HW_STK50 = HW + "05-stakes-hb50.json"
+F_HW_COORD = HW + "06-coordination.json"
+
+
+def hw_row(label):
+    """The text of one row of the README's Graviton3 table, found by its bold first cell."""
+    m = re.search(r"^\| \*\*" + label + r".*$", text(README), re.M)
+    if not m:
+        raise Missing("Graviton3 row '%s' not found in README" % label)
+    return m.group(0)
+
+
+def rx(row, pat, g=1):
+    m = re.search(pat, row)
+    if not m:
+        raise Missing("pattern %s not found in the row" % pat)
+    return float(m.group(g).replace(",", ""))
+
+
+def c_hw_latency():
+    row = hw_row(r"[\d.]+ µs median, [\d.]+ µs worst, signed")
+    sg, un = jload(F_HW_LATS)["summary"], jload(F_HW_LATU)["summary"]
+    for d in (sg, un):
+        if d["trips_timed"] != d["trips_asked"] or d["relay_sv_end"]["holds"] != 0:
+            raise Missing("a latency run missed trips or held")
+    return [("signed: median end to end us", rx(row, r"\*\*([\d.]+) µs median"), sg["total_us"]["p50"]),
+            ("signed: worst end to end us", rx(row, r"median, ([\d.]+) µs worst, signed"), sg["total_us"]["max"]),
+            ("signed: trips", rx(row, r"over (\d+) trips"), float(sg["trips_timed"])),
+            ("unsigned: median us", rx(row, r"Unsigned GOOSE: ([\d.]+) µs median"), un["total_us"]["p50"]),
+            ("unsigned: worst us", rx(row, r"Unsigned GOOSE: [\d.]+ µs median, ([\d.]+) µs worst"), un["total_us"]["max"]),
+            ("unsigned: trips", rx(row, r"µs worst, (\d+) trips"), float(un["trips_timed"])),
+            ("share of the 3 ms TT6 budget, % (worst signed)", rx(row, r"at most ([\d.]+) %"), round(sg["total_us"]["max"] / 30.0, 1)),
+            ("relay part unsigned median us", rx(row, r"under QEMU and ([\d.]+) µs here"), un["sample_to_goose_us"]["p50"]),
+            ("relay part under QEMU median us (hold run 2)", rx(row, r"was (\d+) µs median under QEMU"),
+             float(jload(F_HOLD2)["end_state"]["relay_latency_us_emulated"]["p50"]))]
+
+
+def c_hw_standby():
+    row = hw_row(r"[\d.]+ µs from the kill to the standby's first GOOSE")
+    d = jload(F_HW_STBY)
+    sm = d["summary"]
+    k = sm["kill_to_standby_goose_us_emulated"]
+    ops = {r.get("operate_ms") for r in d["runs"]}
+    procs = " ".join(d["target"]["processes"])
+    return [("median kill to first GOOSE us", rx(row, r"\*\*([\d.]+) µs from the kill"), k["median"]),
+            ("worst us", rx(row, r"worst ([\d.]+) µs"), k["max"]),
+            ("kill runs", rx(row, r"into a timed fault, (\d+) times"), float(sm["kill_runs"])),
+            ("operate ms in every run", rx(row, r"landed at ([\d.]+) ms in all"), ops.pop() if len(ops) == 1 else -1.0),
+            ("runs passing", rx(row, r"All (\d+) pass"), float(sm["kill_pass"] + sm["baseline_pass"])),
+            ("QEMU median ms for comparison", rx(row, r"\(([\d.]+) ms median under QEMU\)"),
+             round(jload(F_STANDBY)["summary"]["kill_to_standby_goose_us_emulated"]["median"] / 1000.0, 1)),
+            ("no -H given, so the default window (1 yes)", 1.0, 0.0 if "-H" in procs else 1.0)]
+
+
+def hw_timed():
+    for sc in jload(F_HW_SCEN)["scenarios"]:
+        if sc["name"] == "repeat_51_band_3ph_5km":
+            return sc["runs"]
+    raise Missing("51 repeat not in the hardware run")
+
+
+def c_hw_scenarios():
+    d = jload(F_HW_SCEN)
+    runs = hw_timed()
+    want = claimed(README, r"\*\*([\d.]+) ms in \d+ of \d+, no holds\*\*")
+    sv = d["end_state"]["relay_sv"]
+    pl = d["end_state"]["plant_timing_emulated"]
+    row = hw_row(r"[\d.]+ ms in \d+ of \d+, no holds")
+    row2 = hw_row(r"\d+ of \d+ scenarios, same trip times")
+    row3 = hw_row(r"0 samples skipped of")
+    trip = lambda n, k, e: [t["operate_ms_model_time"] for s in d["scenarios"] if s["name"] == n
+                            for t in s.get("trips", []) if t["type"] == k and t["element"] == e][0]
+    return [("51 runs at the time, no hold", claimed(README, r"\*\*[\d.]+ ms in (\d+) of \d+, no holds"),
+             float(sum(1 for r in runs if r["operate_ms"] == want and r["held_ms"] == 0))),
+            ("51 runs", claimed(README, r"\*\*[\d.]+ ms in \d+ of (\d+), no holds"), float(len(runs))),
+            ("samples lost", 0.0, float(sv["lost"])), ("holds", 0.0, float(sv["holds"])),
+            ("samples received", rx(row, r"0 lost of ([\d,]+)"), float(sv["frames"])),
+            ("scenarios passed", rx(row2, r"\*\*(\d+) of"), float(d["summary"]["pass"])),
+            ("scenarios", rx(row2, r"\*\*\d+ of (\d+)"), float(d["summary"]["total"])),
+            ("instant, temporary fault ms", rx(row2, r"Instant trips at ([\d.]+) ms"), trip("temporary_3ph_reclose", "TRIP", "50")),
+            ("instant, jammed breaker ms", rx(row2, r"Instant trips at [\d.]+ ms and ([\d.]+) ms"), trip("jammed_breaker_bf_upstream", "TRIP", "50")),
+            ("breaker failure ms", rx(row2, r"breaker failure at ([\d.]+) ms"), trip("jammed_breaker_bf_upstream", "BF_TRIP", "50BF")),
+            ("plant skipped", 0.0, float(pl["skipped"])),
+            ("plant samples", rx(row3, r"skipped of ([\d,]+)"), float(pl["samples"])),
+            ("samples later than 250 us", rx(row3, r"(\d+) samples left more than 250"), float(pl["late_samples"])),
+            ("worst lateness ms", rx(row3, r"the worst ([\d.]+) ms"), round(pl["max_late_us"] / 1000.0, 1)),
+            ("BPF dropped", 0.0, float(sv["bpf_dropped"])), ("relay gaps", 0.0, float(sv["gaps"]))]
+
+
+def hw_stakes(f, c):
+    return [r for r in jload(f)["runs"] if r["case"] == c and r["started"]]
+
+
+def c_hw_stakes():
+    row = hw_row(r"[\d.]+ ms, [\d,]+ homes dark, with either standby")
+    A, B, C, D, E = (hw_stakes(F_HW_STK20, c) for c in "ABCDE")
+    allr = A + B + C + D + E
+    base = jload(F_HW_STK20)["quiet_baseline"]["pair_hb"]
+    procs = " ".join(jload(F_HW_STK20)["configs"]["pair_hb"]["processes"])
+    out = [("all runs as expected (1 yes)", 1.0, 1.0 if all(r["as_expected"] for r in allr) and len(allr) == 50 else 0.0),
+           ("timed fault cleared ms, kernel", rx(row, r"\*\*([\d.]+) ms,"), med([r["fault_to_clearing_open_ms"] for r in A])),
+           ("timed fault cleared ms, heartbeat", rx(row, r"Both cleared at ([\d.]+) ms"), med([r["fault_to_clearing_open_ms"] for r in C])),
+           ("homes dark, both standbys, every run", rx(row, r"with ([\d,]+) homes dark, because"),
+            float(max(r["homes"]["dark"] for r in A + C)) if {r["homes"]["dark"] for r in A + C} == {1000} else -1.0),
+           ("kernel kill to takeover ms", rx(row, r"took over a median ([\d.]+) ms after the kill; with"),
+            med([r["kill_to_takeover_ms_emulated"] for r in A])),
+           ("heartbeat window ms (from the processes)", rx(row, r"on a (\d+) ms window"),
+            float(re.search(r"-H \d+,(\d+)", procs).group(1))),
+           ("heartbeat kill to takeover ms", rx(row, r"a median ([\d.]+) ms\. Both"), med([r["kill_to_takeover_ms_emulated"] for r in C])),
+           ("no standby: Q1 open ms", rx(row, r"R1 cleared at ([\d.]+) ms"), med([r["fault_to_clearing_open_ms"] for r in B])),
+           ("no standby: homes dark", rx(row, r"all ([\d,]+) homes went dark"), float(min(r["homes"]["dark"] for r in B))),
+           ("instant fault, kernel ms", rx(row, r"Instant fault: ([\d.]+) ms either way"), med([r["fault_to_clearing_open_ms"] for r in D])),
+           ("instant fault, heartbeat ms", rx(row, r"Instant fault: ([\d.]+) ms either way"), med([r["fault_to_clearing_open_ms"] for r in E])),
+           ("quiet baseline seconds", rx(row, r"ran (\d+) minutes with no fault") * 60, float(base["seconds"])),
+           ("false takeovers in the quiet baseline", rx(row, r"took over (\d+) times unasked"), float(base["false_takeovers"]))]
+    return out
+
+
+def c_hw_coord():
+    row = hw_row(r"[\d.]+ ms grading margin")
+    d = jload(F_HW_COORD)
+    sc = {x["name"]: x for x in d["scenarios"]}
+    r = sc["q2_jammed_r1_backup"]["result"] if "result" in sc["q2_jammed_r1_backup"] else sc["q2_jammed_r1_backup"]
+    return [("checks passed", rx(row, r"(\d+) of \d+ checks pass"), float(d["summary"]["pass"])),
+            ("checks", rx(row, r"\d+ of (\d+) checks pass"), float(d["summary"]["total"])),
+            ("margin ms", rx(row, r"\*\*([\d.]+) ms grading margin"), find_key(r, "margin_ms")),
+            ("R2 ms", rx(row, r"R2 trips at ([\d.]+) ms"), find_key(r, "r2_operate_ms")),
+            ("R1 ms", rx(row, r"R1 backs up at ([\d.]+) ms"), find_key(r, "r1_operate_ms"))]
+
+
+def find_key(d, k):
+    """First value of key k anywhere in a nested dict or list."""
+    if isinstance(d, dict):
+        if k in d:
+            return d[k]
+        d = list(d.values())
+    if isinstance(d, list):
+        for v in d:
+            x = find_key(v, k)
+            if x is not None:
+                return x
+    return None
+
+
+def c_hw_whyqnx():
+    t = text(README)
+    A, C = hw_stakes(F_HW_STK20, "A"), hw_stakes(F_HW_STK20, "C")
+    k, h = med([r["kill_to_takeover_ms_emulated"] for r in A]), med([r["kill_to_takeover_ms_emulated"] for r in C])
+    pat = (r"On Graviton3 the standby knew a median ([\d.]+) ms after the kill\. A heartbeat watch has to wait out its window: "
+           r"with (\d+) ms it took over a median ([\d.]+) ms after the kill, about (\d+) times later, yet still early enough that "
+           r"the fault cleared at the same ([\d.]+) ms with the same ([\d,]+) homes dark")
+    if not re.search(pat, t):
+        raise Missing("Why QNX hardware sentence not found")
+    g = lambda i: float(re.search(pat, t).group(i).replace(",", ""))
+    return [("kernel notice median ms", g(1), k), ("heartbeat window ms", g(2), heartbeat_hw_ms()),
+            ("heartbeat takeover median ms", g(3), h), ("ratio, rounded to hundreds", g(4), round(h / k, -2)),
+            ("cleared ms, both", g(5), med([r["fault_to_clearing_open_ms"] for r in C])),
+            ("cleared ms, kernel equals heartbeat (1 yes)", 1.0,
+             1.0 if med([r["fault_to_clearing_open_ms"] for r in A]) == med([r["fault_to_clearing_open_ms"] for r in C]) else 0.0),
+            ("homes dark", g(6), float(max(r["homes"]["dark"] for r in A + C)))]
+
+
+def heartbeat_hw_ms():
+    procs = " ".join(jload(F_HW_STK20)["configs"]["pair_hb"]["processes"])
+    return float(re.search(r"-H \d+,(\d+)", procs).group(1))
+
+
 def main():
     claim("standby: killed runs operate 403.75 ms, 10 of 10", F_STANDBY, c_standby_kill)
     claim("standby: the 10 no kill runs operate at the same time", F_STANDBY, c_standby_baseline)
@@ -638,6 +812,12 @@ def main():
     claim("port: libiec61850 examples passing on QNX, and the interop pairs", F_PORT, c_port)
     claim("port: the landing's port section", F_PORT + " and port/", c_port_landing)
     claim("port: build steps and example programs, both architectures", F_PBUILD, c_port_build)
+    claim("Graviton3: trip end to end, signed and unsigned, against TT6", F_HW_LATS + " and " + F_HW_LATU, c_hw_latency)
+    claim("Graviton3: hot standby, kill to first GOOSE, 20 of 20", F_HW_STBY, c_hw_standby)
+    claim("Graviton3: scenarios, 51 repeats, plant with its defaults", F_HW_SCEN, c_hw_scenarios)
+    claim("Graviton3: stakes with a 20 ms heartbeat window, quiet baseline", F_HW_STK20, c_hw_stakes)
+    claim("Graviton3: coordination and grading margin", F_HW_COORD, c_hw_coord)
+    claim("Graviton3: Why QNX, kernel notice against a 20 ms heartbeat", F_HW_STK20, c_hw_whyqnx)
     bad = RESULTS.count(False)
     print("\n%d claims checked, %d ok, %d mismatch" % (len(RESULTS), RESULTS.count(True), bad))
     if bad:

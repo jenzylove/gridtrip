@@ -136,7 +136,7 @@ Opt in with `gt-relay -R primary|standby` (instance 1); without `-R` the relay b
 | kill to the kernel's death notice reaching the standby (emulated) | | median 5.5 ms, 0.44 to 23.4 ms |
 | killed relay restarted by gt-keep and back as a silent standby (0 GOOSE sent) | | 10 of 10 |
 
-All 20 runs judged right except one check in no kill run 2: the trip, the one open and the one reclose were right, but afterwards relay b was the active relay with relay a alive. Only the hang path (`peer_silent`) takes over from a live, running relay, so a QEMU vCPU stall longer than the 500 ms window used on QEMU made the standby take over and relay a step down; the breaker did not move for it. On QEMU single vCPUs stall for hundreds of ms (a 3.5 minute idle soak with a 5 ms window: 22 takeovers, the active relay up to 926 samples, 231 ms, behind), which nothing inside the guest can tell from a hung relay, so the QEMU runs use `-H 8,500`; the default (8 samples for 20 ms) is for hardware and has not been measured there. Death detection does not depend on this window.
+All 20 runs judged right except one check in no kill run 2: the trip, the one open and the one reclose were right, but afterwards relay b was the active relay with relay a alive. Only the hang path (`peer_silent`) takes over from a live, running relay, so a QEMU vCPU stall longer than the 500 ms window used on QEMU made the standby take over and relay a step down; the breaker did not move for it. On QEMU single vCPUs stall for hundreds of ms (a 3.5 minute idle soak with a 5 ms window: 22 takeovers, the active relay up to 926 samples, 231 ms, behind), which nothing inside the guest can tell from a hung relay, so the QEMU runs use `-H 8,500`; the default (8 samples for 20 ms) is for hardware. Measured there on 13 December 2026 (QNX OS 8.0.5 on AWS Graviton3, `evidence/hw/2026-12-14-graviton/`): 20 of 20 standby runs right with the default window and GOOSE signed, kill to the standby's first GOOSE median 110.8 µs, worst 126.0 µs; the active relay was never more than 5 samples behind (`lag_max`), and a heartbeat only pair with the 20 ms window ran 5 minutes with no takeover. Death detection does not depend on this window.
 
 ## GOOSE authentication
 
@@ -177,6 +177,8 @@ Opt in with `GT_MMS=1 deploy/start.sh` (or `deploy/start-secure.sh`); without it
 ## Timing on QEMU
 
 Every wall clock number measured on the x86_64 QEMU target (sample lateness, sample to GOOSE, processing) is emulated: QNX runs under KVM nested inside WSL2, where a BPF write costs about 160 µs and a timer wakeup about 140 µs, and the host stalls the guest for tens of ms now and then. Those numbers say the loop works, not how fast QNX is on hardware. Operate times in model time (the sample clock) do not depend on the host.
+
+The same set measured on real hardware (QNX OS 8.0.5 on AWS Graviton3, plant defaults, no spin pacing, one sample per frame): docs/notes/hardware.md.
 
 ## gt-panel (front panel server)
 

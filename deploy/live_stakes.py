@@ -327,7 +327,7 @@ def text_summary(doc):
         L.append(f"  homes dark {s['homes_dark']}")
         L.append(f"  fault to clearing breaker open (model time): median {f.get('median')} ms, {f.get('min')} to {f.get('max')}")
         if kt:
-            L.append(f"  kill to takeover (emulated): median {kt.get('median')} ms, {kt.get('min')} to {kt.get('max')}")
+            L.append(f"  kill to takeover ({'emulated' if doc.get('emulated', True) else 'wall clock, hardware'}): median {kt.get('median')} ms, {kt.get('min')} to {kt.get('max')}")
         if s["r1_operate_ms_model_time"]:
             L.append(f"  R1 operate (model time): {s['r1_operate_ms_model_time']}")
         if s["r2_operate_ms_model_time"]:
@@ -398,6 +398,7 @@ def main():
     doc = {
         "generated": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
         "target": {"uname": uname.strip()},
+        "emulated": a.emulated == "yes",
         "what": ("The downstream relay R2 of the two relay feeder is killed (SIGKILL) at the inception of a fault beyond Q2, "
                  "with a hot standby that holds the kernel WATCH (A, D), with a standby that only checks heartbeats (C, E), "
                  "and with no standby (B). Plan and pass rules: docs/notes/stakes.md, written before the runs."),
