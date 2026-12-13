@@ -1,0 +1,23 @@
+SNTP fix check on QNX 8.0, 2026-12-13 (not part of the matrix count)
+
+sntp_example rebuilt for QNX x86_64 with proposed-sntp-source-address-check.diff applied
+(one change in src/sntp/sntp_client.c), run against QNX ntpd on alias 192.168.178.74
+after ntpd had selected its local clock (the * in ntpq). The matrix's own sntp case gives
+ntpd 150 s; in run 8 ntpd had not selected its clock by then, so that run's partner
+would also have answered clock not synchronized. Output, verbatim:
+
+     remote           refid      st t when poll reach   delay   offset  jitter
+==============================================================================
+*127.127.1.0     .LOCL.          10 l    5   16  377    0.000   +0.000   0.000
+Start NTP thread
+SNTP: sent request to 192.168.178.74:123
+SNTP: received response from 192.168.178.74:123
+SNTP: response - version: 3 mode: 4 (4 = server, 3 = client) timeout(in s): 16
+SNTP: Clock synchronized
+SNTP:   reference time: 1797155118.948502
+SNTP:   original time: 1797155124.000660169
+SNTP:   receive time: 1797155124.756468
+SNTP:   transmit time: 1797155124.756954
+SNTP: sent request to 192.168.178.74:123
+SNTP: received response from 192.168.178.74:123
+SNTP: response - version: 3 mode: 4 (4 = server, 3 = client) timeout(in s): 16

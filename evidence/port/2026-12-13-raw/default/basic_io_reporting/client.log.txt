@@ -1,0 +1,12 @@
+received report for simpleIOGenericIO/LLN0.RP.EventsRCB with rptId Events1
+  report contains timestamp (1797152549): Sun Dec 13 09:02:29 2026
+  simpleIOGenericIO/GGIO1.SPCSO1.stVal[ST] (included for reason 16): false
+  simpleIOGenericIO/GGIO1.SPCSO2.stVal[ST] (included for reason 16): false
+  simpleIOGenericIO/GGIO1.SPCSO3.stVal[ST] (included for reason 16): false
+  simpleIOGenericIO/GGIO1.SPCSO4.stVal[ST] (included for reason 16): false
+received report for simpleIOGenericIO/LLN0.RP.EventsRCB with rptId Events1
+  report contains timestamp (1797152550): Sun Dec 13 09:02:30 2026
+  simpleIOGenericIO/GGIO1.SPCSO1.stVal[ST] (included for reason 16): false
+  simpleIOGenericIO/GGIO1.SPCSO2.stVal[ST] (included for reason 16): false
+  simpleIOGenericIO/GGIO1.SPCSO3.stVal[ST] (included for reason 16): false
+  simpleIOGenericIO/GGIO1.SPCSO4.stVal[ST] (included for reason 16): false

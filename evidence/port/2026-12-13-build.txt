@@ -1,0 +1,26 @@
+libiec61850 v1.6.2.1 with port/patches 0001 to 0006, built with QNX SDP 8.0 (12.2.0), 2026-12-13
+The default trees were built clean before patch 0006 and rebuilt incrementally with it; the full trees were built clean with it.
+
+== default build, x86_64: 39 example programs
+ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.
+libiec61850.a libiec61850.so libiec61850.so.1.6.2 
+
+== default build, aarch64le: 39 example programs
+ELF 64-bit LSB pie executable, ARM aarch64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-6
+libiec61850.a libiec61850.so libiec61850.so.1.6.2 
+
+== full (GT_FULL=1) build, x86_64: 47 example programs
+ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.
+libiec61850.a libiec61850.so libiec61850.so.1.6.2 
+
+== full (GT_FULL=1) build, aarch64le: 47 example programs
+ELF 64-bit LSB pie executable, ARM aarch64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-6
+libiec61850.a libiec61850.so libiec61850.so.1.6.2 
+
+== last ninja line of each build log
+default x86_64, clean, before 0006: [459/459]
+default aarch64le, clean, before 0006: [459/459]
+default x86_64, incremental with 0006: [67/67]
+default aarch64le, incremental with 0006: [67/67]
+full x86_64, clean with 0006: [705/705]
+full aarch64le, clean with 0006: [705/705]

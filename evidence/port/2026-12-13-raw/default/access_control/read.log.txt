@@ -1,0 +1,3 @@
+MMS connected.
+Read SUCCESS
+error 3

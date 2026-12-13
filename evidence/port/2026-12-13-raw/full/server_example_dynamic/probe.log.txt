@@ -1,0 +1,121 @@
+MMS connected.
+
+Server identity:
+----------------
+  vendor:	libiec61850.com
+  model:	LIBIEC61850
+  revision:	1.6.2
+
+Domains present on server:
+--------------------------
+testmodelSENSORS
+
+MMS domain variables for domain testmodelSENSORS
+  GGIO1
+  GGIO1$CF
+  GGIO1$CF$AnOut1
+  GGIO1$CF$AnOut1$ctlModel
+  GGIO1$CO
+  GGIO1$CO$AnOut1
+  GGIO1$CO$AnOut1$Cancel
+  GGIO1$CO$AnOut1$Cancel$ctlNum
+  GGIO1$CO$AnOut1$Cancel$ctlVal
+  GGIO1$CO$AnOut1$Cancel$ctlVal$f
+  GGIO1$CO$AnOut1$Cancel$origin
+  GGIO1$CO$AnOut1$Cancel$origin$orCat
+  GGIO1$CO$AnOut1$Cancel$origin$orIdent
+  GGIO1$CO$AnOut1$Cancel$T
+  GGIO1$CO$AnOut1$Cancel$Test
+  GGIO1$CO$AnOut1$Oper
+  GGIO1$CO$AnOut1$Oper$Check
+  GGIO1$CO$AnOut1$Oper$ctlNum
+  GGIO1$CO$AnOut1$Oper$ctlVal
+  GGIO1$CO$AnOut1$Oper$ctlVal$f
+  GGIO1$CO$AnOut1$Oper$origin
+  GGIO1$CO$AnOut1$Oper$origin$orCat
+  GGIO1$CO$AnOut1$Oper$origin$orIdent
+  GGIO1$CO$AnOut1$Oper$T
+  GGIO1$CO$AnOut1$Oper$Test
+  GGIO1$CO$AnOut1$SBOw
+  GGIO1$CO$AnOut1$SBOw$Check
+  GGIO1$CO$AnOut1$SBOw$ctlNum
+  GGIO1$CO$AnOut1$SBOw$ctlVal
+  GGIO1$CO$AnOut1$SBOw$ctlVal$f
+  GGIO1$CO$AnOut1$SBOw$origin
+  GGIO1$CO$AnOut1$SBOw$origin$orCat
+  GGIO1$CO$AnOut1$SBOw$origin$orIdent
+  GGIO1$CO$AnOut1$SBOw$T
+  GGIO1$CO$AnOut1$SBOw$Test
+  GGIO1$MX
+  GGIO1$MX$AnOut1
+  GGIO1$MX$AnOut1$mxVal
+  GGIO1$MX$AnOut1$mxVal$f
+  GGIO1$MX$AnOut1$q
+  GGIO1$MX$AnOut1$t
+  LLN0
+  LLN0$GO
+  LLN0$GO$gse01
+  LLN0$GO$gse01$ConfRev
+  LLN0$GO$gse01$DatSet
+  LLN0$GO$gse01$DstAddress
+  LLN0$GO$gse01$DstAddress$Addr
+  LLN0$GO$gse01$DstAddress$APPID
+  LLN0$GO$gse01$DstAddress$PRIORITY
+  LLN0$GO$gse01$DstAddress$VID
+  LLN0$GO$gse01$FixedOffs
+  LLN0$GO$gse01$GoEna
+  LLN0$GO$gse01$GoID
+  LLN0$GO$gse01$MaxTime
+  LLN0$GO$gse01$MinTime
+  LLN0$GO$gse01$NdsCom
+  LLN0$RP
+  LLN0$RP$events01
+  LLN0$RP$events01$BufTm
+  LLN0$RP$events01$ConfRev
+  LLN0$RP$events01$DatSet
+  LLN0$RP$events01$GI
+  LLN0$RP$events01$IntgPd
+  LLN0$RP$events01$OptFlds
+  LLN0$RP$events01$Resv
+  LLN0$RP$events01$RptEna
+  LLN0$RP$events01$RptID
+  LLN0$RP$events01$SqNum
+  LLN0$RP$events01$TrgOps
+  LLN0$RP$events02
+  LLN0$RP$events02$BufTm
+  LLN0$RP$events02$ConfRev
+  LLN0$RP$events02$DatSet
+  LLN0$RP$events02$GI
+  LLN0$RP$events02$IntgPd
+  LLN0$RP$events02$OptFlds
+  LLN0$RP$events02$Resv
+  LLN0$RP$events02$RptEna
+  LLN0$RP$events02$RptID
+  LLN0$RP$events02$SqNum
+  LLN0$RP$events02$TrgOps
+  LLN0$SP
+  LLN0$SP$SGCB
+  LLN0$SP$SGCB$ActSG
+  LLN0$SP$SGCB$CnfEdit
+  LLN0$SP$SGCB$EditSG
+  LLN0$SP$SGCB$LActTm
+  LLN0$SP$SGCB$NumOfSG
+  LLN0$SP$SGCB$ResvTms
+  LLN0$ST
+  LLN0$ST$Health
+  LLN0$ST$Health$q
+  LLN0$ST$Health$stVal
+  LLN0$ST$Health$t
+  LLN0$ST$Mod
+  LLN0$ST$Mod$q
+  LLN0$ST$Mod$stVal
+  LLN0$ST$Mod$t
+  TTMP1
+  TTMP1$MX
+  TTMP1$MX$TmpSv
+  TTMP1$MX$TmpSv$instMag
+  TTMP1$MX$TmpSv$instMag$f
+  TTMP1$MX$TmpSv$q
+  TTMP1$MX$TmpSv$t
+
+MMS journals for domain testmodelSENSORS

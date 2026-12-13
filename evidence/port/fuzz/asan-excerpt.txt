@@ -1,0 +1,7 @@
+==49791==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x5120001cbec3 at pc 0x638f123d9ada bp 0x7ffefc444160 sp 0x7ffefc444158
+WRITE of size 1 at 0x5120001cbec3 thread T0
+    #0 0x638f123d9ad9 in BerEncoder_encodeBitString ~/libiec61850/src/mms/asn1/ber_encoder.c:156:26
+    #1 0x638f123d6363 in MmsValue_encodeMmsData ~/libiec61850/src/mms/iso_mms/server/mms_access_result.c:585:22
+    #2 0x638f123c346d in LLVMFuzzerTestOneInput ~/libiec61850/fuzz/fuzz_mms_encode.c:26:5
+    #8 0x638f122ea056 in main (~/libiec61850/build-fuzz/fz/fuzz_mms_encode+0x71056) (BuildId: aba0cf94b3256a84f28b5cb7997f9098cdb58680)
+

@@ -1,0 +1,8 @@
+GoEna Value: 1
+GoID Value: events
+GoDatset Value: simpleIOGenericIO/LLN0$Events3
+Fail to Set Values to Server (code: 26)
+GoEna Value: 0
+GoID Value: events
+GoDatset Value: simpleIOGenericIO/LLN0$Events3
+

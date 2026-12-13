@@ -1,0 +1,69 @@
+== fuzz_acse_parse
+INFO: Seed: 2960850488
+INFO: A corpus is not provided, starting from an empty corpus
+Done 26281322 runs in 1201 second(s)
+stat::number_of_executed_units: 26281322
+stat::average_exec_per_sec:     21882
+stat::new_units_added:          4596
+stat::slowest_unit_time_sec:    0
+stat::peak_rss_mb:              576
+exit 0
+== fuzz_goose_subscriber
+INFO: Seed: 2701305341
+INFO: A corpus is not provided, starting from an empty corpus
+Done 33046252 runs in 1201 second(s)
+stat::number_of_executed_units: 33046252
+stat::average_exec_per_sec:     27515
+stat::new_units_added:          0
+stat::slowest_unit_time_sec:    0
+stat::peak_rss_mb:              396
+exit 0
+== fuzz_mms_decode
+INFO: Seed: 2913236809
+INFO: A corpus is not provided, starting from an empty corpus
+Done 22849308 runs in 1201 second(s)
+stat::number_of_executed_units: 22849308
+stat::average_exec_per_sec:     19025
+stat::new_units_added:          2456
+stat::slowest_unit_time_sec:    0
+stat::peak_rss_mb:              529
+exit 0
+== fuzz_mms_encode
+INFO: Seed: 2745586913
+INFO: A corpus is not provided, starting from an empty corpus
+stat::number_of_executed_units: 1342434
+stat::average_exec_per_sec:     12908
+stat::new_units_added:          1469
+stat::slowest_unit_time_sec:    0
+stat::peak_rss_mb:              468
+exit 1
+== fuzz_mms_print
+INFO: Seed: 2784047757
+INFO: A corpus is not provided, starting from an empty corpus
+Done 16945433 runs in 1201 second(s)
+stat::number_of_executed_units: 16945433
+stat::average_exec_per_sec:     14109
+stat::new_units_added:          2213
+stat::slowest_unit_time_sec:    0
+stat::peak_rss_mb:              608
+exit 0
+== fuzz_mms_server_decode_mms_pdu
+INFO: Seed: 2927220128
+INFO: A corpus is not provided, starting from an empty corpus
+Done 12492 runs in 1201 second(s)
+stat::number_of_executed_units: 12492
+stat::average_exec_per_sec:     10
+stat::new_units_added:          116
+stat::slowest_unit_time_sec:    0
+stat::peak_rss_mb:              369
+exit 0
+== fuzz_pres_userdata
+INFO: Seed: 2934851948
+INFO: A corpus is not provided, starting from an empty corpus
+Done 37197865 runs in 1201 second(s)
+stat::number_of_executed_units: 37197865
+stat::average_exec_per_sec:     30972
+stat::new_units_added:          2304
+stat::slowest_unit_time_sec:    0
+stat::peak_rss_mb:              490
+exit 0

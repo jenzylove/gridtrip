@@ -1,0 +1,337 @@
+Set interface id: vtnet0
+svUpdateListener called
+  svID=(svpub1)
+  smpCnt: 1
+  confRev: 1
+   DATA[0]: 1234.567749
+   DATA[1]: 0.123450
+svUpdateListener called
+  svID=(svpub2)
+  smpCnt: 1
+  confRev: 1
+   DATA[0]: 2469.135498
+   DATA[1]: 0.246900
+svUpdateListener called
+  svID=(svpub1)
+  smpCnt: 2
+  confRev: 1
+   DATA[0]: 1235.667725
+   DATA[1]: 0.223450
+svUpdateListener called
+  svID=(svpub2)
+  smpCnt: 2
+  confRev: 1
+   DATA[0]: 2471.335449
+   DATA[1]: 0.446900
+svUpdateListener called
+  svID=(svpub1)
+  smpCnt: 3
+  confRev: 1
+   DATA[0]: 1236.767700
+   DATA[1]: 0.323450
+svUpdateListener called
+  svID=(svpub2)
+  smpCnt: 3
+  confRev: 1
+   DATA[0]: 2473.535400
+   DATA[1]: 0.646900
+svUpdateListener called
+  svID=(svpub1)
+  smpCnt: 4
+  confRev: 1
+   DATA[0]: 1237.867676
+   DATA[1]: 0.423450
+svUpdateListener called
+  svID=(svpub2)
+  smpCnt: 4
+  confRev: 1
+   DATA[0]: 2475.735352
+   DATA[1]: 0.846900
+svUpdateListener called
+  svID=(svpub1)
+  smpCnt: 5
+  confRev: 1
+   DATA[0]: 1238.967651
+   DATA[1]: 0.523450
+svUpdateListener called
+  svID=(svpub2)
+  smpCnt: 5
+  confRev: 1
+   DATA[0]: 2477.935303
+   DATA[1]: 1.046900
+svUpdateListener called
+  svID=(svpub1)
+  smpCnt: 6
+  confRev: 1
+   DATA[0]: 1240.067627
+   DATA[1]: 0.623450
+svUpdateListener called
+  svID=(svpub2)
+  smpCnt: 6
+  confRev: 1
+   DATA[0]: 2480.135254
+   DATA[1]: 1.246900
+svUpdateListener called
+  svID=(svpub1)
+  smpCnt: 7
+  confRev: 1
+   DATA[0]: 1241.167603
+   DATA[1]: 0.723450
+svUpdateListener called
+  svID=(svpub2)
+  smpCnt: 7
+  confRev: 1
+   DATA[0]: 2482.335205
+   DATA[1]: 1.446900
+svUpdateListener called
+  svID=(svpub1)
+  smpCnt: 8
+  confRev: 1
+   DATA[0]: 1242.267578
+   DATA[1]: 0.823450
+svUpdateListener called
+  svID=(svpub2)
+  smpCnt: 8
+  confRev: 1
+   DATA[0]: 2484.535156
+   DATA[1]: 1.646900
+svUpdateListener called
+  svID=(svpub1)
+  smpCnt: 9
+  confRev: 1
+   DATA[0]: 1243.367554
+   DATA[1]: 0.923450
+svUpdateListener called
+  svID=(svpub2)
+  smpCnt: 9
+  confRev: 1
+   DATA[0]: 2486.735107
+   DATA[1]: 1.846900
+svUpdateListener called
+  svID=(svpub1)
+  smpCnt: 10
+  confRev: 1
+   DATA[0]: 1244.467529
+   DATA[1]: 1.023450
+svUpdateListener called
+  svID=(svpub2)
+  smpCnt: 10
+  confRev: 1
+   DATA[0]: 2488.935059
+   DATA[1]: 2.046900
+svUpdateListener called
+  svID=(svpub1)
+  smpCnt: 11
+  confRev: 1
+   DATA[0]: 1245.567505
+   DATA[1]: 1.123450
+svUpdateListener called
+  svID=(svpub2)
+  smpCnt: 11
+  confRev: 1
+   DATA[0]: 2491.135010
+   DATA[1]: 2.246900
+svUpdateListener called
+  svID=(svpub1)
+  smpCnt: 12
+  confRev: 1
+   DATA[0]: 1246.667480
+   DATA[1]: 1.223450
+svUpdateListener called
+  svID=(svpub2)
+  smpCnt: 12
+  confRev: 1
+   DATA[0]: 2493.334961
+   DATA[1]: 2.446900
+svUpdateListener called
+  svID=(svpub1)
+  smpCnt: 13
+  confRev: 1
+   DATA[0]: 1247.767456
+   DATA[1]: 1.323450
+svUpdateListener called
+  svID=(svpub2)
+  smpCnt: 13
+  confRev: 1
+   DATA[0]: 2495.534912
+   DATA[1]: 2.646900
+svUpdateListener called
+  svID=(svpub1)
+  smpCnt: 14
+  confRev: 1
+   DATA[0]: 1248.867432
+   DATA[1]: 1.423450
+svUpdateListener called
+  svID=(svpub2)
+  smpCnt: 14
+  confRev: 1
+   DATA[0]: 2497.734863
+   DATA[1]: 2.846900
+svUpdateListener called
+  svID=(svpub1)
+  smpCnt: 15
+  confRev: 1
+   DATA[0]: 1249.967407
+   DATA[1]: 1.523450
+svUpdateListener called
+  svID=(svpub2)
+  smpCnt: 15
+  confRev: 1
+   DATA[0]: 2499.934814
+   DATA[1]: 3.046901
+svUpdateListener called
+  svID=(svpub1)
+  smpCnt: 16
+  confRev: 1
+   DATA[0]: 1251.067383
+   DATA[1]: 1.623450
+svUpdateListener called
+  svID=(svpub2)
+  smpCnt: 16
+  confRev: 1
+   DATA[0]: 2502.134766
+   DATA[1]: 3.246901
+svUpdateListener called
+  svID=(svpub1)
+  smpCnt: 17
+  confRev: 1
+   DATA[0]: 1252.167358
+   DATA[1]: 1.723450
+svUpdateListener called
+  svID=(svpub2)
+  smpCnt: 17
+  confRev: 1
+   DATA[0]: 2504.334717
+   DATA[1]: 3.446901
+svUpdateListener called
+  svID=(svpub1)
+  smpCnt: 18
+  confRev: 1
+   DATA[0]: 1253.267334
+   DATA[1]: 1.823450
+svUpdateListener called
+  svID=(svpub2)
+  smpCnt: 18
+  confRev: 1
+   DATA[0]: 2506.534668
+   DATA[1]: 3.646901
+svUpdateListener called
+  svID=(svpub1)
+  smpCnt: 19
+  confRev: 1
+   DATA[0]: 1254.367310
+   DATA[1]: 1.923450
+svUpdateListener called
+  svID=(svpub2)
+  smpCnt: 19
+  confRev: 1
+   DATA[0]: 2508.734619
+   DATA[1]: 3.846901
+svUpdateListener called
+  svID=(svpub1)
+  smpCnt: 20
+  confRev: 1
+   DATA[0]: 1255.467285
+   DATA[1]: 2.023450
+svUpdateListener called
+  svID=(svpub2)
+  smpCnt: 20
+  confRev: 1
+   DATA[0]: 2510.934570
+   DATA[1]: 4.046901
+svUpdateListener called
+  svID=(svpub1)
+  smpCnt: 21
+  confRev: 1
+   DATA[0]: 1256.567261
+   DATA[1]: 2.123450
+svUpdateListener called
+  svID=(svpub2)
+  smpCnt: 21
+  confRev: 1
+   DATA[0]: 2513.134521
+   DATA[1]: 4.246901
+svUpdateListener called
+  svID=(svpub1)
+  smpCnt: 22
+  confRev: 1
+   DATA[0]: 1257.667236
+   DATA[1]: 2.223450
+svUpdateListener called
+  svID=(svpub2)
+  smpCnt: 22
+  confRev: 1
+   DATA[0]: 2515.334473
+   DATA[1]: 4.446900
+svUpdateListener called
+  svID=(svpub1)
+  smpCnt: 23
+  confRev: 1
+   DATA[0]: 1258.767212
+   DATA[1]: 2.323450
+svUpdateListener called
+  svID=(svpub2)
+  smpCnt: 23
+  confRev: 1
+   DATA[0]: 2517.534424
+   DATA[1]: 4.646900
+svUpdateListener called
+  svID=(svpub1)
+  smpCnt: 24
+  confRev: 1
+   DATA[0]: 1259.867188
+   DATA[1]: 2.423450
+svUpdateListener called
+  svID=(svpub2)
+  smpCnt: 24
+  confRev: 1
+   DATA[0]: 2519.734375
+   DATA[1]: 4.846900
+svUpdateListener called
+  svID=(svpub1)
+  smpCnt: 25
+  confRev: 1
+   DATA[0]: 1260.967163
+   DATA[1]: 2.523450
+svUpdateListener called
+  svID=(svpub2)
+  smpCnt: 25
+  confRev: 1
+   DATA[0]: 2521.934326
+   DATA[1]: 5.046900
+svUpdateListener called
+  svID=(svpub1)
+  smpCnt: 26
+  confRev: 1
+   DATA[0]: 1262.067139
+   DATA[1]: 2.623450
+svUpdateListener called
+  svID=(svpub2)
+  smpCnt: 26
+  confRev: 1
+   DATA[0]: 2524.134277
+   DATA[1]: 5.246900
+svUpdateListener called
+  svID=(svpub1)
+  smpCnt: 27
+  confRev: 1
+   DATA[0]: 1263.167114
+   DATA[1]: 2.723450
+svUpdateListener called
+  svID=(svpub2)
+  smpCnt: 27
+  confRev: 1
+   DATA[0]: 2526.334229
+   DATA[1]: 5.446899
+svUpdateListener called
+  svID=(svpub1)
+  smpCnt: 28
+  confRev: 1
+   DATA[0]: 1264.267090
+   DATA[1]: 2.823450
+svUpdateListener called
+  svID=(svpub2)
+  smpCnt: 28
+  confRev: 1
+   DATA[0]: 2528.534180
+   DATA[1]: 5.646899

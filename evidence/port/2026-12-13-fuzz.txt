@@ -1,0 +1,43 @@
+libiec61850 fuzz run, 2026-12-13
+
+What: upstream's own seven fuzz targets (fuzz/*.c, the ones OSS-Fuzz builds),
+compiled against the patched v1.6.2.1 source (port/patches 0001 to 0006) with
+clang 18 libFuzzer and AddressSanitizer on the Linux host (Ubuntu 24.04, WSL2).
+Runner: tools/port_fuzz.sh 1200. Each target 1200 s, empty starting corpus, all
+seven in parallel. Raw libFuzzer statistics: fuzz/run-stats.txt.
+
+This runs on Linux, not on QNX: libFuzzer and ASan are not available for QNX.
+None of the port patches touch the code these targets reach except through
+the shared library build, so this checks the stack the port ships, not QNX.
+
+target                           inputs run   result
+fuzz_acse_parse                  26,281,322   no crash in 1200 s
+fuzz_goose_subscriber            33,046,252   no crash in 1200 s, but 0 new inputs added:
+                                              the target found no coverage beyond its
+                                              first input, so this run proves little
+fuzz_mms_decode                  22,849,308   no crash in 1200 s
+fuzz_mms_encode                   1,342,434   CRASH after about 100 s (below)
+fuzz_mms_print                   16,945,433   no crash in 1200 s
+fuzz_mms_server_decode_mms_pdu       12,492   no crash in 1200 s (slow target: it
+                                              builds a server model per input)
+fuzz_pres_userdata               37,197,865   no crash in 1200 s
+
+The crash (fuzz_mms_encode)
+  input:    fuzz/crash-4612bb19a08b0a89bcf397aa5b2d5ea790e47111 (299 bytes)
+  ASan:     heap-buffer-overflow, WRITE of size 1, one byte past a 259 byte buffer,
+            in BerEncoder_encodeBitString (src/mms/asn1/ber_encoder.c:156),
+            called from MmsValue_encodeMmsData (fuzz/asan-excerpt.txt)
+  cause:    BerEncoder_determineEncodedBitStringSize() sizes the BER length
+            field for byteSize, but BerEncoder_encodeBitString() writes the
+            length byteSize + 1 (the padding byte counts). For a bit string of
+            127 bytes the length 128 needs two bytes, the size function counts
+            one, and the encoder writes one byte past the buffer it was given.
+  platform: not QNX specific; the file is the same in plain v1.6.2.1 and none of
+            the port patches touch src/mms/asn1.
+  upstream: already fixed on upstream master by commit d75cdd0 (2026-07-27,
+            "BER encoder: fixed bug in the encoding size determination for large
+            bit strings"); the v1.6.2.1 tag does not contain it.
+  checked:  the same input against a build with that one line changed
+            (determineLengthSize(byteSize + 1)) runs clean under ASan.
+  reproduce: build the targets with tools/port_fuzz.sh, then
+            third_party/libiec61850/build-fuzz/fz/fuzz_mms_encode evidence/port/fuzz/crash-4612bb19a08b0a89bcf397aa5b2d5ea790e47111

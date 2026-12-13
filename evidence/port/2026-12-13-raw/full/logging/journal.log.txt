@@ -1,0 +1,12 @@
+MMS connected.
+  read journal simpleIOGenericIO/LLN0$EventLog...
+EntryID: 0100000000000000
+  occurence time: 20261213091351.667Z
+   variable-tag: simpleIOGenerioIO/GPIO1$ST$SPCSO1$stVal
+   variable-value: 123
+   variable-tag: ReasonCode
+   variable-value: 0000000
+   variable-tag: simpleIOGenerioIO/GPIO1$ST$SPCSO1$t
+   variable-value: 20261213091351.827Z
+   variable-tag: ReasonCode
+   variable-value: 0000000

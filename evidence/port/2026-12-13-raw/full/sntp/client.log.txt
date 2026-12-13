@@ -1,0 +1,10 @@
+Start NTP thread
+SNTP: sent request to 192.168.178.74:123
+SNTP: received response from 192.168.178.74:123
+SNTP: ignoring response from unexpected source 192.168.178.74:123 (expected 192.168.178.74)
+SNTP: sent request to 192.168.178.74:123
+SNTP: received response from 192.168.178.74:123
+SNTP: ignoring response from unexpected source 192.168.178.74:123 (expected 192.168.178.74)
+SNTP: sent request to 192.168.178.74:123
+SNTP: received response from 192.168.178.74:123
+SNTP: ignoring response from unexpected source 192.168.178.74:123 (expected 192.168.178.74)

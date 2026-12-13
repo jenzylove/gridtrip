@@ -1,0 +1,871 @@
+libiec61850 examples on QNX 8.0, port coverage matrix, 2026-12-13
+target: QNX 8.0.0 x86_64 in QEMU (KVM), virtio-net vtnet0 on a Linux bridge
+upstream: mz-automation/libiec61850 v1.6.2.1 with port/patches/0001 to 0006
+runner: deploy/port-matrix.sh (rules in the script, written before the first run)
+
+HOW TO READ THIS
+Every example is judged only by its own printed output (and, on the target,
+by leaving no core file) against rules written in deploy/port-matrix.sh before
+the first run. The final runs below used the runner at the commit in
+2026-12-13-raw/runner-commit.txt. Raw logs of every program: 2026-12-13-raw/.
+
+RUN HISTORY (all runs kept honest; only the last pair is counted)
+run 1  default build, before patch 0006. Four example servers died with SIGSEGV
+       on their first client request (basic_io, files, access_control, sg).
+       gdb on the core files: printf("%s", NULL) inside the example's own
+       handler (QNX libc faults, glibc prints "(null)"). The core files filled
+       the target's /data and later cases could not be staged. Fixed by patch
+       0006; the runner now also checks that no core file is left.
+run 2  stopped: the runner script was edited while bash was still reading it.
+       Its finished cases showed the crashes gone. Three rules were wrong about
+       the example's own text and were revised, each with its reason written
+       next to it in the script (reporting prints the RCB reference without
+       "01"; client_example4 numbers lines from AnIn0; rcbAsync never installs
+       its report callback, so its rule moved to the server's RCB events).
+runs 3 to 6  harness problems, no verdict change: a core check hung on ssh
+       reading stdin (fixed with ssh -n and a timeout), two runner copies once
+       ran at the same time (killed, rerun alone), and the R-GOOSE and R-SV
+       binary names were wrong in the runner. Run 6 also showed the logging
+       server rule named a print upstream compiles out (#if 0); revised.
+run 7  default build, final.
+run 8  full build, final. Interop run right after on the same target.
+
+FAILURES AND WHY (full build)
+iec61850_client_example_log (default build only): needs server_example_logging,
+       which builds only with sqlite (GT_FULL=1). Passes in the full build.
+sntp_example: an upstream bug, not a QNX one. UdpSocket_receiveFrom reports the
+       source as "host:port" on every HAL (Linux, BSD, Windows), and the SNTP
+       client compares that string to the bare server address, so it ignores
+       every reply: "ignoring response from unexpected source
+       192.168.178.74:123 (expected 192.168.178.74)". Still on upstream master.
+       Proposed fix: proposed-sntp-source-address-check.diff (not applied to
+       the port; owner's call). With the fix built in, the client on QNX
+       accepted QNX ntpd's replies.
+       Note on the partner: in run 8 QNX ntpd had not yet selected its local
+       clock when the case started (no * in ntpq after 150 s), so even a fixed
+       client would have been told the clock is not synchronized. Separate
+       check with the fix built in and ntpd selected: the client printed
+       "SNTP: Clock synchronized" on QNX (2026-12-13-sntp-fix-check.txt).
+r_goose_publisher_example, r_goose_subscriber_example: the publisher runs and
+       prints its packets; the subscriber starts without error and reports no
+       message. In the shipped sources the subscriber filters on APPID 1000
+       while the publisher sends APPID 0x4001, which would drop every message
+       on any platform. Not traced further; not counted as a QNX port bug and
+       not claimed as one.
+r_sv_publisher_example, r_sv_subscriber_example: same picture (publisher runs,
+       subscriber reports nothing). No source level mismatch found; cause not
+       found. A Linux reference attempt in an unprivileged network namespace was
+       inconclusive (the publisher did not send there), so it is not known
+       whether the pair works on Linux either. Reported as failing on QNX.
+
+==============================================================================
+FULL BUILD (GT_FULL=1: mbedtls 3.6.0 and sqlite added, every example upstream CMake builds)
+43 of 47 examples pass, 315 of 325 rules held
+==============================================================================
+PASS  client_example_control  (11/11 rules)
+    partner: server_example_control over loopback TCP 102
+    [ok] nocore control/target '/var/dumper/client_example_control.core'
+    [ok] has    control/client 'simpleIOGenericIO/GGIO1.SPCSO1 operated successfully'
+    [ok] has    control/client 'simpleIOGenericIO/GGIO1.SPCSO2 operated successfully'
+    [ok] has    control/client 'simpleIOGenericIO/GGIO1.SPCSO3 operated successfully'
+    [ok] has    control/client 'simpleIOGenericIO/GGIO1.SPCSO4 operated successfully'
+    [ok] has    control/client 'simpleIOGenericIO/GGIO1.SPCSO9 operated successfully'
+    [ok] has    control/client 'Received CommandTermination+.'
+    [ok] lacks  control/client 'failed to operate'
+    [ok] lacks  control/client 'failed to select'
+    [ok] lacks  control/client 'not found in server'
+    [ok] lacks  control/client 'Connection failed'
+PASS  file-tool  (9/9 rules)
+    partner: server_example_files over loopback TCP 102: dir, get, set, dir, del, dir
+    [ok] nocore files/target '/var/dumper/file-tool.core'
+    [ok] hasre  files/dir1 '^test 5'
+    [ok] has    files/get 'received 5 bytes'
+    [ok] lacks  files/get 'Failed to get file'
+    [ok] lacks  files/set 'Failed to set file'
+    [ok] has    files/dir2 'upload.txt 10'
+    [ok] lacks  files/del 'Failed to delete file'
+    [ok] lacks  files/dir3 'upload.txt'
+    [ok] hasre  files/dir3 '^test 5'
+PASS  goose_observer  (6/6 rules)
+    partner: server_example_goose publishing on vtnet0
+    [ok] nocore goose_server/target '/var/dumper/goose_observer.core'
+    [ok] has    goose_server/observer 'GOOSE event:'
+    [ok] has    goose_server/observer 'vlanTag: found'
+    [ok] hasre  goose_server/observer 'goCbRef: simpleIOGenericIO/LLN0\\$GO\\$gcb'
+    [ok] has    goose_server/observer 'message is valid'
+    [ok] lacks  goose_server/observer 'Failed to start GOOSE subscriber'
+PASS  goose_publisher_example  (4/4 rules)
+    partner: goose_subscriber_example on vtnet0 (BPF)
+    [ok] nocore goose_pubsub/target '/var/dumper/goose_publisher_example.core'
+    [ok] has    goose_pubsub/pub 'Using interface vtnet0'
+    [ok] lacks  goose_pubsub/pub 'Failed to create GOOSE publisher'
+    [ok] hasre  goose_pubsub/sub 'stNum: 1 sqNum: [0-9]+'
+PASS  goose_subscriber_example  (4/4 rules)
+    partner: goose_publisher_example on vtnet0 (BPF)
+    [ok] nocore goose_pubsub/target '/var/dumper/goose_subscriber_example.core'
+    [ok] has    goose_pubsub/sub 'message is valid'
+    [ok] has    goose_pubsub/sub 'allData: {1234,19840101000000.000Z,5678}'
+    [ok] lacks  goose_pubsub/sub 'Failed to start GOOSE subscriber'
+PASS  iec61850_client_async  (12/12 rules)
+    partner: server_example_basic_io over loopback TCP 102
+    [ok] nocore basic_io_async/target '/var/dumper/iec61850_client_async.core'
+    [ok] has    basic_io_async/client 'LD: simpleIOGenericIO variables:'
+    [ok] hasre  basic_io_async/client 'simpleIOGenericIO/GGIO1\\.AnIn1\\.mag\\.f: -?[0-9]'
+    [ok] has    basic_io_async/client 'variable: simpleIOGenericIO/GGIO1.AnIn1 has type'
+    [ok] hasre  basic_io_async/client 'Data set has [0-9]+ entries'
+    [ok] hasre  basic_io_async/client 'control: ID: [0-9]+ type: [0-9]+ err: 0 success: 1'
+    [ok] lacks  basic_io_async/client 'Failed to connect'
+    [ok] lacks  basic_io_async/client 'read object error'
+    [ok] lacks  basic_io_async/client 'Failed to read object'
+    [ok] lacks  basic_io_async/client 'Failed to read data set'
+    [ok] lacks  basic_io_async/client 'Get server directory error'
+    [ok] lacks  basic_io_async/client 'Failed to send operate'
+PASS  iec61850_client_example1  (10/10 rules)
+    partner: server_example_basic_io over loopback TCP 102
+    [ok] nocore basic_io_client1/target '/var/dumper/iec61850_client_example1.core'
+    [ok] has    basic_io_client1/client 'Connected'
+    [ok] has    basic_io_client1/client 'read float value: '
+    [ok] has    basic_io_client1/client 'RptEna = '
+    [ok] has    basic_io_client1/client 'received report for simpleIOGenericIO/LLN0.RP.EventsRCB01'
+    [ok] lacks  basic_io_client1/client 'Failed to connect'
+    [ok] lacks  basic_io_client1/client 'Failed to read value'
+    [ok] lacks  basic_io_client1/client 'failed to read dataset'
+    [ok] lacks  basic_io_client1/client 'report activation failed'
+    [ok] lacks  basic_io_client1/client 'Error triggering a GI report'
+PASS  iec61850_client_example2  (6/6 rules)
+    partner: server_example_simple over loopback TCP 102
+    [ok] nocore simple_client2/target '/var/dumper/iec61850_client_example2.core'
+    [ok] hasre  simple_client2/client '^LD: '
+    [ok] hasre  simple_client2/client '^  LN: '
+    [ok] hasre  simple_client2/client '^    DO: '
+    [ok] lacks  simple_client2/client 'Failed to read device list'
+    [ok] lacks  simple_client2/client 'Connection failed!'
+PASS  iec61850_client_example4  (6/6 rules)
+    partner: server_example_basic_io over loopback TCP 102
+    [ok] nocore basic_io_client4/target '/var/dumper/iec61850_client_example4.core'
+    [ok] hasre  basic_io_client4/client 'GGIO1\\.AnIn1\\.mag\\.f: -?[0-9]'
+    [ok] hasre  basic_io_client4/client 'GGIO1\\.AnIn3\\.mag\\.f: -?[0-9]'
+    [ok] lacks  basic_io_client4/client 'Failed to create data set'
+    [ok] lacks  basic_io_client4/client 'Failed to read data set'
+    [ok] lacks  basic_io_client4/client 'Failed to connect'
+PASS  iec61850_client_example5  (3/3 rules)
+    partner: server_example_password_auth over loopback TCP 102
+    [ok] nocore password_auth/target '/var/dumper/iec61850_client_example5.core'
+    [ok] lacks  password_auth/client 'Failed to connect'
+    [ok] has    password_auth/server 'client ap-title: 1.2.1200.15.3'
+PASS  iec61850_client_example_ClientGooseControl  (5/5 rules)
+    partner: server_example_goose over loopback TCP 102
+    [ok] nocore goose_server/target '/var/dumper/iec61850_client_example_ClientGooseControl.core'
+    [ok] has    goose_server/gc 'GoEna Value: 1'
+    [ok] has    goose_server/gc 'GoID Value: events'
+    [ok] has    goose_server/gc 'GoDatset Value: simpleIOGenericIO/LLN0$Events'
+    [ok] lacks  goose_server/gc 'Failed to connect'
+PASS  iec61850_client_example_ClientGooseControlAsync  (6/6 rules)
+    partner: server_example_goose over loopback TCP 102
+    [ok] nocore goose_server/target '/var/dumper/iec61850_client_example_ClientGooseControlAsync.core'
+    [ok] has    goose_server/gca 'Access to GoCB'
+    [ok] has    goose_server/gca 'GoID Value: '
+    [ok] lacks  goose_server/gca 'Failed to connect'
+    [ok] lacks  goose_server/gca 'getGoCBValues service error'
+    [ok] lacks  goose_server/gca 'Failed to get GoCV values'
+PASS  iec61850_client_example_array  (4/4 rules)
+    partner: server_example_ca (complex_array) over loopback TCP 102
+    [ok] nocore complex_array/target '/var/dumper/iec61850_client_example_array.core'
+    [ok] lacks  complex_array/client 'Failed to read array'
+    [ok] lacks  complex_array/client 'Failed to connect'
+    [ok] has    complex_array/client 'matrix-exit=0'
+PASS  iec61850_client_example_log  (4/4 rules)
+    partner: server_example_logging over loopback TCP 102; its hardcoded LD TestIEDGenericIO is in no shipped server, so the rule is that its log services are answered
+    [ok] nocore logging/target '/var/dumper/iec61850_client_example_log.core'
+    [ok] lacks  logging/logc 'Failed to connect'
+    [ok] has    logging/logc 'Failed to enable log'
+    [ok] has    logging/logc 'Read LCB failed!'
+PASS  iec61850_client_example_rcbAsync  (13/13 rules)
+    partner: server_example_basic_io over loopback TCP 102
+    [ok] nocore basic_io_rcbAsync/target '/var/dumper/iec61850_client_example_rcbAsync.core'
+    [ok] hasre  basic_io_rcbAsync/client 'simpleIOGenericIO/GGIO1\\.AnIn[12]\\.mag\\.f: -?[0-9]'
+    [ok] hasre  basic_io_rcbAsync/client 'Data set has [0-9]+ entries'
+    [ok] has    basic_io_rcbAsync/client 'RptEna = '
+    [ok] has    basic_io_rcbAsync/client 'Success triggering a GI report'
+    [ok] has    basic_io_rcbAsync/server 'RCB: EventsRCB01 event: 4'
+    [ok] has    basic_io_rcbAsync/server 'RCB: EventsRCB01 event: 6'
+    [ok] lacks  basic_io_rcbAsync/client 'Failed to connect'
+    [ok] lacks  basic_io_rcbAsync/client 'Failed to read object'
+    [ok] lacks  basic_io_rcbAsync/client 'Failed to read data set'
+    [ok] lacks  basic_io_rcbAsync/client 'Failed to get RCB Values'
+    [ok] lacks  basic_io_rcbAsync/client 'service error'
+    [ok] lacks  basic_io_rcbAsync/client 'Error triggering a GI report'
+PASS  iec61850_client_example_reporting  (9/9 rules)
+    partner: server_example_basic_io over loopback TCP 102
+    [ok] nocore basic_io_reporting/target '/var/dumper/iec61850_client_example_reporting.core'
+    [ok] has    basic_io_reporting/client 'received report for simpleIOGenericIO/LLN0.RP.EventsRCB with rptId'
+    [ok] has    basic_io_reporting/client '(included for reason'
+    [ok] lacks  basic_io_reporting/client 'Reading data set directory failed'
+    [ok] lacks  basic_io_reporting/client 'failed to read dataset'
+    [ok] lacks  basic_io_reporting/client 'getRCBValues service error'
+    [ok] lacks  basic_io_reporting/client 'setRCBValues service error'
+    [ok] lacks  basic_io_reporting/client 'Error triggering a GI report'
+    [ok] lacks  basic_io_reporting/client 'Failed to connect'
+PASS  iec61850_client_file_async  (5/5 rules)
+    partner: server_example_files over loopback TCP 102
+    [ok] nocore files/target '/var/dumper/iec61850_client_file_async.core'
+    [ok] has    files/async 'Started file download'
+    [ok] has    files/async 'Received 5 bytes'
+    [ok] has    files/async 'File transfer complete (err:0)'
+    [ok] lacks  files/async 'Failed to connect'
+PASS  iec61850_sv_client_example  (3/3 rules)
+    partner: sv_9_2_LE_example over loopback TCP 102; no shipped server carries its SVCB simpleIOGenericIO/LLN0.Volt, so the rule is the server's answer to the lookup
+    [ok] nocore sv_9_2_LE/target '/var/dumper/iec61850_sv_client_example.core'
+    [ok] has    sv_9_2_LE/svc 'SVCB simpleIOGenericIO/LLN0.Volt does not exist on server!'
+    [ok] lacks  sv_9_2_LE/svc 'Failed to connect'
+PASS  mms_utility  (9/9 rules)
+    partner: server_example_basic_io over loopback TCP 102
+    [ok] nocore basic_io_mms_utility/target '/var/dumper/mms_utility.core'
+    [ok] has    basic_io_mms_utility/probe 'MMS connected.'
+    [ok] has    basic_io_mms_utility/probe '  vendor:'
+    [ok] hasre  basic_io_mms_utility/probe '(^|[[:space:]])simpleIOGenericIO([[:space:]]|$)'
+    [ok] has    basic_io_mms_utility/probe 'MMS domain variables for domain simpleIOGenericIO'
+    [ok] has    basic_io_mms_utility/probe '  GGIO1'
+    [ok] has    basic_io_mms_utility/read 'Read SUCCESS'
+    [ok] lacks  basic_io_mms_utility/probe 'MMS connect failed'
+    [ok] lacks  basic_io_mms_utility/read 'Reading variable failed'
+PASS  r_goose_publisher_example  (5/5 rules)
+    partner: r_goose_subscriber_example over UDP 102, unicast 127.0.0.1 and multicast 230.0.10.11
+    [ok] nocore r_goose/target '/var/dumper/r_goose_publisher_example.core'
+    [ok] has    r_goose/pub_uc 'Using destination address 127.0.0.1'
+    [ok] lacks  r_goose/pub_uc 'Error sending message'
+    [ok] has    r_goose/pub_mc 'Using destination address 230.0.10.11'
+    [ok] lacks  r_goose/pub_mc 'Error sending message'
+FAIL  r_goose_subscriber_example  (2/7 rules)
+    partner: r_goose_publisher_example over UDP 102, unicast 127.0.0.1 and multicast 230.0.10.11
+    [ok] nocore r_goose/target '/var/dumper/r_goose_subscriber_example.core'
+    [NOT] has    r_goose/recv_uc 'GOOSE event:'
+    [NOT] has    r_goose/recv_uc 'message is valid'
+    [NOT] has    r_goose/recv_uc 'allData: {1234,'
+    [NOT] has    r_goose/recv_mc 'GOOSE event:'
+    [NOT] has    r_goose/recv_mc 'message is valid'
+    [ok] lacks  r_goose/recv_uc 'Failed to start GOOSE subscriber'
+FAIL  r_sv_publisher_example  (2/3 rules)
+    partner: r_sv_subscriber_example over UDP multicast 230.0.10.10 port 102
+    [ok] nocore r_sv/target '/var/dumper/r_sv_publisher_example.core'
+    [ok] lacks  r_sv/pub 'Failed to create SV publisher'
+    [NOT] has    r_sv/sub 'svID=('
+FAIL  r_sv_subscriber_example  (2/5 rules)
+    partner: r_sv_publisher_example over UDP multicast 230.0.10.10 port 102
+    [ok] nocore r_sv/target '/var/dumper/r_sv_subscriber_example.core'
+    [NOT] has    r_sv/sub 'Received SV message:'
+    [NOT] hasre  r_sv/sub 'smpCnt: [0-9]+'
+    [NOT] hasre  r_sv/sub 'DATA\\[0\\]: [0-9]'
+    [ok] lacks  r_sv/sub 'Failed to start SV subscriber'
+PASS  server_example_61400_25  (11/11 rules)
+    partner: mms_utility over loopback TCP 102: identify, domain list, domain directory of WINDWTG, read of its first variable
+    [ok] nocore server_example_61400_25/target '/var/dumper/server_example_61400_25.core'
+    [ok] has    server_example_61400_25/probe 'MMS connected.'
+    [ok] has    server_example_61400_25/probe 'Server identity:'
+    [ok] hasre  server_example_61400_25/probe '(^|[[:space:]])WINDWTG([[:space:]]|$)'
+    [ok] has    server_example_61400_25/probe 'MMS domain variables for domain WINDWTG'
+    [ok] lacks  server_example_61400_25/probe 'MMS connect failed'
+    [ok] lacks  server_example_61400_25/probe 'Failed to read domain directory'
+    [ok] lacks  server_example_61400_25/probe 'Reading server identity failed'
+    [ok] has    server_example_61400_25/read 'Read SUCCESS'
+    [ok] lacks  server_example_61400_25/read 'Reading variable failed'
+    [ok] lacks  server_example_61400_25/server 'Starting server failed'
+PASS  server_example_access_control  (12/12 rules)
+    partner: mms_utility over loopback TCP 102: identify, domain list, domain directory of simpleIOGenericIO, read of its first variable
+    [ok] nocore access_control/target '/var/dumper/server_example_access_control.core'
+    [ok] has    access_control/server 'Get list of logical devices from'
+    [ok] has    access_control/probe 'MMS connected.'
+    [ok] has    access_control/probe 'Server identity:'
+    [ok] hasre  access_control/probe '(^|[[:space:]])simpleIOGenericIO([[:space:]]|$)'
+    [ok] has    access_control/probe 'MMS domain variables for domain simpleIOGenericIO'
+    [ok] lacks  access_control/probe 'MMS connect failed'
+    [ok] lacks  access_control/probe 'Failed to read domain directory'
+    [ok] lacks  access_control/probe 'Reading server identity failed'
+    [ok] has    access_control/read 'Read SUCCESS'
+    [ok] lacks  access_control/read 'Reading variable failed'
+    [ok] lacks  access_control/server 'Starting server failed'
+PASS  server_example_basic_io  (4/4 rules)
+    partner: iec61850_client_example1 over loopback TCP 102
+    [ok] nocore basic_io_client1/target '/var/dumper/server_example_basic_io.core'
+    [ok] has    basic_io_client1/server 'Connection opened'
+    [ok] has    basic_io_client1/server 'RCB: EventsRCB01 event:'
+    [ok] lacks  basic_io_client1/server 'Starting server failed'
+PASS  server_example_ca  (3/3 rules)
+    partner: iec61850_client_example_array over loopback TCP 102
+    [ok] nocore complex_array/target '/var/dumper/server_example_ca.core'
+    [ok] lacks  complex_array/server 'Starting server failed'
+    [ok] lacks  complex_array/client 'Failed to read array'
+PASS  server_example_config_file  (13/13 rules)
+    partner: mms_utility over loopback TCP 102: identify, domain list, domain directory of simpleIOGenericIO, read of its first variable
+    [ok] nocore server_example_config_file/target '/var/dumper/server_example_config_file.core'
+    [ok] lacks  server_example_config_file/server 'Error parsing config file'
+    [ok] lacks  server_example_config_file/server 'Error getting'
+    [ok] has    server_example_config_file/probe 'MMS connected.'
+    [ok] has    server_example_config_file/probe 'Server identity:'
+    [ok] hasre  server_example_config_file/probe '(^|[[:space:]])simpleIOGenericIO([[:space:]]|$)'
+    [ok] has    server_example_config_file/probe 'MMS domain variables for domain simpleIOGenericIO'
+    [ok] lacks  server_example_config_file/probe 'MMS connect failed'
+    [ok] lacks  server_example_config_file/probe 'Failed to read domain directory'
+    [ok] lacks  server_example_config_file/probe 'Reading server identity failed'
+    [ok] has    server_example_config_file/read 'Read SUCCESS'
+    [ok] lacks  server_example_config_file/read 'Reading variable failed'
+    [ok] lacks  server_example_config_file/server 'Starting server failed'
+PASS  server_example_control  (3/3 rules)
+    partner: client_example_control over loopback TCP 102
+    [ok] nocore control/target '/var/dumper/server_example_control.core'
+    [ok] has    control/server 'control handler called'
+    [ok] lacks  control/server 'Starting server failed'
+PASS  server_example_deadband  (11/11 rules)
+    partner: mms_utility over loopback TCP 102: identify, domain list, domain directory of IED1LD1, read of its first variable
+    [ok] nocore server_example_deadband/target '/var/dumper/server_example_deadband.core'
+    [ok] has    server_example_deadband/probe 'MMS connected.'
+    [ok] has    server_example_deadband/probe 'Server identity:'
+    [ok] hasre  server_example_deadband/probe '(^|[[:space:]])IED1LD1([[:space:]]|$)'
+    [ok] has    server_example_deadband/probe 'MMS domain variables for domain IED1LD1'
+    [ok] lacks  server_example_deadband/probe 'MMS connect failed'
+    [ok] lacks  server_example_deadband/probe 'Failed to read domain directory'
+    [ok] lacks  server_example_deadband/probe 'Reading server identity failed'
+    [ok] has    server_example_deadband/read 'Read SUCCESS'
+    [ok] lacks  server_example_deadband/read 'Reading variable failed'
+    [ok] lacks  server_example_deadband/server 'Starting server failed'
+PASS  server_example_dynamic  (11/11 rules)
+    partner: mms_utility over loopback TCP 102: identify, domain list, domain directory of testmodelSENSORS, read of its first variable
+    [ok] nocore server_example_dynamic/target '/var/dumper/server_example_dynamic.core'
+    [ok] has    server_example_dynamic/probe 'MMS connected.'
+    [ok] has    server_example_dynamic/probe 'Server identity:'
+    [ok] hasre  server_example_dynamic/probe '(^|[[:space:]])testmodelSENSORS([[:space:]]|$)'
+    [ok] has    server_example_dynamic/probe 'MMS domain variables for domain testmodelSENSORS'
+    [ok] lacks  server_example_dynamic/probe 'MMS connect failed'
+    [ok] lacks  server_example_dynamic/probe 'Failed to read domain directory'
+    [ok] lacks  server_example_dynamic/probe 'Reading server identity failed'
+    [ok] has    server_example_dynamic/read 'Read SUCCESS'
+    [ok] lacks  server_example_dynamic/read 'Reading variable failed'
+    [ok] lacks  server_example_dynamic/server 'Starting server failed'
+PASS  server_example_files  (4/4 rules)
+    partner: file-tool and iec61850_client_file_async over loopback TCP 102
+    [ok] nocore files/target '/var/dumper/server_example_files.core'
+    [ok] has    files/server 'Connection opened'
+    [ok] has    files/server 'fileAccessHandler: service = '
+    [ok] lacks  files/server 'Starting server failed'
+PASS  server_example_goose  (5/5 rules)
+    partner: goose_observer on vtnet0 (BPF) and both GoCB clients over loopback TCP 102
+    [ok] nocore goose_server/target '/var/dumper/server_example_goose.core'
+    [ok] has    goose_server/server 'Using GOOSE interface: vtnet0'
+    [ok] has    goose_server/server 'Access to GoCB: gcbEvents'
+    [ok] lacks  goose_server/server 'Starting server failed'
+    [ok] has    goose_server/observer 'goCbRef: simpleIOGenericIO/LLN0$GO$gcbEvents'
+PASS  server_example_logging  (5/5 rules)
+    partner: mms_utility journal read and iec61850_client_example_log over loopback TCP 102
+    [ok] nocore logging/target '/var/dumper/server_example_logging.core'
+    [ok] lacks  logging/server 'Starting server failed'
+    [ok] has    logging/probe 'MMS journals for domain simpleIOGenericIO'
+    [ok] has    logging/probe '  LLN0$EventLog'
+    [ok] has    logging/journal 'EntryID:'
+PASS  server_example_password_auth  (5/5 rules)
+    partner: iec61850_client_example5 (password user1) and mms_utility (no password, must be refused) over loopback TCP 102
+    [ok] nocore password_auth/target '/var/dumper/server_example_password_auth.core'
+    [ok] has    password_auth/server 'ACSE Authenticator:'
+    [ok] has    password_auth/server 'client ap-title: 1.2.1200.15.3'
+    [ok] has    password_auth/nopass 'MMS connect failed!'
+    [ok] lacks  password_auth/server 'Starting server failed'
+PASS  server_example_service_tracking  (12/12 rules)
+    partner: mms_utility over loopback TCP 102: identify, domain list, domain directory of simpleIOGenericIO, read of its first variable
+    [ok] nocore server_example_service_tracking/target '/var/dumper/server_example_service_tracking.core'
+    [ok] has    server_example_service_tracking/server 'Using GOOSE interface: vtnet0'
+    [ok] has    server_example_service_tracking/probe 'MMS connected.'
+    [ok] has    server_example_service_tracking/probe 'Server identity:'
+    [ok] hasre  server_example_service_tracking/probe '(^|[[:space:]])simpleIOGenericIO([[:space:]]|$)'
+    [ok] has    server_example_service_tracking/probe 'MMS domain variables for domain simpleIOGenericIO'
+    [ok] lacks  server_example_service_tracking/probe 'MMS connect failed'
+    [ok] lacks  server_example_service_tracking/probe 'Failed to read domain directory'
+    [ok] lacks  server_example_service_tracking/probe 'Reading server identity failed'
+    [ok] has    server_example_service_tracking/read 'Read SUCCESS'
+    [ok] lacks  server_example_service_tracking/read 'Reading variable failed'
+    [ok] lacks  server_example_service_tracking/server 'Starting server failed'
+PASS  server_example_sg  (11/11 rules)
+    partner: mms_utility over loopback TCP 102: identify, domain list, domain directory of DEMOPROT, read of its first variable
+    [ok] nocore server_example_sg/target '/var/dumper/server_example_sg.core'
+    [ok] has    server_example_sg/probe 'MMS connected.'
+    [ok] has    server_example_sg/probe 'Server identity:'
+    [ok] hasre  server_example_sg/probe '(^|[[:space:]])DEMOPROT([[:space:]]|$)'
+    [ok] has    server_example_sg/probe 'MMS domain variables for domain DEMOPROT'
+    [ok] lacks  server_example_sg/probe 'MMS connect failed'
+    [ok] lacks  server_example_sg/probe 'Failed to read domain directory'
+    [ok] lacks  server_example_sg/probe 'Reading server identity failed'
+    [ok] has    server_example_sg/read 'Read SUCCESS'
+    [ok] lacks  server_example_sg/read 'Reading variable failed'
+    [ok] lacks  server_example_sg/server 'Starting server failed'
+PASS  server_example_simple  (3/3 rules)
+    partner: iec61850_client_example2 browse over loopback TCP 102
+    [ok] nocore simple_client2/target '/var/dumper/server_example_simple.core'
+    [ok] lacks  simple_client2/server 'Starting server failed'
+    [ok] has    simple_client2/client 'LD: SampleIEDDevice1'
+PASS  server_example_substitution  (11/11 rules)
+    partner: mms_utility over loopback TCP 102: identify, domain list, domain directory of IED1LD1, read of its first variable
+    [ok] nocore server_example_substitution/target '/var/dumper/server_example_substitution.core'
+    [ok] has    server_example_substitution/probe 'MMS connected.'
+    [ok] has    server_example_substitution/probe 'Server identity:'
+    [ok] hasre  server_example_substitution/probe '(^|[[:space:]])IED1LD1([[:space:]]|$)'
+    [ok] has    server_example_substitution/probe 'MMS domain variables for domain IED1LD1'
+    [ok] lacks  server_example_substitution/probe 'MMS connect failed'
+    [ok] lacks  server_example_substitution/probe 'Failed to read domain directory'
+    [ok] lacks  server_example_substitution/probe 'Reading server identity failed'
+    [ok] has    server_example_substitution/read 'Read SUCCESS'
+    [ok] lacks  server_example_substitution/read 'Reading variable failed'
+    [ok] lacks  server_example_substitution/server 'Starting server failed'
+PASS  server_example_threadless  (11/11 rules)
+    partner: mms_utility over loopback TCP 102: identify, domain list, domain directory of simpleIOGenericIO, read of its first variable
+    [ok] nocore server_example_threadless/target '/var/dumper/server_example_threadless.core'
+    [ok] has    server_example_threadless/probe 'MMS connected.'
+    [ok] has    server_example_threadless/probe 'Server identity:'
+    [ok] hasre  server_example_threadless/probe '(^|[[:space:]])simpleIOGenericIO([[:space:]]|$)'
+    [ok] has    server_example_threadless/probe 'MMS domain variables for domain simpleIOGenericIO'
+    [ok] lacks  server_example_threadless/probe 'MMS connect failed'
+    [ok] lacks  server_example_threadless/probe 'Failed to read domain directory'
+    [ok] lacks  server_example_threadless/probe 'Reading server identity failed'
+    [ok] has    server_example_threadless/read 'Read SUCCESS'
+    [ok] lacks  server_example_threadless/read 'Reading variable failed'
+    [ok] lacks  server_example_threadless/server 'Starting server failed'
+PASS  server_example_write_handler  (11/11 rules)
+    partner: mms_utility over loopback TCP 102: identify, domain list, domain directory of ied1Inverter, read of its first variable
+    [ok] nocore server_example_write_handler/target '/var/dumper/server_example_write_handler.core'
+    [ok] has    server_example_write_handler/probe 'MMS connected.'
+    [ok] has    server_example_write_handler/probe 'Server identity:'
+    [ok] hasre  server_example_write_handler/probe '(^|[[:space:]])ied1Inverter([[:space:]]|$)'
+    [ok] has    server_example_write_handler/probe 'MMS domain variables for domain ied1Inverter'
+    [ok] lacks  server_example_write_handler/probe 'MMS connect failed'
+    [ok] lacks  server_example_write_handler/probe 'Failed to read domain directory'
+    [ok] lacks  server_example_write_handler/probe 'Reading server identity failed'
+    [ok] has    server_example_write_handler/read 'Read SUCCESS'
+    [ok] lacks  server_example_write_handler/read 'Reading variable failed'
+    [ok] lacks  server_example_write_handler/server 'Starting server failed'
+FAIL  sntp_example  (2/3 rules)
+    partner: QNX ntpd (local clock, stratum 10) on alias 192.168.178.74, UDP 123
+    [ok] nocore sntp/target '/var/dumper/sntp_example.core'
+    [NOT] has    sntp/client 'SNTP: Clock synchronized'
+    [ok] lacks  sntp/client 'SNTP: Clock not synchronized'
+PASS  sv_9_2_LE_example  (5/5 rules)
+    partner: sv_subscriber_example on vtnet0 (BPF) and mms_utility over loopback TCP 102
+    [ok] nocore sv_9_2_LE/target '/var/dumper/sv_9_2_LE_example.core'
+    [ok] has    sv_9_2_LE/sub 'svID=(xxxxMUnn01)'
+    [ok] lacks  sv_9_2_LE/server 'Cannot start SV publisher'
+    [ok] lacks  sv_9_2_LE/server 'Starting server failed'
+    [ok] hasre  sv_9_2_LE/probe '(^|[[:space:]])TEMPLATEMUnn([[:space:]]|$)'
+PASS  sv_publisher_example  (3/3 rules)
+    partner: sv_subscriber_example on vtnet0 (BPF)
+    [ok] nocore sv_pubsub/target '/var/dumper/sv_publisher_example.core'
+    [ok] has    sv_pubsub/pub 'Using interface vtnet0'
+    [ok] has    sv_pubsub/sub 'svID=(svpub1)'
+PASS  sv_subscriber_example  (6/6 rules)
+    partner: sv_publisher_example on vtnet0 (BPF)
+    [ok] nocore sv_pubsub/target '/var/dumper/sv_subscriber_example.core'
+    [ok] has    sv_pubsub/sub 'svUpdateListener called'
+    [ok] has    sv_pubsub/sub 'svID=(svpub2)'
+    [ok] hasre  sv_pubsub/sub 'smpCnt: [0-9]+'
+    [ok] hasre  sv_pubsub/sub 'DATA\\[0\\]: [0-9]'
+    [ok] lacks  sv_pubsub/sub 'Failed to start SV subscriber'
+PASS  tls_client_example  (8/8 rules)
+    partner: tls_server_example over loopback TLS (port 3782) with the shipped certificates
+    [ok] nocore tls/target '/var/dumper/tls_client_example.core'
+    [ok] has    tls/client 'read float value: '
+    [ok] has    tls/client 'RptEna = '
+    [ok] has    tls/client 'received report for simpleIOGenericIO/LLN0.RP.EventsRCB01'
+    [ok] lacks  tls/client 'ERROR: Failed to load'
+    [ok] lacks  tls/client 'Failed to connect'
+    [ok] lacks  tls/client 'failed to read dataset'
+    [ok] lacks  tls/client 'report activation failed'
+PASS  tls_server_example  (5/5 rules)
+    partner: tls_client_example over loopback TLS (port 3782) with the shipped certificates
+    [ok] nocore tls/target '/var/dumper/tls_server_example.core'
+    [ok] has    tls/server 'Connection opened'
+    [ok] lacks  tls/server 'Starting server failed'
+    [ok] lacks  tls/server 'ERROR: Failed to load'
+    [ok] lacks  tls/server 'Failed to load private key'
+
+==============================================================================
+DEFAULT BUILD (port/build.sh as is)
+38 of 39 examples pass, 280 of 280 rules held
+==============================================================================
+PASS  client_example_control  (11/11 rules)
+    partner: server_example_control over loopback TCP 102
+    [ok] nocore control/target '/var/dumper/client_example_control.core'
+    [ok] has    control/client 'simpleIOGenericIO/GGIO1.SPCSO1 operated successfully'
+    [ok] has    control/client 'simpleIOGenericIO/GGIO1.SPCSO2 operated successfully'
+    [ok] has    control/client 'simpleIOGenericIO/GGIO1.SPCSO3 operated successfully'
+    [ok] has    control/client 'simpleIOGenericIO/GGIO1.SPCSO4 operated successfully'
+    [ok] has    control/client 'simpleIOGenericIO/GGIO1.SPCSO9 operated successfully'
+    [ok] has    control/client 'Received CommandTermination+.'
+    [ok] lacks  control/client 'failed to operate'
+    [ok] lacks  control/client 'failed to select'
+    [ok] lacks  control/client 'not found in server'
+    [ok] lacks  control/client 'Connection failed'
+PASS  file-tool  (9/9 rules)
+    partner: server_example_files over loopback TCP 102: dir, get, set, dir, del, dir
+    [ok] nocore files/target '/var/dumper/file-tool.core'
+    [ok] hasre  files/dir1 '^test 5'
+    [ok] has    files/get 'received 5 bytes'
+    [ok] lacks  files/get 'Failed to get file'
+    [ok] lacks  files/set 'Failed to set file'
+    [ok] has    files/dir2 'upload.txt 10'
+    [ok] lacks  files/del 'Failed to delete file'
+    [ok] lacks  files/dir3 'upload.txt'
+    [ok] hasre  files/dir3 '^test 5'
+PASS  goose_observer  (6/6 rules)
+    partner: server_example_goose publishing on vtnet0
+    [ok] nocore goose_server/target '/var/dumper/goose_observer.core'
+    [ok] has    goose_server/observer 'GOOSE event:'
+    [ok] has    goose_server/observer 'vlanTag: found'
+    [ok] hasre  goose_server/observer 'goCbRef: simpleIOGenericIO/LLN0\\$GO\\$gcb'
+    [ok] has    goose_server/observer 'message is valid'
+    [ok] lacks  goose_server/observer 'Failed to start GOOSE subscriber'
+PASS  goose_publisher_example  (4/4 rules)
+    partner: goose_subscriber_example on vtnet0 (BPF)
+    [ok] nocore goose_pubsub/target '/var/dumper/goose_publisher_example.core'
+    [ok] has    goose_pubsub/pub 'Using interface vtnet0'
+    [ok] lacks  goose_pubsub/pub 'Failed to create GOOSE publisher'
+    [ok] hasre  goose_pubsub/sub 'stNum: 1 sqNum: [0-9]+'
+PASS  goose_subscriber_example  (4/4 rules)
+    partner: goose_publisher_example on vtnet0 (BPF)
+    [ok] nocore goose_pubsub/target '/var/dumper/goose_subscriber_example.core'
+    [ok] has    goose_pubsub/sub 'message is valid'
+    [ok] has    goose_pubsub/sub 'allData: {1234,19840101000000.000Z,5678}'
+    [ok] lacks  goose_pubsub/sub 'Failed to start GOOSE subscriber'
+PASS  iec61850_client_async  (12/12 rules)
+    partner: server_example_basic_io over loopback TCP 102
+    [ok] nocore basic_io_async/target '/var/dumper/iec61850_client_async.core'
+    [ok] has    basic_io_async/client 'LD: simpleIOGenericIO variables:'
+    [ok] hasre  basic_io_async/client 'simpleIOGenericIO/GGIO1\\.AnIn1\\.mag\\.f: -?[0-9]'
+    [ok] has    basic_io_async/client 'variable: simpleIOGenericIO/GGIO1.AnIn1 has type'
+    [ok] hasre  basic_io_async/client 'Data set has [0-9]+ entries'
+    [ok] hasre  basic_io_async/client 'control: ID: [0-9]+ type: [0-9]+ err: 0 success: 1'
+    [ok] lacks  basic_io_async/client 'Failed to connect'
+    [ok] lacks  basic_io_async/client 'read object error'
+    [ok] lacks  basic_io_async/client 'Failed to read object'
+    [ok] lacks  basic_io_async/client 'Failed to read data set'
+    [ok] lacks  basic_io_async/client 'Get server directory error'
+    [ok] lacks  basic_io_async/client 'Failed to send operate'
+PASS  iec61850_client_example1  (10/10 rules)
+    partner: server_example_basic_io over loopback TCP 102
+    [ok] nocore basic_io_client1/target '/var/dumper/iec61850_client_example1.core'
+    [ok] has    basic_io_client1/client 'Connected'
+    [ok] has    basic_io_client1/client 'read float value: '
+    [ok] has    basic_io_client1/client 'RptEna = '
+    [ok] has    basic_io_client1/client 'received report for simpleIOGenericIO/LLN0.RP.EventsRCB01'
+    [ok] lacks  basic_io_client1/client 'Failed to connect'
+    [ok] lacks  basic_io_client1/client 'Failed to read value'
+    [ok] lacks  basic_io_client1/client 'failed to read dataset'
+    [ok] lacks  basic_io_client1/client 'report activation failed'
+    [ok] lacks  basic_io_client1/client 'Error triggering a GI report'
+PASS  iec61850_client_example2  (6/6 rules)
+    partner: server_example_simple over loopback TCP 102
+    [ok] nocore simple_client2/target '/var/dumper/iec61850_client_example2.core'
+    [ok] hasre  simple_client2/client '^LD: '
+    [ok] hasre  simple_client2/client '^  LN: '
+    [ok] hasre  simple_client2/client '^    DO: '
+    [ok] lacks  simple_client2/client 'Failed to read device list'
+    [ok] lacks  simple_client2/client 'Connection failed!'
+PASS  iec61850_client_example4  (6/6 rules)
+    partner: server_example_basic_io over loopback TCP 102
+    [ok] nocore basic_io_client4/target '/var/dumper/iec61850_client_example4.core'
+    [ok] hasre  basic_io_client4/client 'GGIO1\\.AnIn1\\.mag\\.f: -?[0-9]'
+    [ok] hasre  basic_io_client4/client 'GGIO1\\.AnIn3\\.mag\\.f: -?[0-9]'
+    [ok] lacks  basic_io_client4/client 'Failed to create data set'
+    [ok] lacks  basic_io_client4/client 'Failed to read data set'
+    [ok] lacks  basic_io_client4/client 'Failed to connect'
+PASS  iec61850_client_example5  (3/3 rules)
+    partner: server_example_password_auth over loopback TCP 102
+    [ok] nocore password_auth/target '/var/dumper/iec61850_client_example5.core'
+    [ok] lacks  password_auth/client 'Failed to connect'
+    [ok] has    password_auth/server 'client ap-title: 1.2.1200.15.3'
+PASS  iec61850_client_example_ClientGooseControl  (5/5 rules)
+    partner: server_example_goose over loopback TCP 102
+    [ok] nocore goose_server/target '/var/dumper/iec61850_client_example_ClientGooseControl.core'
+    [ok] has    goose_server/gc 'GoEna Value: 1'
+    [ok] has    goose_server/gc 'GoID Value: events'
+    [ok] has    goose_server/gc 'GoDatset Value: simpleIOGenericIO/LLN0$Events'
+    [ok] lacks  goose_server/gc 'Failed to connect'
+PASS  iec61850_client_example_ClientGooseControlAsync  (6/6 rules)
+    partner: server_example_goose over loopback TCP 102
+    [ok] nocore goose_server/target '/var/dumper/iec61850_client_example_ClientGooseControlAsync.core'
+    [ok] has    goose_server/gca 'Access to GoCB'
+    [ok] has    goose_server/gca 'GoID Value: '
+    [ok] lacks  goose_server/gca 'Failed to connect'
+    [ok] lacks  goose_server/gca 'getGoCBValues service error'
+    [ok] lacks  goose_server/gca 'Failed to get GoCV values'
+PASS  iec61850_client_example_array  (4/4 rules)
+    partner: server_example_ca (complex_array) over loopback TCP 102
+    [ok] nocore complex_array/target '/var/dumper/iec61850_client_example_array.core'
+    [ok] lacks  complex_array/client 'Failed to read array'
+    [ok] lacks  complex_array/client 'Failed to connect'
+    [ok] has    complex_array/client 'matrix-exit=0'
+FAIL  iec61850_client_example_log  (0/0 rules)
+PASS  iec61850_client_example_rcbAsync  (13/13 rules)
+    partner: server_example_basic_io over loopback TCP 102
+    [ok] nocore basic_io_rcbAsync/target '/var/dumper/iec61850_client_example_rcbAsync.core'
+    [ok] hasre  basic_io_rcbAsync/client 'simpleIOGenericIO/GGIO1\\.AnIn[12]\\.mag\\.f: -?[0-9]'
+    [ok] hasre  basic_io_rcbAsync/client 'Data set has [0-9]+ entries'
+    [ok] has    basic_io_rcbAsync/client 'RptEna = '
+    [ok] has    basic_io_rcbAsync/client 'Success triggering a GI report'
+    [ok] has    basic_io_rcbAsync/server 'RCB: EventsRCB01 event: 4'
+    [ok] has    basic_io_rcbAsync/server 'RCB: EventsRCB01 event: 6'
+    [ok] lacks  basic_io_rcbAsync/client 'Failed to connect'
+    [ok] lacks  basic_io_rcbAsync/client 'Failed to read object'
+    [ok] lacks  basic_io_rcbAsync/client 'Failed to read data set'
+    [ok] lacks  basic_io_rcbAsync/client 'Failed to get RCB Values'
+    [ok] lacks  basic_io_rcbAsync/client 'service error'
+    [ok] lacks  basic_io_rcbAsync/client 'Error triggering a GI report'
+PASS  iec61850_client_example_reporting  (9/9 rules)
+    partner: server_example_basic_io over loopback TCP 102
+    [ok] nocore basic_io_reporting/target '/var/dumper/iec61850_client_example_reporting.core'
+    [ok] has    basic_io_reporting/client 'received report for simpleIOGenericIO/LLN0.RP.EventsRCB with rptId'
+    [ok] has    basic_io_reporting/client '(included for reason'
+    [ok] lacks  basic_io_reporting/client 'Reading data set directory failed'
+    [ok] lacks  basic_io_reporting/client 'failed to read dataset'
+    [ok] lacks  basic_io_reporting/client 'getRCBValues service error'
+    [ok] lacks  basic_io_reporting/client 'setRCBValues service error'
+    [ok] lacks  basic_io_reporting/client 'Error triggering a GI report'
+    [ok] lacks  basic_io_reporting/client 'Failed to connect'
+PASS  iec61850_client_file_async  (5/5 rules)
+    partner: server_example_files over loopback TCP 102
+    [ok] nocore files/target '/var/dumper/iec61850_client_file_async.core'
+    [ok] has    files/async 'Started file download'
+    [ok] has    files/async 'Received 5 bytes'
+    [ok] has    files/async 'File transfer complete (err:0)'
+    [ok] lacks  files/async 'Failed to connect'
+PASS  iec61850_sv_client_example  (3/3 rules)
+    partner: sv_9_2_LE_example over loopback TCP 102; no shipped server carries its SVCB simpleIOGenericIO/LLN0.Volt, so the rule is the server's answer to the lookup
+    [ok] nocore sv_9_2_LE/target '/var/dumper/iec61850_sv_client_example.core'
+    [ok] has    sv_9_2_LE/svc 'SVCB simpleIOGenericIO/LLN0.Volt does not exist on server!'
+    [ok] lacks  sv_9_2_LE/svc 'Failed to connect'
+PASS  mms_utility  (9/9 rules)
+    partner: server_example_basic_io over loopback TCP 102
+    [ok] nocore basic_io_mms_utility/target '/var/dumper/mms_utility.core'
+    [ok] has    basic_io_mms_utility/probe 'MMS connected.'
+    [ok] has    basic_io_mms_utility/probe '  vendor:'
+    [ok] hasre  basic_io_mms_utility/probe '(^|[[:space:]])simpleIOGenericIO([[:space:]]|$)'
+    [ok] has    basic_io_mms_utility/probe 'MMS domain variables for domain simpleIOGenericIO'
+    [ok] has    basic_io_mms_utility/probe '  GGIO1'
+    [ok] has    basic_io_mms_utility/read 'Read SUCCESS'
+    [ok] lacks  basic_io_mms_utility/probe 'MMS connect failed'
+    [ok] lacks  basic_io_mms_utility/read 'Reading variable failed'
+PASS  server_example_61400_25  (11/11 rules)
+    partner: mms_utility over loopback TCP 102: identify, domain list, domain directory of WINDWTG, read of its first variable
+    [ok] nocore server_example_61400_25/target '/var/dumper/server_example_61400_25.core'
+    [ok] has    server_example_61400_25/probe 'MMS connected.'
+    [ok] has    server_example_61400_25/probe 'Server identity:'
+    [ok] hasre  server_example_61400_25/probe '(^|[[:space:]])WINDWTG([[:space:]]|$)'
+    [ok] has    server_example_61400_25/probe 'MMS domain variables for domain WINDWTG'
+    [ok] lacks  server_example_61400_25/probe 'MMS connect failed'
+    [ok] lacks  server_example_61400_25/probe 'Failed to read domain directory'
+    [ok] lacks  server_example_61400_25/probe 'Reading server identity failed'
+    [ok] has    server_example_61400_25/read 'Read SUCCESS'
+    [ok] lacks  server_example_61400_25/read 'Reading variable failed'
+    [ok] lacks  server_example_61400_25/server 'Starting server failed'
+PASS  server_example_access_control  (12/12 rules)
+    partner: mms_utility over loopback TCP 102: identify, domain list, domain directory of simpleIOGenericIO, read of its first variable
+    [ok] nocore access_control/target '/var/dumper/server_example_access_control.core'
+    [ok] has    access_control/server 'Get list of logical devices from'
+    [ok] has    access_control/probe 'MMS connected.'
+    [ok] has    access_control/probe 'Server identity:'
+    [ok] hasre  access_control/probe '(^|[[:space:]])simpleIOGenericIO([[:space:]]|$)'
+    [ok] has    access_control/probe 'MMS domain variables for domain simpleIOGenericIO'
+    [ok] lacks  access_control/probe 'MMS connect failed'
+    [ok] lacks  access_control/probe 'Failed to read domain directory'
+    [ok] lacks  access_control/probe 'Reading server identity failed'
+    [ok] has    access_control/read 'Read SUCCESS'
+    [ok] lacks  access_control/read 'Reading variable failed'
+    [ok] lacks  access_control/server 'Starting server failed'
+PASS  server_example_basic_io  (4/4 rules)
+    partner: iec61850_client_example1 over loopback TCP 102
+    [ok] nocore basic_io_client1/target '/var/dumper/server_example_basic_io.core'
+    [ok] has    basic_io_client1/server 'Connection opened'
+    [ok] has    basic_io_client1/server 'RCB: EventsRCB01 event:'
+    [ok] lacks  basic_io_client1/server 'Starting server failed'
+PASS  server_example_ca  (3/3 rules)
+    partner: iec61850_client_example_array over loopback TCP 102
+    [ok] nocore complex_array/target '/var/dumper/server_example_ca.core'
+    [ok] lacks  complex_array/server 'Starting server failed'
+    [ok] lacks  complex_array/client 'Failed to read array'
+PASS  server_example_config_file  (13/13 rules)
+    partner: mms_utility over loopback TCP 102: identify, domain list, domain directory of simpleIOGenericIO, read of its first variable
+    [ok] nocore server_example_config_file/target '/var/dumper/server_example_config_file.core'
+    [ok] lacks  server_example_config_file/server 'Error parsing config file'
+    [ok] lacks  server_example_config_file/server 'Error getting'
+    [ok] has    server_example_config_file/probe 'MMS connected.'
+    [ok] has    server_example_config_file/probe 'Server identity:'
+    [ok] hasre  server_example_config_file/probe '(^|[[:space:]])simpleIOGenericIO([[:space:]]|$)'
+    [ok] has    server_example_config_file/probe 'MMS domain variables for domain simpleIOGenericIO'
+    [ok] lacks  server_example_config_file/probe 'MMS connect failed'
+    [ok] lacks  server_example_config_file/probe 'Failed to read domain directory'
+    [ok] lacks  server_example_config_file/probe 'Reading server identity failed'
+    [ok] has    server_example_config_file/read 'Read SUCCESS'
+    [ok] lacks  server_example_config_file/read 'Reading variable failed'
+    [ok] lacks  server_example_config_file/server 'Starting server failed'
+PASS  server_example_control  (3/3 rules)
+    partner: client_example_control over loopback TCP 102
+    [ok] nocore control/target '/var/dumper/server_example_control.core'
+    [ok] has    control/server 'control handler called'
+    [ok] lacks  control/server 'Starting server failed'
+PASS  server_example_deadband  (11/11 rules)
+    partner: mms_utility over loopback TCP 102: identify, domain list, domain directory of IED1LD1, read of its first variable
+    [ok] nocore server_example_deadband/target '/var/dumper/server_example_deadband.core'
+    [ok] has    server_example_deadband/probe 'MMS connected.'
+    [ok] has    server_example_deadband/probe 'Server identity:'
+    [ok] hasre  server_example_deadband/probe '(^|[[:space:]])IED1LD1([[:space:]]|$)'
+    [ok] has    server_example_deadband/probe 'MMS domain variables for domain IED1LD1'
+    [ok] lacks  server_example_deadband/probe 'MMS connect failed'
+    [ok] lacks  server_example_deadband/probe 'Failed to read domain directory'
+    [ok] lacks  server_example_deadband/probe 'Reading server identity failed'
+    [ok] has    server_example_deadband/read 'Read SUCCESS'
+    [ok] lacks  server_example_deadband/read 'Reading variable failed'
+    [ok] lacks  server_example_deadband/server 'Starting server failed'
+PASS  server_example_dynamic  (11/11 rules)
+    partner: mms_utility over loopback TCP 102: identify, domain list, domain directory of testmodelSENSORS, read of its first variable
+    [ok] nocore server_example_dynamic/target '/var/dumper/server_example_dynamic.core'
+    [ok] has    server_example_dynamic/probe 'MMS connected.'
+    [ok] has    server_example_dynamic/probe 'Server identity:'
+    [ok] hasre  server_example_dynamic/probe '(^|[[:space:]])testmodelSENSORS([[:space:]]|$)'
+    [ok] has    server_example_dynamic/probe 'MMS domain variables for domain testmodelSENSORS'
+    [ok] lacks  server_example_dynamic/probe 'MMS connect failed'
+    [ok] lacks  server_example_dynamic/probe 'Failed to read domain directory'
+    [ok] lacks  server_example_dynamic/probe 'Reading server identity failed'
+    [ok] has    server_example_dynamic/read 'Read SUCCESS'
+    [ok] lacks  server_example_dynamic/read 'Reading variable failed'
+    [ok] lacks  server_example_dynamic/server 'Starting server failed'
+PASS  server_example_files  (4/4 rules)
+    partner: file-tool and iec61850_client_file_async over loopback TCP 102
+    [ok] nocore files/target '/var/dumper/server_example_files.core'
+    [ok] has    files/server 'Connection opened'
+    [ok] has    files/server 'fileAccessHandler: service = '
+    [ok] lacks  files/server 'Starting server failed'
+PASS  server_example_goose  (5/5 rules)
+    partner: goose_observer on vtnet0 (BPF) and both GoCB clients over loopback TCP 102
+    [ok] nocore goose_server/target '/var/dumper/server_example_goose.core'
+    [ok] has    goose_server/server 'Using GOOSE interface: vtnet0'
+    [ok] has    goose_server/server 'Access to GoCB: gcbEvents'
+    [ok] lacks  goose_server/server 'Starting server failed'
+    [ok] has    goose_server/observer 'goCbRef: simpleIOGenericIO/LLN0$GO$gcbEvents'
+PASS  server_example_password_auth  (5/5 rules)
+    partner: iec61850_client_example5 (password user1) and mms_utility (no password, must be refused) over loopback TCP 102
+    [ok] nocore password_auth/target '/var/dumper/server_example_password_auth.core'
+    [ok] has    password_auth/server 'ACSE Authenticator:'
+    [ok] has    password_auth/server 'client ap-title: 1.2.1200.15.3'
+    [ok] has    password_auth/nopass 'MMS connect failed!'
+    [ok] lacks  password_auth/server 'Starting server failed'
+PASS  server_example_service_tracking  (12/12 rules)
+    partner: mms_utility over loopback TCP 102: identify, domain list, domain directory of simpleIOGenericIO, read of its first variable
+    [ok] nocore server_example_service_tracking/target '/var/dumper/server_example_service_tracking.core'
+    [ok] has    server_example_service_tracking/server 'Using GOOSE interface: vtnet0'
+    [ok] has    server_example_service_tracking/probe 'MMS connected.'
+    [ok] has    server_example_service_tracking/probe 'Server identity:'
+    [ok] hasre  server_example_service_tracking/probe '(^|[[:space:]])simpleIOGenericIO([[:space:]]|$)'
+    [ok] has    server_example_service_tracking/probe 'MMS domain variables for domain simpleIOGenericIO'
+    [ok] lacks  server_example_service_tracking/probe 'MMS connect failed'
+    [ok] lacks  server_example_service_tracking/probe 'Failed to read domain directory'
+    [ok] lacks  server_example_service_tracking/probe 'Reading server identity failed'
+    [ok] has    server_example_service_tracking/read 'Read SUCCESS'
+    [ok] lacks  server_example_service_tracking/read 'Reading variable failed'
+    [ok] lacks  server_example_service_tracking/server 'Starting server failed'
+PASS  server_example_sg  (11/11 rules)
+    partner: mms_utility over loopback TCP 102: identify, domain list, domain directory of DEMOPROT, read of its first variable
+    [ok] nocore server_example_sg/target '/var/dumper/server_example_sg.core'
+    [ok] has    server_example_sg/probe 'MMS connected.'
+    [ok] has    server_example_sg/probe 'Server identity:'
+    [ok] hasre  server_example_sg/probe '(^|[[:space:]])DEMOPROT([[:space:]]|$)'
+    [ok] has    server_example_sg/probe 'MMS domain variables for domain DEMOPROT'
+    [ok] lacks  server_example_sg/probe 'MMS connect failed'
+    [ok] lacks  server_example_sg/probe 'Failed to read domain directory'
+    [ok] lacks  server_example_sg/probe 'Reading server identity failed'
+    [ok] has    server_example_sg/read 'Read SUCCESS'
+    [ok] lacks  server_example_sg/read 'Reading variable failed'
+    [ok] lacks  server_example_sg/server 'Starting server failed'
+PASS  server_example_simple  (3/3 rules)
+    partner: iec61850_client_example2 browse over loopback TCP 102
+    [ok] nocore simple_client2/target '/var/dumper/server_example_simple.core'
+    [ok] lacks  simple_client2/server 'Starting server failed'
+    [ok] has    simple_client2/client 'LD: SampleIEDDevice1'
+PASS  server_example_substitution  (11/11 rules)
+    partner: mms_utility over loopback TCP 102: identify, domain list, domain directory of IED1LD1, read of its first variable
+    [ok] nocore server_example_substitution/target '/var/dumper/server_example_substitution.core'
+    [ok] has    server_example_substitution/probe 'MMS connected.'
+    [ok] has    server_example_substitution/probe 'Server identity:'
+    [ok] hasre  server_example_substitution/probe '(^|[[:space:]])IED1LD1([[:space:]]|$)'
+    [ok] has    server_example_substitution/probe 'MMS domain variables for domain IED1LD1'
+    [ok] lacks  server_example_substitution/probe 'MMS connect failed'
+    [ok] lacks  server_example_substitution/probe 'Failed to read domain directory'
+    [ok] lacks  server_example_substitution/probe 'Reading server identity failed'
+    [ok] has    server_example_substitution/read 'Read SUCCESS'
+    [ok] lacks  server_example_substitution/read 'Reading variable failed'
+    [ok] lacks  server_example_substitution/server 'Starting server failed'
+PASS  server_example_threadless  (11/11 rules)
+    partner: mms_utility over loopback TCP 102: identify, domain list, domain directory of simpleIOGenericIO, read of its first variable
+    [ok] nocore server_example_threadless/target '/var/dumper/server_example_threadless.core'
+    [ok] has    server_example_threadless/probe 'MMS connected.'
+    [ok] has    server_example_threadless/probe 'Server identity:'
+    [ok] hasre  server_example_threadless/probe '(^|[[:space:]])simpleIOGenericIO([[:space:]]|$)'
+    [ok] has    server_example_threadless/probe 'MMS domain variables for domain simpleIOGenericIO'
+    [ok] lacks  server_example_threadless/probe 'MMS connect failed'
+    [ok] lacks  server_example_threadless/probe 'Failed to read domain directory'
+    [ok] lacks  server_example_threadless/probe 'Reading server identity failed'
+    [ok] has    server_example_threadless/read 'Read SUCCESS'
+    [ok] lacks  server_example_threadless/read 'Reading variable failed'
+    [ok] lacks  server_example_threadless/server 'Starting server failed'
+PASS  server_example_write_handler  (11/11 rules)
+    partner: mms_utility over loopback TCP 102: identify, domain list, domain directory of ied1Inverter, read of its first variable
+    [ok] nocore server_example_write_handler/target '/var/dumper/server_example_write_handler.core'
+    [ok] has    server_example_write_handler/probe 'MMS connected.'
+    [ok] has    server_example_write_handler/probe 'Server identity:'
+    [ok] hasre  server_example_write_handler/probe '(^|[[:space:]])ied1Inverter([[:space:]]|$)'
+    [ok] has    server_example_write_handler/probe 'MMS domain variables for domain ied1Inverter'
+    [ok] lacks  server_example_write_handler/probe 'MMS connect failed'
+    [ok] lacks  server_example_write_handler/probe 'Failed to read domain directory'
+    [ok] lacks  server_example_write_handler/probe 'Reading server identity failed'
+    [ok] has    server_example_write_handler/read 'Read SUCCESS'
+    [ok] lacks  server_example_write_handler/read 'Reading variable failed'
+    [ok] lacks  server_example_write_handler/server 'Starting server failed'
+PASS  sv_9_2_LE_example  (5/5 rules)
+    partner: sv_subscriber_example on vtnet0 (BPF) and mms_utility over loopback TCP 102
+    [ok] nocore sv_9_2_LE/target '/var/dumper/sv_9_2_LE_example.core'
+    [ok] has    sv_9_2_LE/sub 'svID=(xxxxMUnn01)'
+    [ok] lacks  sv_9_2_LE/server 'Cannot start SV publisher'
+    [ok] lacks  sv_9_2_LE/server 'Starting server failed'
+    [ok] hasre  sv_9_2_LE/probe '(^|[[:space:]])TEMPLATEMUnn([[:space:]]|$)'
+PASS  sv_publisher_example  (3/3 rules)
+    partner: sv_subscriber_example on vtnet0 (BPF)
+    [ok] nocore sv_pubsub/target '/var/dumper/sv_publisher_example.core'
+    [ok] has    sv_pubsub/pub 'Using interface vtnet0'
+    [ok] has    sv_pubsub/sub 'svID=(svpub1)'
+PASS  sv_subscriber_example  (6/6 rules)
+    partner: sv_publisher_example on vtnet0 (BPF)
+    [ok] nocore sv_pubsub/target '/var/dumper/sv_subscriber_example.core'
+    [ok] has    sv_pubsub/sub 'svUpdateListener called'
+    [ok] has    sv_pubsub/sub 'svID=(svpub2)'
+    [ok] hasre  sv_pubsub/sub 'smpCnt: [0-9]+'
+    [ok] hasre  sv_pubsub/sub 'DATA\\[0\\]: [0-9]'
+    [ok] lacks  sv_pubsub/sub 'Failed to start SV subscriber'
+
+==============================================================================
+INTEROP: Linux clients on the host to QNX example servers across the bridge (deploy/port-interop.sh)
+4 of 4 Linux client to QNX server pairs pass
+==============================================================================
+PASS  Linux client_example1 to QNX server_example_basic_io  (5/5 rules)
+PASS  Linux client_example_control to QNX server_example_control  (7/7 rules)
+PASS  Linux file-tool to QNX server_example_files  (3/3 rules)
+PASS  Linux mms_utility to QNX server_example_simple  (2/2 rules)
+    [ok] has   i1.linux-client1 'Connected'   (Linux client_example1 to QNX server_example_basic_io)
+    [ok] has   i1.linux-client1 'read float value: '   (Linux client_example1 to QNX server_example_basic_io)
+    [ok] has   i1.linux-client1 'received report for simpleIOGenericIO/LLN0.RP.EventsRCB01'   (Linux client_example1 to QNX server_example_basic_io)
+    [ok] lacks i1.linux-client1 'Failed to connect'   (Linux client_example1 to QNX server_example_basic_io)
+    [ok] hasre i1.qnx-server 'Connection opened'   (Linux client_example1 to QNX server_example_basic_io)
+    [ok] has   i2.linux-control 'simpleIOGenericIO/GGIO1.SPCSO1 operated successfully'   (Linux client_example_control to QNX server_example_control)
+    [ok] has   i2.linux-control 'simpleIOGenericIO/GGIO1.SPCSO2 operated successfully'   (Linux client_example_control to QNX server_example_control)
+    [ok] has   i2.linux-control 'simpleIOGenericIO/GGIO1.SPCSO3 operated successfully'   (Linux client_example_control to QNX server_example_control)
+    [ok] has   i2.linux-control 'simpleIOGenericIO/GGIO1.SPCSO4 operated successfully'   (Linux client_example_control to QNX server_example_control)
+    [ok] has   i2.linux-control 'simpleIOGenericIO/GGIO1.SPCSO9 operated successfully'   (Linux client_example_control to QNX server_example_control)
+    [ok] has   i2.linux-control 'Received CommandTermination+.'   (Linux client_example_control to QNX server_example_control)
+    [ok] has   i2.qnx-server 'control handler called'   (Linux client_example_control to QNX server_example_control)
+    [ok] hasre i3.linux-dir '^test 5'   (Linux file-tool to QNX server_example_files)
+    [ok] has   i3.linux-get 'received 5 bytes'   (Linux file-tool to QNX server_example_files)
+    [ok] lacks i3.linux-get 'Failed to get file'   (Linux file-tool to QNX server_example_files)
+    [ok] has   i4.linux-mms 'MMS connected.'   (Linux mms_utility to QNX server_example_simple)
+    [ok] has   i4.linux-mms 'MMS domain variables for domain SampleIEDDevice1'   (Linux mms_utility to QNX server_example_simple)

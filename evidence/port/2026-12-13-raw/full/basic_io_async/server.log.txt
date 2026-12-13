@@ -1,0 +1,16 @@
+Using libIEC61850 version 1.6.2
+RCB: EventsBRCB01 event: 9
+RCB: EventsBRCBPreConf01 event: 9
+RCB: EventsBRCB01 event: 9
+RCB: EventsBRCBPreConf01 event: 9
+Connection opened
+RCB: EventsBRCB01 event: 9
+RCB: EventsBRCBPreConf01 event: 9
+RCB: EventsBRCB01 event: 9
+RCB: EventsBRCBPreConf01 event: 9
+received binary control command: on
+RCB: EventsBRCB01 event: 9
+RCB: EventsBRCBPreConf01 event: 9
+Connection closed
+RCB: EventsBRCB01 event: 9
+RCB: EventsBRCBPreConf01 event: 9

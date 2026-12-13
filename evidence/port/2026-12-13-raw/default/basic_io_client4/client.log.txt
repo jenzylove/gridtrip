@@ -1,0 +1,4 @@
+  GGIO1.AnIn0.mag.f: 0.909297
+  GGIO1.AnIn1.mag.f: 0.141120
+  GGIO1.AnIn2.mag.f: -0.756802
+  GGIO1.AnIn3.mag.f: -0.958924

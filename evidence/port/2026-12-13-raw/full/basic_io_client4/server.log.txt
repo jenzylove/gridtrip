@@ -1,0 +1,9 @@
+Using libIEC61850 version 1.6.2
+RCB: EventsBRCB01 event: 9
+RCB: EventsBRCBPreConf01 event: 9
+RCB: EventsBRCB01 event: 9
+RCB: EventsBRCBPreConf01 event: 9
+RCB: EventsBRCB01 event: 9
+RCB: EventsBRCBPreConf01 event: 9
+Connection opened
+Connection closed
