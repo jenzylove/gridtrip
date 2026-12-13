@@ -42,6 +42,33 @@ GridTrip is an open source protection relay for the power grid, running on QNX 8
   <img src="docs/img/console-lockout.png" width="49%" alt="Relay console: permanent fault, locked out after 2 tries">
 </p>
 
+## How it works
+
+A model of the grid stands in for the real line. The relay cannot tell the difference: it gets the same network messages a substation sends, and every part of the loop is its own QNX process.
+
+<p align="center">
+  <img src="docs/img/architecture.svg" width="100%" alt="GridTrip architecture: gt-plant streams Sampled Values to relays R1 (with standby relay b under gt-keep) and R2; signed GOOSE trips go to the breaker IEDs for Q1 and Q2, which open the breakers over QNX message passing; every process serves a /dev/gridtrip node that the front panel reads inside the QNX security policy">
+</p>
+
+**The tour, one fault from start to finish**
+
+1. **The grid model streams the line current 4000 times a second.** `sample_thread()` in [gt_plant.c](src/qnx/plant/gt_plant.c#L165) steps an 11 kV feeder model ([`gt_grid_step()`](src/core/grid.c#L769)) every 250 µs and sends each sample as an IEC 61850 Sampled Values frame over raw Ethernet, as a merging unit does.
+2. **The relay reads every sample on a CPU of its own.** `sv_thread()` in [gt_relay.c](src/qnx/relay/gt_relay.c#L348) runs at priority 63, the highest in the system, and hands each sample to [`process_sample()`](src/qnx/relay/gt_relay.c#L178).
+3. **The relay decides.** [`gt_relay_step()`](src/core/relay.c#L301) turns the last cycle into phasors ([`gt_dft_push()`](src/core/phasor.c#L38)) and runs five protection elements: 50 instant, 51 timed on the IEC curves ([`gt_iec_time_s()`](src/core/relay.c#L154)), inrush blocking, 50BF breaker failure and 79 auto reclose. It is plain C11 with no OS calls, so the host test suite runs the same code.
+4. **A trip leaves on the same sample, signed.** `process_sample()` publishes the relay's command as GOOSE with [`gt_gpub_update()`](src/qnx/common/gt_goose.c#L134). Every frame passes through [`__wrap_Ethernet_sendPacket()`](src/qnx/common/gt_gauth.c#L78), which appends a 28 byte trailer: key id, counter and an HMAC SHA256 tag.
+5. **The breaker IED checks the frame, then obeys it.** `goose_rx_thread()` in [gt_breaker.c](src/qnx/breaker/gt_breaker.c#L259) drops any frame that fails [`gt_gauth_check()`](src/qnx/common/gt_gauth.c#L94). On a trip, [`operate()`](src/qnx/breaker/gt_breaker.c#L159) calls [`plant_cmd()`](src/qnx/breaker/gt_breaker.c#L133), a QNX `MsgSend` to the breaker mechanism.
+6. **The breaker opens and the relay hears it.** The mechanism server [`server_thread()`](src/qnx/plant/gt_plant.c#L343) opens the modelled breaker and replies. The plant then fires a QNX pulse to each breaker IED ([`MsgDeliverEvent`](src/qnx/plant/gt_plant.c#L258)), and the IED sends its new position back to the relay as GOOSE ([`brk_listener()`](src/qnx/relay/gt_relay.c#L381)).
+7. **The relay recloses, or locks out.** [`ar_step()`](src/core/relay.c#L262) waits 0.5 s of dead time and sends a GOOSE close, because most faults on overhead lines are temporary. If the fault is still there after two tries, it locks out until an operator resets it.
+8. **A standby relay covers a dead one.** Relay b computes every sample too but sends nothing. It holds a `MsgSend(WATCH)` on relay a ([`watch_thread()`](src/qnx/relay/gt_relay_peer.c#L196)); if relay a dies, the kernel fails that call at once and [`takeover()`](src/qnx/relay/gt_relay_peer.c#L76) starts relay b's GOOSE. [gt-keep](src/qnx/failover/gt_keep.c) restarts the dead relay as the new standby.
+9. **Two relays share the feeder.** R2 at Q2 guards the far half of the line; R1 at the substation guards the near half and backs up the far one, on graded settings ([coord.h](src/core/coord.h)). The one nearest the fault trips first, and R1 backs up if Q2 sticks.
+10. **Every process is also a file, and the panel only reads files.** Each process serves its `/dev/gridtrip/*` node through a QNX resource manager ([gt_rm.c](src/qnx/common/gt_rm.c)); the panel's [`api_state()`](src/qnx/panel/gt_panel.c#L511) reads them over HTTP. Every write first passes the security policy check ([`check()`](src/qnx/common/gt_secpol.c#L25)), and the panel runs as its own type under [gridtrip.policy](security/gridtrip.policy).
+
+<p align="center">
+  <img src="docs/img/loop.svg" width="100%" alt="The protection loop in the recorded run temp-3ph-2km: fault at 0 ms, trip at 10.25 ms, breaker open at 51 ms, fault cleared at 78.75 ms, reclose at 578.75 ms and closed again at 639.5 ms; or lockout after two tries">
+</p>
+
+The times above are from [temp-3ph-2km](web/sessions/temp-3ph-2km.json), recorded on QNX 8.0 and played back at [/app](https://gridtrip.vercel.app/app/).
+
 ## Measured, not guessed
 
 All QNX runs were made on 8 and 12 December 2026 on QNX 8.0 x86_64 under QEMU. Trip times are counted on the relay's own sample clock (model time), which does not depend on the host. Wall clock delays measured under QEMU are marked **emulated**: they show the loop works, not how fast QNX is on hardware.
@@ -65,57 +92,24 @@ All QNX runs were made on 8 and 12 December 2026 on QNX 8.0 x86_64 under QEMU. T
 | **425 µs max (emulated)** | From the breaker hearing the GOOSE trip to the breaker mechanism replying over QNX message passing, 60 operations. | [hold run 2](evidence/live/2026-12-08-qemu-hold-run2.json) `goose_to_plant_us` |
 | **459 of 459, 39 examples** | libiec61850 build steps for each architecture, and the example programs built for QNX. | [spike 1](docs/spikes/01-libiec61850-qnx-build.md), [aarch64le build](evidence/build/2026-12-12-aarch64le.txt) |
 
-## How it works
-
-One loop, four QNX processes, real substation messages on the wire. A model of the grid stands in for the real line, and the relay cannot tell the difference: it sees the same network messages a substation sends.
-
-```mermaid
-flowchart LR
-    plant["gt-plant<br/>grid model and merging unit"]
-    relay["gt-relay<br/>protection relay"]
-    breaker["gt-breaker<br/>breaker controller"]
-    panel["gt-panel<br/>front panel, HTTP :8080"]
-    devs[("/dev/gridtrip/<br/>relay, plant, breaker, events")]
-
-    plant -- "Sampled Values, raw Ethernet<br/>4000 samples/s" --> relay
-    relay -- "GOOSE trip, close, breaker failure" --> breaker
-    breaker -- "QNX MsgSend: open, close" --> plant
-    plant -. "QNX pulse on every breaker change" .-> breaker
-    breaker -- "GOOSE breaker status" --> relay
-    panel -- "read and write" --> devs
-    devs --- relay
-    devs --- plant
-    devs --- breaker
-```
-
-**gt-plant** ([src/qnx/plant/gt_plant.c](src/qnx/plant/gt_plant.c)) is the grid model and the merging unit. A merging unit is the substation device that measures line current and streams it. gt-plant steps a model of an 11 kV feeder every 250 µs and sends each sample as IEC 61850 Sampled Values (the 9-2LE profile: 80 samples per cycle, 4000 per second at 50 Hz) as raw Ethernet frames. It also owns the breaker mechanism: a QNX message passing server that opens and closes the modelled breaker.
-
-**gt-relay** ([src/qnx/relay/gt_relay.c](src/qnx/relay/gt_relay.c)) is the relay. Its sample thread runs at priority 63, the highest in the system, on a CPU of its own. For every sample it computes phasors (the size and angle of each current over the last cycle) and runs five protection elements, named by their standard device numbers: 50 instant overcurrent, 51 timed overcurrent on the IEC 60255 curves, second harmonic inrush blocking (so a transformer switching on does not trip the line), 50BF breaker failure, and 79 auto reclose. A trip goes out at once as a GOOSE message, the substation's fast Ethernet broadcast for trips. Each disturbance is saved as a COMTRADE record, the standard file format for fault waveforms.
-
-**gt-breaker** ([src/qnx/breaker/gt_breaker.c](src/qnx/breaker/gt_breaker.c)) is the breaker controller. It hears the relay's GOOSE trip and sends the breaker mechanism a QNX message to open. The plant tells it about every breaker change with a QNX pulse (a small one way kernel message), and it publishes the breaker position back to the relay as GOOSE.
-
-**gt-panel** ([src/qnx/panel/gt_panel.c](src/qnx/panel/gt_panel.c)) is the front panel. It is a small HTTP server on QNX with no third party libraries. It reads and writes the `/dev/gridtrip/*` files the other processes serve and hosts the relay console ([web/](web)): the one line diagram, the relay's lamps, the event list, the waveform and the operate time on the IEC curve.
-
-The relay logic itself ([src/core](src/core)) is plain C11 with no OS calls, so the same code runs in the host test suite and on QNX.
-
 ## QNX evidence
 
 Each QNX feature is there for one outcome. Every row names the file and function, and the output that shows it running.
 
 | QNX feature | Where in the code | Output that shows it |
 |---|---|---|
-| **Message passing** (`name_attach`, `MsgReceive`, `MsgReply`, `MsgSend`) | Breaker mechanism server: `server_thread()` in [gt_plant.c#L295](src/qnx/plant/gt_plant.c#L295) calls `name_attach("gridtrip/plant")`. Client: `plant_cmd()` in [gt_breaker.c#L125](src/qnx/breaker/gt_breaker.c#L125) calls `MsgSend`. Message types in [gt_msg.h](src/qnx/common/gt_msg.h). | Breaker `ops` in every live run (hold run 2: 32 opens, 28 closes, 0 failed) and `goose_to_plant_us`. Attack S2.1 in [attack.txt](evidence/security/2026-12-08-attack.txt) shows the same channel refused to the panel. |
-| **Pulses and events** (`MsgRegisterEvent`, `MsgDeliverEvent`, `MsgSendPulse`, `MsgReceivePulse`) | `plant_thread()` in [gt_breaker.c#L176](src/qnx/breaker/gt_breaker.c#L176) registers a pulse with `MsgRegisterEvent`; `sample_thread()` in [gt_plant.c#L224](src/qnx/plant/gt_plant.c#L224) fires it with `MsgDeliverEvent` on each breaker change. `process_sample()` in [gt_relay.c#L167](src/qnx/relay/gt_relay.c#L167) wakes the event and record threads with `MsgSendPulse`, never blocking. GOOSE retransmission in [gt_goose.c](src/qnx/common/gt_goose.c). | Event streams and COMTRADE records in the live runs: hold run 2 wrote 37 records, 0 missed (`relay_records`). |
-| **Resource managers** (`resmgr_attach`, `iofunc`, `dispatch`) | `gt_rm_create()`, `attach()`, `io_read()`, `io_write()`, `io_notify()` in [gt_rm.c](src/qnx/common/gt_rm.c). Nodes `/dev/gridtrip/relay` and `/dev/gridtrip/events` at [gt_relay.c#L825](src/qnx/relay/gt_relay.c#L825), `/dev/gridtrip/plant` at [gt_plant.c#L563](src/qnx/plant/gt_plant.c#L563), `/dev/gridtrip/breaker` in gt_breaker.c. | The live runner ([deploy/live_scenarios.py](deploy/live_scenarios.py)) drives and judges every scenario with `echo ... > /dev/gridtrip/plant` and `cat /dev/gridtrip/relay`. The JSON in [evidence/live](evidence/live) is what those files returned. |
-| **Real time priorities** (`SCHED_FIFO`, priority inheritance) | `gt_thread_start()` and `gt_mutex_init_pi()` (`PTHREAD_PRIO_INHERIT`) in [gt_rt.c#L91](src/qnx/common/gt_rt.c#L91). Relay threads at [gt_relay.c#L838](src/qnx/relay/gt_relay.c#L838): sample 63, GOOSE in 62, retransmit 61, record writer 10. Plant sample 60, breaker 62 and 61. | Attack S3.4: a panel spinning at its cap of 39 on the relay's CPU never made the relay stand still in 5 of 5 runs; at 63 with the policy off the relay stood still for 1996 ms ([attack run](evidence/security/2026-12-12b-attack.txt)). |
+| **Message passing** (`name_attach`, `MsgReceive`, `MsgReply`, `MsgSend`) | Breaker mechanism server: `server_thread()` in [gt_plant.c#L343](src/qnx/plant/gt_plant.c#L343) calls `name_attach("gridtrip/plant")`. Client: `plant_cmd()` in [gt_breaker.c#L133](src/qnx/breaker/gt_breaker.c#L133) calls `MsgSend`. Message types in [gt_msg.h](src/qnx/common/gt_msg.h). | Breaker `ops` in every live run (hold run 2: 32 opens, 28 closes, 0 failed) and `goose_to_plant_us`. Attack S2.1 in [attack.txt](evidence/security/2026-12-08-attack.txt) shows the same channel refused to the panel. |
+| **Pulses and events** (`MsgRegisterEvent`, `MsgDeliverEvent`, `MsgSendPulse`, `MsgReceivePulse`) | `plant_thread()` in [gt_breaker.c#L188](src/qnx/breaker/gt_breaker.c#L188) registers a pulse with `MsgRegisterEvent`; `sample_thread()` in [gt_plant.c#L258](src/qnx/plant/gt_plant.c#L258) fires it with `MsgDeliverEvent` on each breaker change. `process_sample()` in [gt_relay.c#L178](src/qnx/relay/gt_relay.c#L178) wakes the event and record threads with `MsgSendPulse`, never blocking. GOOSE retransmission in [gt_goose.c](src/qnx/common/gt_goose.c). | Event streams and COMTRADE records in the live runs: hold run 2 wrote 37 records, 0 missed (`relay_records`). |
+| **Resource managers** (`resmgr_attach`, `iofunc`, `dispatch`) | `gt_rm_create()`, `attach()`, `io_read()`, `io_write()`, `io_notify()` in [gt_rm.c](src/qnx/common/gt_rm.c). Nodes `/dev/gridtrip/relay` and `/dev/gridtrip/events` at [gt_relay.c#L878](src/qnx/relay/gt_relay.c#L878), `/dev/gridtrip/plant` at [gt_plant.c#L665](src/qnx/plant/gt_plant.c#L665), `/dev/gridtrip/breaker` in gt_breaker.c. | The live runner ([deploy/live_scenarios.py](deploy/live_scenarios.py)) drives and judges every scenario with `echo ... > /dev/gridtrip/plant` and `cat /dev/gridtrip/relay`. The JSON in [evidence/live](evidence/live) is what those files returned. |
+| **Real time priorities** (`SCHED_FIFO`, priority inheritance) | `gt_thread_start()` and `gt_mutex_init_pi()` (`PTHREAD_PRIO_INHERIT`) in [gt_rt.c#L91](src/qnx/common/gt_rt.c#L91). Relay threads at [gt_relay.c#L901](src/qnx/relay/gt_relay.c#L901): sample 63, GOOSE in 62, retransmit 61, record writer 10. Plant sample 60, breaker 62 and 61. | Attack S3.4: a panel spinning at its cap of 39 on the relay's CPU never made the relay stand still in 5 of 5 runs; at 63 with the policy off the relay stood still for 1996 ms ([attack run](evidence/security/2026-12-12b-attack.txt)). |
 | **Runmasks** (CPU pinning) | `gt_thread_pin_self()` with `ThreadCtl(_NTO_TCTL_RUNMASK)` in [gt_rt.c#L80](src/qnx/common/gt_rt.c#L80); On 4 or more CPUs, `gt_housekeeping_cpus()` keeps every other thread off the two real time CPUs ([gt_rt.c#L61](src/qnx/common/gt_rt.c#L61)). Relay `-c` and plant `-c` pick the CPU. | Attack S3.3 and S3.4 in [attack.txt](evidence/security/2026-12-08-attack.txt) find the relay's sample thread on CPU 1, the last CPU of the 2 vCPU target. |
-| **High resolution timer and spin pacing** (`timer_create`, `SIGEV_PULSE`, `TIMER_TOLERANCE`, `ClockCycles`) | `sample_thread()` in [gt_plant.c#L140](src/qnx/plant/gt_plant.c#L140): a `CLOCK_MONOTONIC` timer delivering a pulse every 250 µs, set to 1 ns tolerance so it fires between system ticks; or `-s` spin mode, busy waiting on `ClockCycles()` on a CPU of its own. | `gt-plant -i vtnet0 -s` in the process list of every hold and spin run, with `plant_timing_emulated` (wake, step, send) in [evidence/live](evidence/live). |
-| **io-sock and BPF raw Ethernet** | Port patches [0004](port/patches/0004-ethernet-bsd-cloning-bpf-device-VLAN-aware-filter-fixes.patch) and [0005](port/patches/0005-ethernet-bsd-larger-BPF-buffer-and-drop-counters.patch). `gt_l2_open()` and `gt_l2_stats()` (`BIOCGSTATS`) in [gt_goose.c](src/qnx/common/gt_goose.c); `sv_setup()` in gt_plant.c; `sv_thread()` in [gt_relay.c#L336](src/qnx/relay/gt_relay.c#L336). | `bpf_received` 1,314,619 and `bpf_dropped` 0 in [hold run 2](evidence/live/2026-12-08-qemu-hold-run2.json); host `tcpdump` captures in [spike 2](docs/spikes/02-raw-ethernet-goose-sv-on-qnx.md). |
-| **slog2** | `gt_log_init()` with `slog2_register()` in [gt_rt.c#L129](src/qnx/common/gt_rt.c#L129), one buffer set per process; panel at [gt_panel.c#L124](src/qnx/panel/gt_panel.c#L124). | `slog2info -b gt_relay` lines showing a refused lockout reset in [attack.txt](evidence/security/2026-12-08-attack.txt). |
-| **Security policy** (secpol types, `on -T`, `secpol_check_permission`) | [security/gridtrip.policy](security/gridtrip.policy): one type per process, two channel types for the plant, permission classes `gt_relay { settings reset }` and `gt_breaker { operate }`. `check()` calls `secpol_get_permission()` and `secpol_check_permission()` in [gt_secpol.c#L23](src/qnx/common/gt_secpol.c#L23), hooked into every write with `gt_rm_set_gate()` ([gt_relay.c#L828](src/qnx/relay/gt_relay.c#L828), [gt_breaker.c#L387](src/qnx/breaker/gt_breaker.c#L387)). Processes start with `on -T <type> -u <uid>` in [deploy/start-secure.sh](deploy/start-secure.sh). Attack tool: [gt_attack.c](src/qnx/attack/gt_attack.c). | 23 of 24 attacks refused (full system), `secpolmonitor -apO` kernel denials, and the full loop tripping at 403.75 ms under the policy, all in [attack.txt](evidence/security/2026-12-12-attack-full.txt). |
+| **High resolution timer and spin pacing** (`timer_create`, `SIGEV_PULSE`, `TIMER_TOLERANCE`, `ClockCycles`) | `sample_thread()` in [gt_plant.c#L165](src/qnx/plant/gt_plant.c#L165): a `CLOCK_MONOTONIC` timer delivering a pulse every 250 µs, set to 1 ns tolerance so it fires between system ticks; or `-s` spin mode, busy waiting on `ClockCycles()` on a CPU of its own. | `gt-plant -i vtnet0 -s` in the process list of every hold and spin run, with `plant_timing_emulated` (wake, step, send) in [evidence/live](evidence/live). |
+| **io-sock and BPF raw Ethernet** | Port patches [0004](port/patches/0004-ethernet-bsd-cloning-bpf-device-VLAN-aware-filter-fixes.patch) and [0005](port/patches/0005-ethernet-bsd-larger-BPF-buffer-and-drop-counters.patch). `gt_l2_open()` and `gt_l2_stats()` (`BIOCGSTATS`) in [gt_goose.c](src/qnx/common/gt_goose.c); `sv_setup()` in gt_plant.c; `sv_thread()` in [gt_relay.c#L348](src/qnx/relay/gt_relay.c#L348). | `bpf_received` 1,314,619 and `bpf_dropped` 0 in [hold run 2](evidence/live/2026-12-08-qemu-hold-run2.json); host `tcpdump` captures in [spike 2](docs/spikes/02-raw-ethernet-goose-sv-on-qnx.md). |
+| **slog2** | `gt_log_init()` with `slog2_register()` in [gt_rt.c#L129](src/qnx/common/gt_rt.c#L129), one buffer set per process; panel at [gt_panel.c#L125](src/qnx/panel/gt_panel.c#L125). | `slog2info -b gt_relay` lines showing a refused lockout reset in [attack.txt](evidence/security/2026-12-08-attack.txt). |
+| **Security policy** (secpol types, `on -T`, `secpol_check_permission`) | [security/gridtrip.policy](security/gridtrip.policy): one type per process, two channel types for the plant, permission classes `gt_relay { settings reset }` and `gt_breaker { operate }`. `check()` calls `secpol_get_permission()` and `secpol_check_permission()` in [gt_secpol.c#L25](src/qnx/common/gt_secpol.c#L25), hooked into every write with `gt_rm_set_gate()` ([gt_relay.c#L881](src/qnx/relay/gt_relay.c#L881), [gt_breaker.c#L422](src/qnx/breaker/gt_breaker.c#L422)). Processes start with `on -T <type> -u <uid>` in [deploy/start-secure.sh](deploy/start-secure.sh). Attack tool: [gt_attack.c](src/qnx/attack/gt_attack.c). | 23 of 24 attacks refused (full system), `secpolmonitor -apO` kernel denials, and the full loop tripping at 403.75 ms under the policy, all in [attack.txt](evidence/security/2026-12-12-attack-full.txt). |
 | **Priority cap** (`procnto -P`) | mkqnximage option [security/mkqnximage/opt_maxprio](security/mkqnximage/opt_maxprio) boots `procnto -P 40`. | `procnto-smp-instr ... -P 40` and "highest priority it can get: 39" in [attack.txt](evidence/security/2026-12-08-attack.txt). |
 | **mkqnximage QEMU images** | Normal image (below) and secure image [deploy/build-secure-image.sh](deploy/build-secure-image.sh). | `uname`: `QNX noname 8.0.0 ... x86pc x86_64` at the top of every file in [evidence/live](evidence/live). |
-| **Device memory** (`mmap_device_memory`) | `gpio_init()` in [gt_breaker.c#L73](src/qnx/breaker/gt_breaker.c#L73) drives Raspberry Pi 4 GPIO lamps with `-g`. | Builds for aarch64le ([aarch64le build](evidence/build/2026-12-12-aarch64le.txt)); not run on Pi hardware. |
+| **Device memory** (`mmap_device_memory`) | `gpio_init()` in [gt_breaker.c#L78](src/qnx/breaker/gt_breaker.c#L78) drives Raspberry Pi 4 GPIO lamps with `-g`. | Builds for aarch64le ([aarch64le build](evidence/build/2026-12-12-aarch64le.txt)); not run on Pi hardware. |
 
 ## The port
 
