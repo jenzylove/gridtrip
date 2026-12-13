@@ -1,0 +1,117 @@
+Linux instance used for docs/notes/linux-compare.md. AWS c7g.xlarge, us-east-1d, the same instance type and zone as the QNX runs in evidence/hw/2026-12-14-graviton/.
+Stock kernel section below; a realtime kernel section is appended if that kernel is booted.
+
+=== stock kernel ===
+# generated 2026-12-13T16:02:03Z on the Linux instance
+## uname -a
+Linux ip-172-31-44-159 7.0.0-1021-aws #22-Ubuntu SMP PREEMPT Wed Dec  2 15:48:54 UTC 2026 aarch64 GNU/Linux
+## /etc/os-release
+PRETTY_NAME="Ubuntu 26.04.1 LTS"
+VERSION="26.04.1 LTS (Resolute Raccoon)"
+## /proc/cmdline
+BOOT_IMAGE=/vmlinuz-7.0.0-1021-aws root=PARTUUID=67f852db-c64e-47d9-ba86-cc8d01676a1e ro console=tty1 console=ttyS0 nvme_core.io_timeout=4294967295 panic=-1
+## kernel config (preemption, timers, isolation)
+CONFIG_NO_HZ_COMMON=y
+CONFIG_NO_HZ_FULL=y
+CONFIG_NO_HZ=y
+CONFIG_HIGH_RES_TIMERS=y
+CONFIG_PREEMPT_BUILD=y
+CONFIG_PREEMPT_LAZY=y
+CONFIG_PREEMPT_COUNT=y
+CONFIG_PREEMPTION=y
+CONFIG_CPU_ISOLATION=y
+CONFIG_RCU_NOCB_CPU=y
+CONFIG_HZ_1000=y
+CONFIG_HZ=1000
+CONFIG_PREEMPT_NOTIFIERS=y
+# CONFIG_PREEMPT_RT is not set
+## sched_rt_runtime_us / period
+950000
+1000000
+## lscpu
+Architecture:                            aarch64
+CPU op-mode(s):                          32-bit, 64-bit
+Byte Order:                              Little Endian
+CPU(s):                                  4
+On-line CPU(s) list:                     0-3
+Vendor ID:                               ARM
+BIOS Vendor ID:                          AWS
+Model name:                              Neoverse-V1
+BIOS Model name:                         AWS Graviton3 AWS Graviton3 CPU @ 2.6GHz
+BIOS CPU family:                         257
+Model:                                   1
+Thread(s) per core:                      1
+Core(s) per socket:                      4
+Socket(s):                               1
+Stepping:                                r1p1
+BogoMIPS:                                2100.00
+Flags:                                   fp asimd evtstrm aes pmull sha1 sha2 crc32 atomics fphp asimdhp cpuid asimdrdm jscvt fcma lrcpc dcpop sha3 sm3 sm4 asimddp sha512 sve asimdfhm dit uscat ilrcpc flagm paca pacg dcpodp svei8mm svebf16 i8mm bf16 dgh rng
+L1d cache:                               256 KiB (4 instances)
+L1i cache:                               256 KiB (4 instances)
+L2 cache:                                4 MiB (4 instances)
+L3 cache:                                32 MiB (1 instance)
+NUMA node(s):                            1
+NUMA node0 CPU(s):                       0-3
+Vulnerability Gather data sampling:      Not affected
+Vulnerability Ghostwrite:                Not affected
+Vulnerability Indirect target selection: Not affected
+Vulnerability Itlb multihit:             Not affected
+Vulnerability L1tf:                      Not affected
+Vulnerability Mds:                       Not affected
+Vulnerability Meltdown:                  Not affected
+Vulnerability Mmio stale data:           Not affected
+Vulnerability Old microcode:             Not affected
+Vulnerability Reg file data sampling:    Not affected
+Vulnerability Retbleed:                  Not affected
+Vulnerability Spec rstack overflow:      Not affected
+Vulnerability Spec store bypass:         Mitigation; Speculative Store Bypass disabled via prctl
+Vulnerability Spectre v1:                Mitigation; __user pointer sanitization
+Vulnerability Spectre v2:                Mitigation; CSV2, BHB
+Vulnerability Srbds:                     Not affected
+Vulnerability Tsa:                       Not affected
+Vulnerability Tsx async abort:           Not affected
+Vulnerability Vmscape:                   Not affected
+## memory
+               total        used        free      shared  buff/cache   available
+Mem:            7755         755        6028           1        1164        6999
+Swap:              0           0           0
+## network
+lo               UNKNOWN        00:00:00:00:00:00 <LOOPBACK,UP,LOWER_UP> 
+ens5             UP             0e:ff:f1:06:7e:5b <BROADCAST,MULTICAST,PROMISC,UP,LOWER_UP> 
+driver: ena
+version: 7.0.0-1021-aws
+firmware-version: 
+## cpufreq governor
+no cpufreq (fixed frequency)
+## clocksource
+arch_sys_counter
+## compiler
+gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0
+cmake version 4.2.3
+## glibc
+ldd (Ubuntu GLIBC 2.43-2ubuntu2.8) 2.43
+## time sync
+inactive
+inactive
+## available realtime kernel images (apt)
+linux-image-unsigned-7.0.0-31-realtime - Linux kernel image for version 7.0.0
+linux-image-unsigned-7.0.0-34-realtime - Linux kernel image for version 7.0.0
+linux-image-unsigned-7.0.0-38-realtime - Linux kernel image for version 7.0.0
+linux-image-unsigned-7.0.0-43-realtime - Linux kernel image for version 7.0.0
+linux-image-unsigned-7.0.0-44-realtime - Linux kernel image for version 7.0.0
+## binaries
+total 696
+-rwxr-xr-x 1 root root 233328 Dec 13 15:58 gt-breaker
+-rwxr-xr-x 1 root root  72032 Dec 13 15:58 gt-failover
+-rwxr-xr-x 1 root root  71568 Dec 13 15:58 gt-keep
+-rwxr-xr-x 1 root root  71272 Dec 13 15:58 gt-load
+-rwxr-xr-x 1 root root 231208 Dec 13 15:58 gt-plant
+-rwxr-xr-x 1 root root 308768 Dec 13 15:58 gt-relay
+-rwxr-xr-x 1 root root  71600 Dec 13 15:58 gtctl
+ddee15b9cf2a49a657dd6b7cc25b80c10e2045d35946026bed7fe2849cdce218  /data/gridtrip/bin/gt-breaker
+f44d7767c7c48bdb25c8d779d80d2bc4bd6d8d665521b990498a8798a4b09be9  /data/gridtrip/bin/gt-failover
+34185dc3483b5e5212358fc71c1718de3c536a4b61b31025c3a5f441f22b5b9d  /data/gridtrip/bin/gt-keep
+eb991e49361e4d22ca008bb0a0091a3a3df299584baad0b7763af70cd6479152  /data/gridtrip/bin/gt-load
+c5aa465214fa6e967f360d4b9bd02cc1134389daddcd9adc554e7bf4cabcfa55  /data/gridtrip/bin/gt-plant
+ac8068ff78f69aa9181ca484e7c3a74b9372564e15c94fa7ea56581a20ca592e  /data/gridtrip/bin/gt-relay
+8b110b870cc916a5261fed87742234fce2516b8bcde50c17e221b0d76d587e4c  /data/gridtrip/bin/gtctl

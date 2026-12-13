@@ -1,0 +1,17 @@
+Every run on the Linux instance for docs/notes/linux-compare.md, in order, failures included. Times UTC.
+Bring up, smoke and diagnostic runs (not counted) come first; counted runs start after the preregistration commit.
+
+[2026-12-13T15:10Z approx] bring up: build of linux/ on the instance (gcc 15.2, libiec61850 v1.6.2.1 with linux/patches/0001), stack start checks; SV not seen by the upstream AF_PACKET HAL on the same host and GOOSE filter not VLAN aware: fixed by patch 0001
+[2026-12-13T15:25Z approx] bring up: relay could not read /dev/gridtrip/plant (operate_ms None): fixed by the fopen wrapper gt_devpath_linux.c
+[2026-12-13T15:40:30Z] smoke 1 (not counted): live_latency, 5 trips, unsigned, chrony running. 5 of 5 timed, operate 10.25 ms, sample to GOOSE p50 31.1 us, total p50 93.9 us. Output smoke/latency-smoke.json, .txt
+[2026-12-13T15:44:22Z] smoke 2 (not counted): live_standby, 3 kills, 8 MB default stacks, pidfd and socket notice. 3 of 3 PASS; held and timed fields None (the follow stream bug below); kill to standby GOOSE 12.8 and 18.8 ms. Output smoke/standby-smoke.json
+[2026-12-13T15:46Z approx] fixed: the resource manager socket dropped follow clients after the backlog (client shutdown of its write side read as a disconnect)
+[2026-12-13T15:47Z approx] found: plant reported lateness growing during smoke 1 (wake p50 126 us after 83 s): chrony slewed CLOCK_MONOTONIC about 5.9 ppm against the counter. Added linux/deploy/prepare.sh (stop chrony and timesyncd, kernel frequency offset 0); drift after: 0.005 ppm
+[2026-12-13T15:52:57Z] smoke 3 (not counted): live_standby, 2 kills, 256 KB stacks (GT_STACK_KB=256). 2 of 2 PASS, held 0.0, timed 403.75 ms, fault to open 444.25 ms, kill to standby GOOSE 1.86 and 9.44 ms, detect to GOOSE about 633 us. Output smoke/standby-smoke-256k.json
+[2026-12-13T15:54Z approx] diagnostic (not counted): strace of the standby's watch thread: first malloc after takeover made a new glibc arena (mmap and mprotect of 2 MB populated under MCL_FUTURE, about 0.6 ms). Fixed with mallopt M_ARENA_MAX 1, M_MMAP_MAX 0, no trim. After: detect to GOOSE 40 to 50 us
+[2026-12-13T15:56Z approx] diagnostic (not counted): ftrace of a SIGKILL of the active relay: every thread exits within about 60 us; the pidfd and the socket close are signalled only after the address space teardown done by the last exiting thread
+[2026-12-13T15:58Z approx] diagnostic (not counted): kill loop, 4 kills each, no fault (scratchpad killdiag.sh; read on the terminal, raw output not saved, values copied here):
+    pidfd and socket notice, 8 MB stacks: kill to detect 10265, 17218, 20270, 19524 us (sources socket, socket, none, none)
+    pidfd and socket notice, 256 KB stacks: kill to detect 1104, 7970, 13460, 9118 us (source socket)
+    robust mutex notice (GT_DEATH=futex), 8 MB stacks: kill to detect 73.3, 114.5, 77.9, 92.1 us; kill to standby GOOSE 116.7, 161.6, 127.8, 143.9 us
+[2026-12-13T16:02:03Z] system.txt written (stock kernel)

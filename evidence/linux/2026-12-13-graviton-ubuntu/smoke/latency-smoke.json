@@ -1,0 +1,183 @@
+{
+ "generated": "2026-12-13T16:40:30+01:00",
+ "target": {
+  "label": "smoke",
+  "uname": "Linux ip-172-31-44-159 7.0.0-1021-aws #22-Ubuntu SMP PREEMPT Wed Dec  2 15:48:54 UTC 2026 aarch64 GNU/Linux",
+  "processes": [
+   "gt-plant        ./gt-plant -i ens5",
+   "gt-relay        ./gt-relay -i ens5",
+   "gt-breaker      ./gt-breaker -i ens5"
+  ]
+ },
+ "what": "The same instant fault (fault 3PH 0.2 0 0 temp) applied 5 times; per trip the relay's sample to GOOSE, the GOOSE hop from the relay's send to the breaker's read, and the breaker's GOOSE to mechanism reply, all on the target's ClockCycles. Reclaim set to 1000 ms for the run.",
+ "timing_note": "Measured on hardware.",
+ "summary": {
+  "trips_asked": 5,
+  "trips_seen": 5,
+  "trips_timed": 5,
+  "missed": 0,
+  "operate_ms": [
+   10.25
+  ],
+  "sample_to_goose_us": {
+   "n": 5,
+   "min": 26.9,
+   "p50": 31.1,
+   "p99": 31.5,
+   "max": 31.5,
+   "mean": 30.3
+  },
+  "goose_hop_us": {
+   "n": 5,
+   "min": 3.8,
+   "p50": 7.4,
+   "p99": 9.7,
+   "max": 9.7,
+   "mean": 6.6
+  },
+  "goose_to_plant_us": {
+   "n": 5,
+   "min": 49.6,
+   "p50": 54.9,
+   "p99": 58.5,
+   "max": 58.5,
+   "mean": 55.1
+  },
+  "total_us": {
+   "n": 5,
+   "min": 84.9,
+   "p50": 93.9,
+   "p99": 96.8,
+   "max": 96.8,
+   "mean": 92.0
+  },
+  "tt6_budget_us": 3000,
+  "total_over_budget": 0,
+  "relay_latency_hist_us_all_goose_changes": {
+   "max": 33.3,
+   "p99": 33,
+   "p50": 27,
+   "n": 20
+  },
+  "relay_sv_end": {
+   "frames": 332018,
+   "lost": 0,
+   "late": 0,
+   "dup": 0,
+   "gap_max_us": 662.1,
+   "gaps": 0,
+   "gaps_unfilled": 0,
+   "dft_holes": 0,
+   "q_invalid": 0,
+   "valid": 1,
+   "holds": 0,
+   "held_ms": 0.0,
+   "bpf_received": 328079,
+   "bpf_dropped": 0
+  },
+  "relay_auth": {
+   "enabled": 0
+  },
+  "breaker_auth": {
+   "enabled": 0
+  },
+  "breaker_goose_to_plant_hist_us": {
+   "max": 58.5,
+   "p99": 59,
+   "n": 10
+  },
+  "plant_end": {
+   "samples": 332477,
+   "late_samples": 6898,
+   "max_late_us": 327.7,
+   "p50_late_us": 133,
+   "p99_late_us": 253,
+   "p999_late_us": 257,
+   "skipped": 0,
+   "timing_us": {
+    "wake": {
+     "p50": 126,
+     "p99": 246,
+     "max": 308.9
+    },
+    "step": {
+     "p50": 1,
+     "p99": 3,
+     "max": 19.6
+    },
+    "sv_send": {
+     "p50": 7,
+     "p99": 13,
+     "max": 31.1
+    }
+   }
+  }
+ },
+ "trips": [
+  {
+   "trip": 0,
+   "breaker_acted": true,
+   "element": "50",
+   "operate_ms": 10.25,
+   "sample_to_goose_us": 31.5,
+   "goose_hop_us": 7.4,
+   "goose_to_plant_us": 57.9,
+   "total_us": 96.8,
+   "relay_trips": 1,
+   "holds": 0,
+   "lost": 0
+  },
+  {
+   "trip": 1,
+   "breaker_acted": true,
+   "element": "50",
+   "operate_ms": 10.25,
+   "sample_to_goose_us": 31.2,
+   "goose_hop_us": 4.1,
+   "goose_to_plant_us": 49.6,
+   "total_us": 84.9,
+   "relay_trips": 2,
+   "holds": 0,
+   "lost": 0
+  },
+  {
+   "trip": 2,
+   "breaker_acted": true,
+   "element": "50",
+   "operate_ms": 10.25,
+   "sample_to_goose_us": 30.8,
+   "goose_hop_us": 8.2,
+   "goose_to_plant_us": 54.9,
+   "total_us": 93.9,
+   "relay_trips": 3,
+   "holds": 0,
+   "lost": 0
+  },
+  {
+   "trip": 3,
+   "breaker_acted": true,
+   "element": "50",
+   "operate_ms": 10.25,
+   "sample_to_goose_us": 31.1,
+   "goose_hop_us": 3.8,
+   "goose_to_plant_us": 54.5,
+   "total_us": 89.4,
+   "relay_trips": 4,
+   "holds": 0,
+   "lost": 0
+  },
+  {
+   "trip": 4,
+   "breaker_acted": true,
+   "element": "50",
+   "operate_ms": 10.25,
+   "sample_to_goose_us": 26.9,
+   "goose_hop_us": 9.7,
+   "goose_to_plant_us": 58.5,
+   "total_us": 95.1,
+   "relay_trips": 5,
+   "holds": 0,
+   "lost": 0
+  }
+ ]
+}

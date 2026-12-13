@@ -1,0 +1,114 @@
+diff --git a/hal/ethernet/linux/ethernet_linux.c b/hal/ethernet/linux/ethernet_linux.c
+index 3bf566b..f340e81 100644
+--- a/hal/ethernet/linux/ethernet_linux.c
++++ b/hal/ethernet/linux/ethernet_linux.c
+@@ -47,6 +47,7 @@ struct sEthernetSocket
+     int rawSocket;
+     bool isBind;
+     struct sockaddr_ll socketAddress;
++    unsigned int recvTotal, dropTotal;   /* PACKET_STATISTICS resets on read: kept as totals here */
+ };
+ 
+ struct sEthernetHandleSet
+@@ -325,28 +326,60 @@ Ethernet_addMulticastAddress(EthernetSocket self, const uint8_t* multicastAddres
+ void
+ Ethernet_setProtocolFilter(EthernetSocket self, uint16_t etherType)
+ {
+-    if (etherType == 0x88b8)
+-    {
+-        /* enable linux kernel filtering for GOOSE */
++    /* Kernel filter for the given ethertype, directly or behind an IEEE 802.1Q
++     * VLAN tag (GOOSE and SV are VLAN tagged, and frames sent by another
++     * process on this host are seen with the tag in place). The socket stays
++     * bound to ETH_P_ALL, so frames sent on this host by other processes are
++     * received too, as BPF does on BSD and QNX. */
++    struct sock_fprog fprog;
++    struct sock_filter filter[] = {
++        {0x28, 0, 0, 0x0000000c},   /* 0: ldh [12]                 */
++        {0x15, 3, 0, etherType},    /* 1: jeq #etype, OK, 2        */
++        {0x15, 0, 3, 0x00008100},   /* 2: jeq #0x8100, 3, KO       */
++        {0x28, 0, 0, 0x00000010},   /* 3: ldh [16]                 */
++        {0x15, 0, 1, etherType},    /* 4: jeq #etype, OK, KO       */
++        {0x06, 0, 0, 0x00040000},   /* 5: OK: ret #262144          */
++        {0x06, 0, 0, 0x00000000}    /* 6: KO: ret #0               */
++    };
++
++    fprog.len = sizeof(filter) / sizeof(*filter);
++    fprog.filter = filter;
++
++    if (setsockopt(self->rawSocket, SOL_SOCKET, SO_ATTACH_FILTER, &fprog, sizeof(fprog)) == -1)
++        if (DEBUG_SOCKET)
++            printf("ETHERNET_LINUX: Applying filter failed\n");
+ 
+-        struct sock_fprog fprog;
+-        struct sock_filter filter[] = {/* sudo tcpdump -i enx88d7f6377223 '(ether proto 0x88b8)' -dd */
+-                                       {0x28, 0, 0, 0x0000000c},
+-                                       {0x15, 0, 1, 0x000088b8},
+-                                       {0x6, 0, 0, 0x00040000},
+-                                       {0x6, 0, 0, 0x00000000}};
++    /* the same 512 KiB receive buffer the QNX port asks BPF for */
++    int rcvbuf = 512 * 1024;
++    if (setsockopt(self->rawSocket, SOL_SOCKET, SO_RCVBUFFORCE, &rcvbuf, sizeof(rcvbuf)) == -1)
++        setsockopt(self->rawSocket, SOL_SOCKET, SO_RCVBUF, &rcvbuf, sizeof(rcvbuf));
+ 
+-        fprog.len = sizeof(filter) / sizeof(*filter);
+-        fprog.filter = filter;
++    /* bind to the interface now, not at the first receive */
++    if (!self->isBind && bind(self->rawSocket, (struct sockaddr*)&self->socketAddress, sizeof(self->socketAddress)) == 0)
++        self->isBind = true;
+ 
+-        if (setsockopt(self->rawSocket, SOL_SOCKET, SO_ATTACH_FILTER, &fprog, sizeof(fprog)) == -1)
+-            if (DEBUG_SOCKET)
+-                printf("ETHERNET_LINUX: Applying filter failed\n");
+-    }
+-    else
+-    {
+-        self->socketAddress.sll_protocol = htons(etherType);
+-    }
++    /* drop whatever the unfiltered, unbound socket queued before this point */
++    uint8_t junk[16];
++    while (recv(self->rawSocket, junk, sizeof(junk), MSG_DONTWAIT) > 0) {}
++}
++
++int
++Ethernet_getStatistics(EthernetSocket self, unsigned int* received, unsigned int* dropped)
++{
++    struct tpacket_stats st;
++    socklen_t len = sizeof(st);
++
++    if (!self || getsockopt(self->rawSocket, SOL_PACKET, PACKET_STATISTICS, &st, &len) == -1)
++        return -1;
++
++    /* tp_packets counts every frame that passed the filter, dropped ones included */
++    self->recvTotal += st.tp_packets;
++    self->dropTotal += st.tp_drops;
++
++    if (received) *received = self->recvTotal;
++    if (dropped) *dropped = self->dropTotal;
++
++    return 0;
+ }
+ 
+ /* non-blocking receive */
+diff --git a/hal/inc/hal_ethernet.h b/hal/inc/hal_ethernet.h
+index 0f17dd6..34b121e 100644
+--- a/hal/inc/hal_ethernet.h
++++ b/hal/inc/hal_ethernet.h
+@@ -156,6 +156,17 @@ Ethernet_addMulticastAddress(EthernetSocket ethSocket, const uint8_t* multicastA
+  * \param ethSocket the ethernet socket handle
+  * \param etherType the ether type of messages to accept
+  */
++/**
++ * \brief Packet counters of the socket's capture device
++ *
++ * \param received frames that passed the filter
++ * \param dropped frames the kernel dropped because the receive buffer was full
++ *
++ * \return 0 on success, -1 if the platform has no such counters
++ */
++PAL_API int
++Ethernet_getStatistics(EthernetSocket ethSocket, unsigned int* received, unsigned int* dropped);
++
+ PAL_API void
+ Ethernet_setProtocolFilter(EthernetSocket ethSocket, uint16_t etherType);
+ 
