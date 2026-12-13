@@ -33,3 +33,7 @@ node_modules/
 
 # files written by test_comtrade when run from the repo root
 /test_comtrade_*
+
+# python bytecode
+__pycache__/
+*.pyc
