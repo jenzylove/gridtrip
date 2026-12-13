@@ -49,8 +49,16 @@ def rewrite(cmd):
     return c
 
 
+# One shared ssh connection per target (OpenSSH connection sharing), so each remote command
+# does not pay a fresh login: from the host used here a fresh login took about 3 s, and now and
+# then more than the runners' 20 s command timeout (runs stock/7 and stock/8, runlog.txt).
+MUX = ["-o", "ControlMaster=auto", "-o", "ControlPath=~/.ssh/cm-gtlinux-%r@%h-%p", "-o", "ControlPersist=900"]
+
+
 def fix_argv(args, env):
     a = list(args)
+    if a and a[0] in ("ssh", "scp") and os.environ.get("GT_SSH_MUX", "1") == "1":
+        a = [a[0]] + MUX + a[1:]
     if a and a[0] == "ssh":
         a[-1] = rewrite(a[-1])
     elif len(a) >= 3 and a[0] == "bash" and a[1].endswith(os.path.join("deploy", "start.sh")):
@@ -61,7 +69,7 @@ def fix_argv(args, env):
         keys = ("GT_STANDBY", "GT_RELAY_ARGS", "GT_STANDBY_ARGS", "GT_PLANT_ARGS", "GT_BREAKER_ARGS", "GT_KEY", "GT_STANDBY_CPU",
                 "GT_STACK_KB", "GT_DEATH")
         sets = " ".join(f"{k}='{e[k]}'" for k in keys if k in e)
-        a = ["ssh"] + live_scenarios.SSH_OPTS + [f"{live_scenarios.USER}@{ip}", f"env {sets} {REMOTE_START} {ifname}"]
+        a = ["ssh"] + MUX + live_scenarios.SSH_OPTS + [f"{live_scenarios.USER}@{ip}", f"env {sets} {REMOTE_START} {ifname}"]
     return a
 
 
