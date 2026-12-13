@@ -477,6 +477,15 @@
           }
         },
         {
+          "label": "Q1 opens",
+          "req": "the backup clears the fault",
+          "rule": {
+            "k": "event",
+            "type": "BREAKER_OPEN",
+            "dev": "1"
+          }
+        },
+        {
           "label": "Back in service after the operator",
           "req": "Q1 and Q2 closed",
           "rule": {
