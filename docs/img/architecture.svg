@@ -62,9 +62,9 @@ text{font-family:GTSans,'Segoe UI',Helvetica,Arial,sans-serif;fill:#f1f2f0;}
 <text x="448" y="502" class="h" text-anchor="start" >gt-relay R2</text>
 <text x="448" y="526" class="s" text-anchor="start" >downstream relay at Q2</text>
 <text x="448" y="546" class="m" text-anchor="start" >graded below R1</text>
-<path d="M294 478 L370 478 L370 273 L446 273" fill="none" stroke="#f1f2f0" stroke-width="1.8"  marker-end="url(#ai)"  stroke-linejoin="round" />
-<path d="M370 387 L446 387" fill="none" stroke="#f1f2f0" stroke-width="1.8"  marker-end="url(#ai)"  stroke-linejoin="round" />
-<circle cx="370" cy="387" r="3" fill="#f1f2f0"/>
+<path d="M294 478 L408 478 L408 273 L446 273" fill="none" stroke="#f1f2f0" stroke-width="1.8"  marker-end="url(#ai)"  stroke-linejoin="round" />
+<path d="M408 387 L446 387" fill="none" stroke="#f1f2f0" stroke-width="1.8"  marker-end="url(#ai)"  stroke-linejoin="round" />
+<circle cx="408" cy="387" r="3" fill="#f1f2f0"/>
 <path d="M294 515 L430 515" fill="none" stroke="#f1f2f0" stroke-width="1.8"  marker-end="url(#ai)"  stroke-linejoin="round" />
 <text x="318" y="470" class="m" text-anchor="start" fill="#f1f2f0">SV 4000/s</text>
 <text x="318" y="507" class="m" text-anchor="start" fill="#f1f2f0">SV 4000/s</text>
@@ -117,8 +117,7 @@ text{font-family:GTSans,'Segoe UI',Helvetica,Arial,sans-serif;fill:#f1f2f0;}
 <text x="1118" y="651" class="s" text-anchor="end" >resource managers</text>
 <text x="108" y="606" class="m" text-anchor="start" >each process serves its own node</text>
 <rect x="40" y="748" width="720" height="196" rx="14" fill="#0b0d10" stroke="#a9afb5" stroke-width="1.6" />
-<rect x="58" y="735" width="582.5999999999999" height="26" rx="13" fill="#07080a" stroke="#a9afb5" stroke-width="1.2" />
-<text x="70" y="753" class="mk" text-anchor="start" fill="#f1f2f0">QNX SECURITY POLICY: gt_panel_t, uid 2020, priority cap 39</text>
+<text x="340" y="778" class="mk" text-anchor="start" fill="#f1f2f0">QNX SECURITY POLICY: gt_panel_t</text>
 <rect x="62" y="782" width="250" height="140" rx="10" fill="#101317" stroke="#2e353d" stroke-width="1.2" />
 <text x="82" y="814" class="h" text-anchor="start" >gt-panel</text>
 <text x="82" y="838" class="s" text-anchor="start" >front panel</text>
@@ -127,15 +126,15 @@ text{font-family:GTSans,'Segoe UI',Helvetica,Arial,sans-serif;fill:#f1f2f0;}
 <text x="82" y="908" class="m" text-anchor="start" >reached over an ssh tunnel</text>
 <path d="M160 782 L160 672" fill="none" stroke="#a9afb5" stroke-width="1.8" stroke-dasharray="1.5 6" stroke-linecap="round" marker-end="url(#ag)"  stroke-linejoin="round" />
 <text x="172" y="702" class="m" text-anchor="start" >reads, and writes the policy allows</text>
-<text x="340" y="798" class="mk" text-anchor="start" >CANNOT REACH</text>
-<path d="M340 818l9 9M349 818l-9 9" stroke="#a9afb5" stroke-width="1.6" stroke-linecap="round"/>
-<text x="360" y="828" class="b" text-anchor="start" >/dev/bpf: no raw Ethernet, no forged GOOSE</text>
-<path d="M340 842l9 9M349 842l-9 9" stroke="#a9afb5" stroke-width="1.6" stroke-linecap="round"/>
-<text x="360" y="852" class="b" text-anchor="start" >the breaker mechanism and relay peer channels</text>
-<path d="M340 866l9 9M349 866l-9 9" stroke="#a9afb5" stroke-width="1.6" stroke-linecap="round"/>
-<text x="360" y="876" class="b" text-anchor="start" >the GOOSE key file</text>
-<path d="M340 890l9 9M349 890l-9 9" stroke="#a9afb5" stroke-width="1.6" stroke-linecap="round"/>
-<text x="360" y="900" class="b" text-anchor="start" >settings, lockout reset, breaker commands</text>
+<text x="340" y="802" class="m" text-anchor="start" >uid 2020, priority cap 39. It cannot reach:</text>
+<path d="M340 826l9 9M349 826l-9 9" stroke="#a9afb5" stroke-width="1.6" stroke-linecap="round"/>
+<text x="360" y="836" class="b" text-anchor="start" >/dev/bpf: no raw Ethernet, no forged GOOSE</text>
+<path d="M340 848l9 9M349 848l-9 9" stroke="#a9afb5" stroke-width="1.6" stroke-linecap="round"/>
+<text x="360" y="858" class="b" text-anchor="start" >the breaker mechanism and relay peer channels</text>
+<path d="M340 870l9 9M349 870l-9 9" stroke="#a9afb5" stroke-width="1.6" stroke-linecap="round"/>
+<text x="360" y="880" class="b" text-anchor="start" >the GOOSE key file</text>
+<path d="M340 892l9 9M349 892l-9 9" stroke="#a9afb5" stroke-width="1.6" stroke-linecap="round"/>
+<text x="360" y="902" class="b" text-anchor="start" >settings, lockout reset, breaker commands</text>
 <path d="M340 914l9 9M349 914l-9 9" stroke="#a9afb5" stroke-width="1.6" stroke-linecap="round"/>
 <text x="360" y="924" class="b" text-anchor="start" >priority above 39, spawn, physical memory</text>
 <rect x="790" y="748" width="344" height="196" rx="14" fill="#101317" stroke="#2e353d" stroke-width="1.2" />
