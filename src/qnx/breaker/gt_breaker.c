@@ -64,7 +64,7 @@ static atomic_llong rg_last_mono[2];
 
 /* operations */
 static atomic_ulong n_open_own, n_close_own, n_open_up, n_close_up, n_fail;
-typedef struct { gt_seq_t seq; int cmd; int from_goose; int relay; int ok; int64_t plant_t_ns; double goose_to_plant_us; } lastop_t;
+typedef struct { gt_seq_t seq; int cmd; int from_goose; int relay; int ok; int64_t plant_t_ns; double goose_to_plant_us; int64_t rx_ns; } lastop_t;
 static lastop_t lastop;
 static gt_hist_t op_hist;   /* GOOSE in to plant reply, per mechanism command */
 
@@ -172,6 +172,7 @@ static int operate(gt_brk_cmd_t cmd, int from_goose, uint64_t rx_cyc, int relay)
     gt_seq_write_begin(&lastop.seq);
     lastop.cmd = cmd; lastop.from_goose = from_goose; lastop.relay = relay; lastop.ok = ok;
     lastop.plant_t_ns = ok ? r.t_ns : -1; lastop.goose_to_plant_us = us;
+    lastop.rx_ns = from_goose ? gt_cyc_to_ns((int64_t)rx_cyc) : -1;
     gt_seq_write_end(&lastop.seq);
     if (from_goose && ok) {
         pthread_mutex_lock(&block);
@@ -335,6 +336,7 @@ static int render(void *ctx, char *buf, int cap)
         GJ_INT(&j, "ok", lo.ok);
         GJ_INT(&j, "plant_t_ns", lo.plant_t_ns);
         if (lo.from_goose) GJ_NUM(&j, "goose_to_plant_us", lo.goose_to_plant_us, 1);
+        if (lo.from_goose) GJ_INT(&j, "goose_rx_mono_ns", lo.rx_ns);   /* ClockCycles as ns at the frame read */
         gt_json_end(&j);
     } else gt_json_null(&j);
     gt_json_key(&j, "goose_to_plant_us"); gt_json_obj(&j);

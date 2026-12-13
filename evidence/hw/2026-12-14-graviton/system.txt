@@ -1,0 +1,54 @@
+$ uname -a
+QNX localhost 8.0.0 2026/06/05-16:21:14EDT AWS_Graviton3_c7g.xlarge aarch64le
+
+$ pidin info
+CPU:AARCH64 Release:8.0.0  FreeMem:7623MB/8032MB BootTime:Jan 01 00:00:00 GMT 1970
+Processes: 23, Threads: 148
+Processor1: 1092604929 ARMv8.4-A 2600MHz FPU 
+Processor2: 1092604929 ARMv8.4-A 2600MHz FPU 
+Processor3: 1092604929 ARMv8.4-A 2600MHz FPU 
+Processor4: 1092604929 ARMv8.4-A 2600MHz FPU 
+
+$ use -i /proc/boot/procnto-smp-instr
+NAME=procnto-smp-instr
+DESCRIPTION=Microkernel and process manager for aarch64 processors
+DATE=2026/06/05-16:21:14-EDT
+STATE=lookup
+HOST=docker-n6
+USER=builder
+VERSION=8.0.0
+TAGID=QNXOS_805-145
+PACKAGE=com.qnx.qnx800.target.microkernel.core/2.6.0.00145T202606051700L
+
+
+$ ifconfig ena0
+ena0: flags=8943<UP,BROADCAST,RUNNING,PROMISC,SIMPLEX,MULTICAST> metric 0 mtu 1500
+	options=200423<RXCSUM,TXCSUM,JUMBO_MTU,LRO,RXCSUM_IPV6>
+	ether 0e:ff:d2:ea:27:97
+	media: Ethernet autoselect (Unknown <full-duplex>)
+	status: active
+	nd6 options=1<PERFORMNUD>
+
+$ sysctl net.bpf
+net.bpf.bufsize: 4096
+net.bpf.maxbufsize: 524288
+net.bpf.maxinsns: 512
+net.bpf.zerocopy_enable: 0
+net.bpf.optimize_writers: 0
+
+$ df -h /
+/dev/nvme0t178              2.9G      134M      2.8G       5%  /               
+ifs                          15M       15M         0     100%  /               
+
+$ ls /proc/boot
+check_ucm.sh
+customize_startup.sh
+devc-serpci_start.sh
+eic_get_authorized_keys
+iosock_start.sh
+ldqnx-64.so
+ldqnx-64.so.2
+nvme_start.sh
+procnto-smp-instr
+sshd_start.sh
+startup-script

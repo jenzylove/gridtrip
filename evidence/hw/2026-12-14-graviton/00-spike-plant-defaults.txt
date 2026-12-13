@@ -1,0 +1,30 @@
+gt-breaker           2  61f RECEIVE       
+gt-breaker           3  62f SIGWAITINFO   
+gt-breaker           4  60f RECEIVE       
+gt-panel             1  10r SIGWAITINFO   
+gt-panel             2  10r REPLY         
+gt-panel             3  10r NANOSLEEP     
+gt-panel             4  10r NANOSLEEP     
+started
+{"t_ns":61906500000,"own_closed":1,"up_closed":1,"jammed":0,"fault_active":0,"fault_t_ns":-1,"last_fault_t_ns":-1,"fault":null,"i_rms":[262.5,262.4,262.4],"v_rms":[6274.8,6274.8,6274.8],"load_mva":5.00,"samples":247627,"late_samples":0,"max_late_us":68.7,"p50_late_us":19,"p99_late_us":21,"p999_late_us":26,"skipped":0,"timing_us":{"wake":{"p50":8,"p99":8,"max":34.9},"step":{"p50":1,"p99":1,"max":5.8},"sv_send":{"p50":11,"p99":12,"max":44.5}},"sv_frames":247627,"breaker_link":1,"breaker_changes":1,"q2":null,"cmd":{"n":0,"ok":1,"text":"","msg":""}}
+
+{"t_ns":61909000000,"picked50":[0,0,0],"picked51":[0,0,0],"blocked":[0,0,0],"trip":0,"close":0,"bf_trip":0,"ar_state":"READY","shot":0,"lockout":0,"i_rms":[262.5,262.5,262.5],"settings":{"en50":1,"pickup50_a":3000.0,"delay50_ns":0,"en51":1,"pickup51_a":400.0,"curve":"SI","tms":0.100,"en_inrush":1,"h2_ratio":0.150,"inrush_blocks_50":0,"en50bf":1,"bf_current_a":120.0,"bf_time_ns":150000000,"en79":1,"shots":2,"dead_ns":[500000000,5000000000,15000000000,30000000000],"reclaim_ns":10000000000,"reset51_ns":40000000},"trips":0,"bf_trips":0,"last_trip":null,"latency_us":{"max":0.0,"p99":0,"p50":0,"n":0},"proc_us":{"max":22.7,"p99":2,"n":247219},"sv":{"frames":247219,"lost":0,"late":0,"dup":0,"gap_max_us":299.4,"gaps":0,"gaps_unfilled":0,"dft_holes":0,"q_invalid":0,"valid":1,"holds":0,"held_ms":0.0,"bpf_received":244210,"bpf_dropped":0},"breaker":{"own_closed":1,"up_closed":1,"jammed":0,"valid":1,"rx":62,"st_num":2,"age_ms":700.2},"goose":{"tx":62,"changes":0},"records":{"written":0,"missed":0,"dir":"/data/gridtrip/records"},"events_dropped":0,"pid":1540116,"goose_id":"GTRELAY01","redundancy":null,"auth":{"enabled":0},"cmd":{"n":0,"ok":1,"text":"","msg":""}}
+
+{"own_closed":1,"up_closed":1,"jammed":0,"state_known":1,"plant_link":1,"plant_t_ns":61831000000,"relay_goose":{"valid":1,"rx":61,"st_num":2,"age_ms":806.6,"trip":0,"close":0,"bf_trip":0,"element":0,"lockout":0},"relay_goose_b":{"valid":0,"rx":0,"st_num":0,"age_ms":-1.0,"trip":0,"close":0,"bf_trip":0,"element":0,"lockout":0},"ops":{"open_own":0,"close_own":0,"open_upstream":0,"close_upstream":0,"failed":0},"last_op":null,"goose_to_plant_us":{"max":0.0,"p99":0,"n":0},"goose":{"started":1,"tx":62,"changes":0},"gpio":{"enabled":0,"own_pin":-1,"up_pin":-1},"auth":{"enabled":0},"cmd":{"n":0,"ok":1,"text":"","msg":""}}
+
+gt-plant             1  10r RECEIVE        
+gt-plant             2  61r RECEIVE        
+gt-plant             3  60f RECEIVE        
+gt-relay             1  10r RECEIVE        
+gt-relay             2  61f RECEIVE        
+gt-relay             3  10f RECEIVE        
+gt-relay             4  62f SIGWAITINFO    
+gt-relay             5  63f SIGWAITINFO    
+gt-breaker           1  10r RECEIVE        
+gt-breaker           2  61f RECEIVE        
+gt-breaker           3  62f SIGWAITINFO    
+gt-breaker           4  60f RECEIVE        
+gt-panel             1  10r SIGWAITINFO    
+gt-panel             2  10r REPLY          
+gt-panel             3  10r NANOSLEEP      
+gt-panel             4  10r NANOSLEEP      

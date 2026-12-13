@@ -115,7 +115,7 @@ typedef struct {
     int64_t gap_max_ns;
     unsigned trips, bf_trips;
     int has_trip;
-    int lt_element, lt_phase; float lt_i; int64_t lt_t_fault, lt_t_trip; double lt_goose_us;
+    int lt_element, lt_phase; float lt_i; int64_t lt_t_fault, lt_t_trip; double lt_goose_us; int64_t lt_goose_out_ns;
     double lat_max_us, lat_p99_us, lat_p50_us, lat_min_us; uint64_t lat_n;
     double proc_max_us, proc_p99_us; uint64_t proc_n;
 } snap_t;
@@ -268,6 +268,7 @@ static void process_sample(const float i[3], uint64_t rx)
         snap.has_trip = 1;
         snap.lt_element = ev[trip_ev].element; snap.lt_phase = ev[trip_ev].phase; snap.lt_i = ev[trip_ev].value_a;
         snap.lt_t_fault = seq_start_ns; snap.lt_t_trip = ev[trip_ev].t_ns; snap.lt_goose_us = goose_us;
+        snap.lt_goose_out_ns = t_out ? gt_cyc_to_ns((int64_t)t_out) : -1;
     }
     gt_seq_write_end(&snap.seq);
 
@@ -646,6 +647,7 @@ static int render(void *ctx, char *buf, int cap)
         gt_json_key(&j, "operate_ms");
         if (t_fault >= 0) gt_json_num(&j, (s.lt_t_trip - t_fault) / 1e6, 2); else gt_json_null(&j);
         GJ_NUM(&j, "sample_to_goose_us", s.lt_goose_us, 1);
+        GJ_INT(&j, "goose_out_mono_ns", s.lt_goose_out_ns);   /* ClockCycles as ns: same clock as the breaker's goose_rx_mono_ns */
         gt_json_end(&j);
     } else gt_json_null(&j);
     gt_json_key(&j, "latency_us"); gt_json_obj(&j);
