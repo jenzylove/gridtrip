@@ -9,7 +9,7 @@ EV="$ROOT/evidence/hw/2026-12-14-plant-timer"
 B=$GT_DIR/bin
 log() { echo "[$(date -u +%FT%TZ)] $*" | tee -a "$EV/runlog.txt"; }
 cyc() { qnx "$B/gt-cyclic $*"; }
-load_on() { qnx "nohup sh $B/gt_spawn_load.sh 310 > $GT_DIR/log/spawn-load.out 2>&1 &"; sleep 5; }
+load_on() { qnx "sh $B/gt_spawn_load.sh 310 > $GT_DIR/log/spawn-load.out 2>&1 < /dev/null &"; sleep 5; qnx "pidin -F %N | grep -c sed; echo loop check" >&2; }
 load_report() { sleep 8; qnx "cat $GT_DIR/log/spawn-load.out"; }
 
 for R in "$@"; do
@@ -44,7 +44,7 @@ for R in "$@"; do
       if [ $L = 1 ]; then log "counted run $R: gt-cyclic $A, spawn load on"; else log "counted run $R: gt-cyclic $A, quiet"; fi
       [ $L = 1 ] && load_on
       SP=""
-      if [ $R = L3 ]; then qnx "nohup $B/gt-cyclic -M spin -p 1 -c 2 -g 1000000 -D 305 > $GT_DIR/log/idle-spinner.json 2>&1 &"; SP=1; fi
+      if [ $R = L3 ]; then qnx "$B/gt-cyclic -M spin -p 1 -c 2 -g 1000000 -D 305 > $GT_DIR/log/idle-spinner.json 2>&1 < /dev/null &"; SP=1; fi
       cyc "$A" > "$EV/$R.json" 2> "$EV/$R.txt"; rc=$?
       [ $L = 1 ] && load_report >> "$EV/$R.txt"
       [ -n "$SP" ] && { sleep 3; echo "idle spinner:" >> "$EV/$R.txt"; qnx "cat $GT_DIR/log/idle-spinner.json" | cut -c1-400 >> "$EV/$R.txt"; }
