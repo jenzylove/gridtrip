@@ -522,7 +522,7 @@ begin logging
 stage server_example_logging iec61850_client_example_log mms_utility
 partner server_example_logging "mms_utility journal read and iec61850_client_example_log over loopback TCP 102"
 partner iec61850_client_example_log "server_example_logging over loopback TCP 102; its hardcoded LD TestIEDGenericIO is in no shipped server, so the rule is that its log services are answered"
-rule server_example_logging server has "Found entry ID:"
+# revised after run 6: that print sits under #if 0 in the example; the journal read below proves the stored entry
 rule server_example_logging server lacks "Starting server failed"
 rule server_example_logging probe has "MMS journals for domain simpleIOGenericIO"
 rule server_example_logging probe has "  LLN0\$EventLog"
@@ -568,47 +568,47 @@ stopall; judge
 fi
 
 # C29 R-GOOSE (routable GOOSE over UDP, AES-128-GCM): unicast to 127.0.0.1, then the default multicast group
-if have r_goose_publisher_example r_goose_receiver_example; then
+if have r_goose_publisher_example r_goose_subscriber_example; then
 begin r_goose
-stage r_goose_publisher_example r_goose_receiver_example
-partner r_goose_publisher_example "r_goose_receiver_example over UDP 102, unicast 127.0.0.1 and multicast 230.0.10.11"
-partner r_goose_receiver_example "r_goose_publisher_example over UDP 102, unicast 127.0.0.1 and multicast 230.0.10.11"
+stage r_goose_publisher_example r_goose_subscriber_example
+partner r_goose_publisher_example "r_goose_subscriber_example over UDP 102, unicast 127.0.0.1 and multicast 230.0.10.11"
+partner r_goose_subscriber_example "r_goose_publisher_example over UDP 102, unicast 127.0.0.1 and multicast 230.0.10.11"
 rule r_goose_publisher_example pub_uc has "Using destination address 127.0.0.1"
 rule r_goose_publisher_example pub_uc lacks "Error sending message"
 rule r_goose_publisher_example pub_mc has "Using destination address 230.0.10.11"
 rule r_goose_publisher_example pub_mc lacks "Error sending message"
-rule r_goose_receiver_example recv_uc has "GOOSE event:"
-rule r_goose_receiver_example recv_uc has "message is valid"
-rule r_goose_receiver_example recv_uc has "allData: {1234,"
-rule r_goose_receiver_example recv_mc has "GOOSE event:"
-rule r_goose_receiver_example recv_mc has "message is valid"
-rule r_goose_receiver_example recv_uc lacks "Failed to start GOOSE subscriber"
-start recv_uc ./r_goose_receiver_example
+rule r_goose_subscriber_example recv_uc has "GOOSE event:"
+rule r_goose_subscriber_example recv_uc has "message is valid"
+rule r_goose_subscriber_example recv_uc has "allData: {1234,"
+rule r_goose_subscriber_example recv_mc has "GOOSE event:"
+rule r_goose_subscriber_example recv_mc has "message is valid"
+rule r_goose_subscriber_example recv_uc lacks "Failed to start GOOSE subscriber"
+start recv_uc ./r_goose_subscriber_example
 sleep 1
 run pub_uc 4 ./r_goose_publisher_example 127.0.0.1
 stopall
 PROGS=(); HOSTPIDS=()
-start recv_mc ./r_goose_receiver_example
+start recv_mc ./r_goose_subscriber_example
 sleep 1
 run pub_mc 4 ./r_goose_publisher_example
 stopall; judge
 fi
 
 # C30 R-SV (routable Sampled Values over UDP multicast 230.0.10.10, AES-128-GCM with key change)
-if have rsv_publisher_example rsv_subscriber_example; then
+if have r_sv_publisher_example r_sv_subscriber_example; then
 begin r_sv
-stage rsv_publisher_example rsv_subscriber_example
-partner rsv_publisher_example "rsv_subscriber_example over UDP multicast 230.0.10.10 port 102"
-partner rsv_subscriber_example "rsv_publisher_example over UDP multicast 230.0.10.10 port 102"
-rule rsv_publisher_example pub lacks "Failed to create SV publisher"
-rule rsv_publisher_example sub has "svID=("
-rule rsv_subscriber_example sub has "Received SV message:"
-rule rsv_subscriber_example sub hasre "smpCnt: [0-9]+"
-rule rsv_subscriber_example sub hasre "DATA\[0\]: [0-9]"
-rule rsv_subscriber_example sub lacks "Failed to start SV subscriber"
-start sub ./rsv_subscriber_example
+stage r_sv_publisher_example r_sv_subscriber_example
+partner r_sv_publisher_example "r_sv_subscriber_example over UDP multicast 230.0.10.10 port 102"
+partner r_sv_subscriber_example "r_sv_publisher_example over UDP multicast 230.0.10.10 port 102"
+rule r_sv_publisher_example pub lacks "Failed to create SV publisher"
+rule r_sv_publisher_example sub has "svID=("
+rule r_sv_subscriber_example sub has "Received SV message:"
+rule r_sv_subscriber_example sub hasre "smpCnt: [0-9]+"
+rule r_sv_subscriber_example sub hasre "DATA\[0\]: [0-9]"
+rule r_sv_subscriber_example sub lacks "Failed to start SV subscriber"
+start sub ./r_sv_subscriber_example
 sleep 1
-run pub 4 ./rsv_publisher_example
+run pub 4 ./r_sv_publisher_example
 sleep 0.5
 stopall; judge
 fi
