@@ -1,0 +1,448 @@
+{
+ "generated": "2026-12-13T13:49:39+01:00",
+ "target": {
+  "uname": "QNX localhost 8.0.0 2026/06/05-16:21:14EDT AWS_Graviton3_c7g.xlarge aarch64le"
+ },
+ "what": "The hot standby pair with no fault and no kill under a fixed CPU load, once per standby configuration. Nothing dies, so every takeover is a false one. Plan: docs/notes/hardware.md, run 10.",
+ "timing_note": "Measured on hardware. lag is in samples (250 us each) behind the standby's own count.",
+ "runs": [
+  {
+   "config": "H20",
+   "what": "heartbeat only, 20 ms window",
+   "relay_args": "-W0 -H 8,20",
+   "started": true,
+   "seconds": 300,
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 3 -b 2,5,10,20,30 -P 100 -t 300",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 300"
+   ],
+   "load_output": [
+    "gt-load: priority 63, cpu 3, 3000 bursts of 2,5,10,20,30 ms every 100 ms, longest 30.0 ms",
+    "gt-load: priority 61, cpu 0, 3000 bursts of 50 ms every 100 ms, longest 50.0 ms"
+   ],
+   "same_processes": true,
+   "false_takeovers": 510,
+   "stepdowns": 510,
+   "both_active_at_end": false,
+   "worst_lag_samples": 81,
+   "before": {
+    "a": {
+     "pid": 609157142,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "hb_ms": 20,
+     "hb_miss": 8,
+     "death_notice": 0,
+     "lag_max": 0,
+     "hb_rx": 0,
+     "last_takeover": {
+      "reason": "no_active_peer",
+      "detect_mono_ns": 6481393636151,
+      "goose_mono_ns": 6481393654179,
+      "detect_to_goose_us": 18.0,
+      "trip": 0,
+      "age_ms": 9815.1
+     },
+     "sv_lost": 0,
+     "sv_holds": 0
+    },
+    "b": {
+     "pid": 609169436,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "hb_ms": 20,
+     "hb_miss": 8,
+     "death_notice": 0,
+     "lag_max": 4,
+     "hb_rx": 9713,
+     "last_takeover": null,
+     "sv_lost": 0,
+     "sv_holds": 0
+    },
+    "plant": {
+     "samples": 39696,
+     "skipped": 0,
+     "late_samples": 0,
+     "max_late_us": 156.4
+    }
+   },
+   "after": {
+    "a": {
+     "pid": 609157142,
+     "role": "active",
+     "takeovers": 256,
+     "stepdowns": 255,
+     "hb_ms": 20,
+     "hb_miss": 8,
+     "death_notice": 0,
+     "lag_max": 4,
+     "hb_rx": 12858,
+     "last_takeover": {
+      "reason": "peer_silent",
+      "detect_mono_ns": 6592129134237,
+      "goose_mono_ns": 6592129174540,
+      "detect_to_goose_us": 40.3,
+      "trip": 0,
+      "age_ms": 203068.0
+     },
+     "sv_lost": 0,
+     "sv_holds": 0
+    },
+    "b": {
+     "pid": 609169436,
+     "role": "standby",
+     "takeovers": 255,
+     "stepdowns": 255,
+     "hb_ms": 20,
+     "hb_miss": 8,
+     "death_notice": 0,
+     "lag_max": 81,
+     "hb_rx": 93185,
+     "last_takeover": {
+      "reason": "peer_silent",
+      "detect_mono_ns": 6592118954470,
+      "goose_mono_ns": 6592119012598,
+      "detect_to_goose_us": 58.1,
+      "trip": 0,
+      "age_ms": 203080.7
+     },
+     "sv_lost": 0,
+     "sv_holds": 0
+    },
+    "plant": {
+     "samples": 1255650,
+     "skipped": 0,
+     "late_samples": 0,
+     "max_late_us": 156.4
+    }
+   }
+  },
+  {
+   "config": "H50",
+   "what": "heartbeat only, 50 ms window",
+   "relay_args": "-W0 -H 8,50",
+   "started": true,
+   "seconds": 300,
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 3 -b 2,5,10,20,30 -P 100 -t 300",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 300"
+   ],
+   "load_output": [
+    "gt-load: priority 63, cpu 3, 3000 bursts of 2,5,10,20,30 ms every 100 ms, longest 30.0 ms",
+    "gt-load: priority 61, cpu 0, 3000 bursts of 50 ms every 100 ms, longest 50.0 ms"
+   ],
+   "same_processes": true,
+   "false_takeovers": 0,
+   "stepdowns": 0,
+   "both_active_at_end": false,
+   "worst_lag_samples": 121,
+   "before": {
+    "a": {
+     "pid": 609460246,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "hb_ms": 50,
+     "hb_miss": 8,
+     "death_notice": 0,
+     "lag_max": 0,
+     "hb_rx": 0,
+     "last_takeover": {
+      "reason": "no_active_peer",
+      "detect_mono_ns": 6797451853317,
+      "goose_mono_ns": 6797451874752,
+      "detect_to_goose_us": 21.4,
+      "trip": 0,
+      "age_ms": 9803.6
+     },
+     "sv_lost": 0,
+     "sv_holds": 0
+    },
+    "b": {
+     "pid": 609472540,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "hb_ms": 50,
+     "hb_miss": 8,
+     "death_notice": 0,
+     "lag_max": 4,
+     "hb_rx": 9702,
+     "last_takeover": null,
+     "sv_lost": 0,
+     "sv_holds": 0
+    },
+    "plant": {
+     "samples": 39656,
+     "skipped": 0,
+     "late_samples": 0,
+     "max_late_us": 77.2
+    }
+   },
+   "after": {
+    "a": {
+     "pid": 609460246,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "hb_ms": 50,
+     "hb_miss": 8,
+     "death_notice": 0,
+     "lag_max": 0,
+     "hb_rx": 0,
+     "last_takeover": {
+      "reason": "no_active_peer",
+      "detect_mono_ns": 6797451853317,
+      "goose_mono_ns": 6797451874752,
+      "detect_to_goose_us": 21.4,
+      "trip": 0,
+      "age_ms": 313932.0
+     },
+     "sv_lost": 0,
+     "sv_holds": 0
+    },
+    "b": {
+     "pid": 609472540,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "hb_ms": 50,
+     "hb_miss": 8,
+     "death_notice": 0,
+     "lag_max": 121,
+     "hb_rx": 313830,
+     "last_takeover": null,
+     "sv_lost": 0,
+     "sv_holds": 0
+    },
+    "plant": {
+     "samples": 1256169,
+     "skipped": 0,
+     "late_samples": 0,
+     "max_late_us": 101.5
+    }
+   }
+  },
+  {
+   "config": "K20",
+   "what": "kernel death notice, heartbeat hang check 20 ms (as shipped)",
+   "relay_args": "",
+   "started": true,
+   "seconds": 300,
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 3 -b 2,5,10,20,30 -P 100 -t 300",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 300"
+   ],
+   "load_output": [
+    "gt-load: priority 63, cpu 3, 3000 bursts of 2,5,10,20,30 ms every 100 ms, longest 30.0 ms",
+    "gt-load: priority 61, cpu 0, 3000 bursts of 50 ms every 100 ms, longest 50.0 ms"
+   ],
+   "same_processes": true,
+   "false_takeovers": 510,
+   "stepdowns": 510,
+   "both_active_at_end": false,
+   "worst_lag_samples": 81,
+   "before": {
+    "a": {
+     "pid": 609763350,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "hb_ms": 20,
+     "hb_miss": 8,
+     "death_notice": 1,
+     "lag_max": 0,
+     "hb_rx": 0,
+     "last_takeover": {
+      "reason": "no_active_peer",
+      "detect_mono_ns": 7113566722330,
+      "goose_mono_ns": 7113566745757,
+      "detect_to_goose_us": 23.4,
+      "trip": 0,
+      "age_ms": 9879.2
+     },
+     "sv_lost": 0,
+     "sv_holds": 0
+    },
+    "b": {
+     "pid": 609775644,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "hb_ms": 20,
+     "hb_miss": 8,
+     "death_notice": 1,
+     "lag_max": 4,
+     "hb_rx": 9777,
+     "last_takeover": null,
+     "sv_lost": 0,
+     "sv_holds": 0
+    },
+    "plant": {
+     "samples": 39957,
+     "skipped": 0,
+     "late_samples": 0,
+     "max_late_us": 94.6
+    }
+   },
+   "after": {
+    "a": {
+     "pid": 609763350,
+     "role": "active",
+     "takeovers": 256,
+     "stepdowns": 255,
+     "hb_ms": 20,
+     "hb_miss": 8,
+     "death_notice": 1,
+     "lag_max": 4,
+     "hb_rx": 59359,
+     "last_takeover": {
+      "reason": "peer_silent",
+      "detect_mono_ns": 7273358146687,
+      "goose_mono_ns": 7273358182279,
+      "detect_to_goose_us": 35.6,
+      "trip": 0,
+      "age_ms": 154188.5
+     },
+     "sv_lost": 0,
+     "sv_holds": 0
+    },
+    "b": {
+     "pid": 609775644,
+     "role": "standby",
+     "takeovers": 255,
+     "stepdowns": 255,
+     "hb_ms": 20,
+     "hb_miss": 8,
+     "death_notice": 1,
+     "lag_max": 81,
+     "hb_rx": 95543,
+     "last_takeover": {
+      "reason": "peer_silent",
+      "detect_mono_ns": 7273348077633,
+      "goose_mono_ns": 7273348113244,
+      "detect_to_goose_us": 35.6,
+      "trip": 0,
+      "age_ms": 154201.1
+     },
+     "sv_lost": 0,
+     "sv_holds": 0
+    },
+    "plant": {
+     "samples": 1256360,
+     "skipped": 0,
+     "late_samples": 0,
+     "max_late_us": 178.2
+    }
+   }
+  },
+  {
+   "config": "K1000",
+   "what": "kernel death notice, heartbeat hang check 1 s",
+   "relay_args": "-H 8,1000",
+   "started": true,
+   "seconds": 300,
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 3 -b 2,5,10,20,30 -P 100 -t 300",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 300"
+   ],
+   "load_output": [
+    "gt-load: priority 63, cpu 3, 3000 bursts of 2,5,10,20,30 ms every 100 ms, longest 30.0 ms",
+    "gt-load: priority 61, cpu 0, 3000 bursts of 50 ms every 100 ms, longest 50.0 ms"
+   ],
+   "same_processes": true,
+   "false_takeovers": 0,
+   "stepdowns": 0,
+   "both_active_at_end": false,
+   "worst_lag_samples": 122,
+   "before": {
+    "a": {
+     "pid": 610185238,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "hb_ms": 1000,
+     "hb_miss": 8,
+     "death_notice": 1,
+     "lag_max": 0,
+     "hb_rx": 0,
+     "last_takeover": {
+      "reason": "no_active_peer",
+      "detect_mono_ns": 7430352785545,
+      "goose_mono_ns": 7430352798078,
+      "detect_to_goose_us": 12.5,
+      "trip": 0,
+      "age_ms": 9797.5
+     },
+     "sv_lost": 0,
+     "sv_holds": 0
+    },
+    "b": {
+     "pid": 610197532,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "hb_ms": 1000,
+     "hb_miss": 8,
+     "death_notice": 1,
+     "lag_max": 4,
+     "hb_rx": 9696,
+     "last_takeover": null,
+     "sv_lost": 0,
+     "sv_holds": 0
+    },
+    "plant": {
+     "samples": 39630,
+     "skipped": 0,
+     "late_samples": 0,
+     "max_late_us": 86.4
+    }
+   },
+   "after": {
+    "a": {
+     "pid": 610185238,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "hb_ms": 1000,
+     "hb_miss": 8,
+     "death_notice": 1,
+     "lag_max": 0,
+     "hb_rx": 0,
+     "last_takeover": {
+      "reason": "no_active_peer",
+      "detect_mono_ns": 7430352785545,
+      "goose_mono_ns": 7430352798078,
+      "detect_to_goose_us": 12.5,
+      "trip": 0,
+      "age_ms": 313812.0
+     },
+     "sv_lost": 0,
+     "sv_holds": 0
+    },
+    "b": {
+     "pid": 610197532,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "hb_ms": 1000,
+     "hb_miss": 8,
+     "death_notice": 1,
+     "lag_max": 122,
+     "hb_rx": 313710,
+     "last_takeover": null,
+     "sv_lost": 0,
+     "sv_holds": 0
+    },
+    "plant": {
+     "samples": 1255688,
+     "skipped": 0,
+     "late_samples": 0,
+     "max_late_us": 160.9
+    }
+   }
+  }
+ ]
+}

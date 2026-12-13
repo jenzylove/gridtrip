@@ -841,6 +841,38 @@ def c_hw_mms():
             ("through the tunnel: client at 127.0.0.1 (1 yes)", 1.0, 1.0 if d["target"].startswith("127.0.0.1:") else 0.0)]
 
 
+F_HW_LOAD = HW + "10-load.json"
+
+
+def c_hw_load():
+    row = hw_row(r"\d+ false takeovers against \d+, under load")
+    runs = {r["config"]: r for r in jload(F_HW_LOAD)["runs"]}
+    if not all(r["started"] and r["same_processes"] and r["seconds"] == 300 for r in runs.values()):
+        raise Missing("a load run did not start or a relay restarted")
+    t = text(README)
+    whyq = re.search(r"a 20 ms hang window took over falsely (\d+) times in (\d+) minutes, and a 50 ms one held but let an instant "
+                     r"fault burn ([\d.]+) ms longer.*?the hang check can sit at 1 s \((\d+) false takeovers", t, re.S)
+    if not whyq:
+        raise Missing("Why QNX load sentence not found")
+    return [("H20 false takeovers", rx(row, r"\*\*(\d+) false takeovers"), float(runs["H20"]["false_takeovers"])),
+            ("K20 false takeovers, same as H20", rx(row, r"\*\*(\d+) false takeovers"), float(runs["K20"]["false_takeovers"])),
+            ("stepdowns H20", rx(row, r"(\d+) stepdowns"), float(runs["H20"]["stepdowns"])),
+            ("stepdowns K20", rx(row, r"(\d+) stepdowns"), float(runs["K20"]["stepdowns"])),
+            ("both active at the end, any setting (0 no)", 0.0, float(any(r["both_active_at_end"] for r in runs.values()))),
+            ("H50 false takeovers", rx(row, r"50 ms heartbeat window: (\d+)"), float(runs["H50"]["false_takeovers"])),
+            ("K1000 false takeovers", rx(row, r"hang check at 1 s: (\d+)"), float(runs["K1000"]["false_takeovers"])),
+            ("worst lag samples", rx(row, r"worst lag seen was (\d+) samples"), float(max(r["worst_lag_samples"] for r in runs.values()))),
+            ("worst lag ms", rx(row, r"samples \(([\d.]+) ms\)"), max(r["worst_lag_samples"] for r in runs.values()) * 0.25),
+            ("K1000 hang window from its arguments ms", 1000.0, float(re.search(r"-H \d+,(\d+)", runs["K1000"]["relay_args"]).group(1))),
+            ("K20 as shipped: no -H, no -W0 (1 yes)", 1.0, 1.0 if runs["K20"]["relay_args"] == "" else 0.0),
+            ("Why QNX: 20 ms false takeovers", float(whyq.group(1)), float(runs["H20"]["false_takeovers"])),
+            ("Why QNX: minutes", float(whyq.group(2)) * 60, float(runs["H20"]["seconds"])),
+            ("Why QNX: extra instant fault ms", float(whyq.group(3)),
+             round(med([r["fault_to_clearing_open_ms"] for r in hw_stakes(F_HW_STK50, "E")]) -
+                   med([r["fault_to_clearing_open_ms"] for r in hw_stakes(F_HW_STK20, "D")]), 2)),
+            ("Why QNX: 1 s hang check false takeovers", float(whyq.group(4)), float(runs["K1000"]["false_takeovers"]))]
+
+
 def main():
     claim("standby: killed runs operate 403.75 ms, 10 of 10", F_STANDBY, c_standby_kill)
     claim("standby: the 10 no kill runs operate at the same time", F_STANDBY, c_standby_baseline)
@@ -877,6 +909,7 @@ def main():
     claim("Graviton3: 50 ms heartbeat window, instant fault duration and I squared t", F_HW_STK20 + " and " + F_HW_STK50, c_hw_hb50)
     claim("Graviton3: unit tests and the scenario suite on the target", F_HW_UNIT, c_hw_unit)
     claim("Graviton3: MMS through an ssh tunnel", F_HW_MMS, c_hw_mms)
+    claim("Graviton3: false takeovers under load, heartbeat windows and the kernel notice", F_HW_LOAD, c_hw_load)
     bad = RESULTS.count(False)
     print("\n%d claims checked, %d ok, %d mismatch" % (len(RESULTS), RESULTS.count(True), bad))
     if bad:

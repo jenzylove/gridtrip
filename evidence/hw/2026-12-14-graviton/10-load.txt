@@ -1,0 +1,24 @@
+GridTrip standby pair under load, 2026-12-13T13:49:39+01:00
+The hot standby pair with no fault and no kill under a fixed CPU load, once per standby configuration. Nothing dies, so every takeover is a false one. Plan: docs/notes/hardware.md, run 10.
+Measured on hardware. lag is in samples (250 us each) behind the standby's own count.
+
+H20    heartbeat only, 20 ms window (relay args '-W0 -H 8,20'), 300 s:
+   false takeovers 510, stepdowns 510, both active at end False, worst heartbeat lag 81 samples (20.25 ms), same processes True
+   load: gt-load: priority 63, cpu 3, 3000 bursts of 2,5,10,20,30 ms every 100 ms, longest 30.0 ms; gt-load: priority 61, cpu 0, 3000 bursts of 50 ms every 100 ms, longest 50.0 ms
+   last takeover: a {'reason': 'peer_silent', 'detect_mono_ns': 6592129134237, 'goose_mono_ns': 6592129174540, 'detect_to_goose_us': 40.3, 'trip': 0, 'age_ms': 203068.0}, b {'reason': 'peer_silent', 'detect_mono_ns': 6592118954470, 'goose_mono_ns': 6592119012598, 'detect_to_goose_us': 58.1, 'trip': 0, 'age_ms': 203080.7}
+   plant: {'samples': 1255650, 'skipped': 0, 'late_samples': 0, 'max_late_us': 156.4}
+H50    heartbeat only, 50 ms window (relay args '-W0 -H 8,50'), 300 s:
+   false takeovers 0, stepdowns 0, both active at end False, worst heartbeat lag 121 samples (30.25 ms), same processes True
+   load: gt-load: priority 63, cpu 3, 3000 bursts of 2,5,10,20,30 ms every 100 ms, longest 30.0 ms; gt-load: priority 61, cpu 0, 3000 bursts of 50 ms every 100 ms, longest 50.0 ms
+   last takeover: a {'reason': 'no_active_peer', 'detect_mono_ns': 6797451853317, 'goose_mono_ns': 6797451874752, 'detect_to_goose_us': 21.4, 'trip': 0, 'age_ms': 313932.0}, b None
+   plant: {'samples': 1256169, 'skipped': 0, 'late_samples': 0, 'max_late_us': 101.5}
+K20    kernel death notice, heartbeat hang check 20 ms (as shipped) (relay args ''), 300 s:
+   false takeovers 510, stepdowns 510, both active at end False, worst heartbeat lag 81 samples (20.25 ms), same processes True
+   load: gt-load: priority 63, cpu 3, 3000 bursts of 2,5,10,20,30 ms every 100 ms, longest 30.0 ms; gt-load: priority 61, cpu 0, 3000 bursts of 50 ms every 100 ms, longest 50.0 ms
+   last takeover: a {'reason': 'peer_silent', 'detect_mono_ns': 7273358146687, 'goose_mono_ns': 7273358182279, 'detect_to_goose_us': 35.6, 'trip': 0, 'age_ms': 154188.5}, b {'reason': 'peer_silent', 'detect_mono_ns': 7273348077633, 'goose_mono_ns': 7273348113244, 'detect_to_goose_us': 35.6, 'trip': 0, 'age_ms': 154201.1}
+   plant: {'samples': 1256360, 'skipped': 0, 'late_samples': 0, 'max_late_us': 178.2}
+K1000  kernel death notice, heartbeat hang check 1 s (relay args '-H 8,1000'), 300 s:
+   false takeovers 0, stepdowns 0, both active at end False, worst heartbeat lag 122 samples (30.5 ms), same processes True
+   load: gt-load: priority 63, cpu 3, 3000 bursts of 2,5,10,20,30 ms every 100 ms, longest 30.0 ms; gt-load: priority 61, cpu 0, 3000 bursts of 50 ms every 100 ms, longest 50.0 ms
+   last takeover: a {'reason': 'no_active_peer', 'detect_mono_ns': 7430352785545, 'goose_mono_ns': 7430352798078, 'detect_to_goose_us': 12.5, 'trip': 0, 'age_ms': 313812.0}, b None
+   plant: {'samples': 1255688, 'skipped': 0, 'late_samples': 0, 'max_late_us': 160.9}

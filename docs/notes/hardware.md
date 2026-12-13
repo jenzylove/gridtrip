@@ -58,6 +58,7 @@ Times are UTC on 13 December 2026. The step log written by the run scripts: [run
 | 8. MMS through an ssh tunnel | 11:43 | pass | 2026-12-13-mms-ssh-tunnel.json, .txt |
 | 9, rerun of test_comtrade with TMPDIR | 12:00 | not run: ssh timed out (below) | runlog.txt |
 | 9, rerun of test_comtrade with TMPDIR, access back | 12:28 | 138 checks, 0 failed | 09-unit-tests-on-target.txt |
+| 10. False takeovers under load, H20 H50 K20 K1000, 300 s each | 12:29 | measured (below) | 10-load.json, .txt |
 
 **Lost access at about 12:00.** The owner's public address changed from 102.89.75.221 to 102.89.75.194, and the instance's security group admits only the old one, so ssh timed out from then on. The instance itself was not touched. Runs 7 (port matrix) and 10 (false takeovers under load) and the test_comtrade rerun waited for access, which came back at about 12:27 once the security group admitted the new address.
 
@@ -86,5 +87,16 @@ The GOOSE hop alone (breaker read minus relay send returned) came out negative a
 **8. MMS through an ssh tunnel: pass.** 9 logical nodes, 47 data objects, write refused, trip report received.
 
 **9. Unit tests on the target.** relay 1142, grid model 135, GOOSE authentication 51, phasors 16 checks, all pass; 207 scenarios: 194 pass, 0 fail, 13 not judged. test_comtrade failed at start: /tmp on this image is a link to /dev/shmem, where it cannot make its temp directory. Rerun with TMPDIR on /data: 138 checks, 0 failed. So all five test programs pass on the target, 1,482 checks.
+
+**10. False takeovers under load.** Same load for every setting (priority 63 bursts of 2, 5, 10, 20, 30 ms every 100 ms on the active relay's CPU 3; priority 61, 50 ms of every 100 ms on CPU 0), 300 s each, no fault, no kill, plant 0 skipped throughout:
+
+| Setting | False takeovers | Stepdowns | Both active at the end | Worst lag |
+|---|---|---|---|---|
+| H20 heartbeat only, 20 ms | 510 | 510 | no | 81 samples (20.25 ms) |
+| H50 heartbeat only, 50 ms | 0 | 0 | no | 121 samples (30.25 ms) |
+| K20 kernel notice, 20 ms hang check (as shipped) | 510 | 510 | no | 81 samples (20.25 ms) |
+| K1000 kernel notice, 1 s hang check | 0 | 0 | no | 122 samples (30.5 ms) |
+
+As expected before the run: the hang check, not the death detection, decides false takeovers, and any window shorter than the longest stall (30 ms here) fires. In H20 and K20 the last takeover came about 100 s into the 5 minutes; the log does not say why they stopped, and the count is what was measured. The worst lag where a takeover fired is capped by the window (lag tracking restarts at each takeover). What the kernel notice gives: K1000 had 0 false takeovers and still detects a death in 0.05 ms (run 5a), where a heartbeat only pair must pick a window: 20 ms gave 510 false takeovers here, 50 ms gave none but cleared an instant fault 30.75 ms later (run 11). The shipped default (`-H 8,20` beside the kernel notice) took over falsely as often as heartbeat only; on a loaded box the hang check should be set long.
 
 **11. Instant fault duration (from 5a and 5b).** With the 20 ms window there is no difference: the heartbeat standby took over 20 ms after the kill, before the 50 element's decision (14.5 ms after inception; the kill lands up to one cycle before the inception), so D and E both cleared at 54.75 ms. With the 50 ms window the instant fault cleared a median 85.5 ms after inception against 54.75 ms with the kernel notice: fault current flowed 30.75 ms longer, which at the 1,541 A R2 measured at its trip is about 73,000 A²s more per phase. The timed fault (300.5 ms either way) is not affected by either window.
