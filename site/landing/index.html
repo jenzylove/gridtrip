@@ -158,25 +158,25 @@
     </figure>
   </div>
 
-  <p class="ba-cap reveal">Now a fault so heavy it needs an instant trip. How fast does the standby learn the relay died, and can a busy CPU fool it?</p>
+  <p class="ba-cap reveal">Now a fault so heavy it needs an instant trip, while a busy program hogs the relay&rsquo;s CPU. How fast does the standby learn the relay died, and does the load fool it?</p>
   <div class="ba-row">
-    <figure class="fd reveal done" data-t="85.5" data-open="q2" data-case="E50">
+    <figure class="fd reveal done" data-t="76.25" data-open="q2" data-case="H50L">
       <figcaption class="fd-tag">Heartbeats only</figcaption>
       <div class="fd-art" aria-hidden="true"></div>
-      <p class="fd-big"><b class="fd-clock">85.5</b> ms</p>
+      <p class="fd-big"><b class="fd-clock">76.25</b> ms</p>
       <p class="fd-time">from the fault to the breaker opening</p>
-      <p class="fd-say">Under load, a 20&nbsp;ms heartbeat window took over by mistake 510 times in 5 minutes. A 50&nbsp;ms window holds, but the fault burns 30.75&nbsp;ms longer.</p>
+      <p class="fd-say">A 20&nbsp;ms heartbeat window took over by mistake 807 times in these runs. A 50&nbsp;ms window holds, but the fault burns 21.5&nbsp;ms longer.</p>
     </figure>
-    <figure class="fd fd-on reveal done" data-t="54.75" data-open="q2" data-case="D">
+    <figure class="fd fd-on reveal done" data-t="54.75" data-open="q2" data-case="K100L">
       <figcaption class="fd-tag">QNX kernel notice</figcaption>
       <div class="fd-art" aria-hidden="true"></div>
       <p class="fd-big"><b class="fd-clock">54.75</b> ms</p>
       <p class="fd-time">from the fault to the breaker opening</p>
-      <p class="fd-say">The QNX kernel tells the standby in 0.05&nbsp;ms that the relay died. So its hang check can be set to 1&nbsp;s: 0 mistaken takeovers under the same load.</p>
+      <p class="fd-say">The QNX kernel tells the standby in 0.04&nbsp;ms that the relay died. Its hang check sits at 100&nbsp;ms: 0 mistaken takeovers in the same runs.</p>
     </figure>
   </div>
 
-  <p class="src-note ba-note reveal">Measured on QNX OS 8.0.5 on AWS Graviton3, 13 December 2026. Homes are illustrative: 1,000 for each half of the model line. Each time is the median of 10 runs, from the fault to the clearing breaker opening, on the relays' own clock. The mistaken takeovers come from separate runs with no fault: 5 minutes per setting under a fixed CPU load. <a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/hw/2026-12-14-graviton/05-stakes-hb20.txt">20&nbsp;ms window runs</a> <a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/hw/2026-12-14-graviton/05-stakes-hb50.txt">50&nbsp;ms window runs</a> <a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/hw/2026-12-14-graviton/10-load.txt">Load runs</a></p>
+  <p class="src-note ba-note reveal">Measured on QNX OS 8.0.5 on AWS Graviton3, 13 December 2026. Homes are illustrative: 1,000 for each half of the model line. Each time is the median of 10 runs, from the fault to the clearing breaker opening, on the relays&rsquo; own clock. The first pair ran with no load. The second pair ran under a CPU load, bursts of 2 to 30&nbsp;ms at the relay&rsquo;s own priority on its CPU, and the mistaken takeovers were counted in the same runs, in 10&nbsp;s of loaded quiet before each of the 20 faults per setting. A relay that hangs instead of dying is not reported by the kernel: the 100&nbsp;ms hang check replaces it, and the instant fault then cleared at 128.88&nbsp;ms; with a 1&nbsp;s hang check the whole line went dark. <a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/hw/2026-12-14-graviton/05-stakes-hb20.txt">No load runs</a> <a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/hw/2026-12-14-graviton/13-stakes-load-kill.txt">Killed under load</a> <a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/hw/2026-12-14-graviton/14-stakes-load-hang.txt">Hung under load</a></p>
 </section>
 
 <!-- ============================================================ PROOF STRIP -->
@@ -328,7 +328,7 @@
   </header>
   <div class="pairs">
     <div class="pair reveal"><span>The kernel decides which program may talk to which.</span><span>A hijacked web panel has no channel to the breakers, the relays or the signing key. Settings and breaker control need permissions of GridTrip's own, and the panel is capped below the relay's priority. 23 of 24 attacks refused.</span></div>
-    <div class="pair reveal"><span>The kernel tells the standby the moment a relay dies.</span><span>No timeout to wait out. On real hardware the standby knew in 0.05 ms; a 20 ms heartbeat took 19.66 ms. Under CPU load that 20 ms window took over by mistake 510 times in 5 minutes. With the kernel notice the hang check can be set to 1 s: 0 mistakes, and a death is still seen in 0.05 ms. As shipped it keeps 20 ms, so set it long on a busy box. Linux can give a death notice too. On QNX it is how programs already talk.</span></div>
+    <div class="pair reveal"><span>The kernel tells the standby the moment a relay dies.</span><span>No timeout to wait out. On real hardware the standby knew in 0.05 ms; a 20 ms heartbeat took 19.66 ms. Under CPU load that 20 ms window took over by mistake 510 times in 5 minutes. With the kernel notice the hang check sits at 100 ms: 0 mistakes under the same load, and a death is still seen in 0.04 ms. A relay that hangs alive is caught by that check, not the kernel. Linux can give a death notice too. On QNX it is how programs already talk.</span></div>
     <div class="pair reveal"><span>Every part is its own program, and each can be read like a file.</span><span>A crash in one cannot corrupt the others' memory, and anyone can check the relay with <code>cat</code>.</span></div>
   </div>
 </section>

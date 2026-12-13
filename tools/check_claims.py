@@ -782,6 +782,74 @@ def c_hw_mms():
 
 
 F_HW_LOAD = HW + "10-load.json"
+F_HW_LKILL = HW + "13-stakes-load-kill.json"
+F_HW_LHANG = HW + "14-stakes-load-hang.json"
+F_HW_PLACE = HW + "15-load-placement.json"
+F_RELAY_C = "src/qnx/relay/gt_relay.c"
+
+
+def hw_lruns(f, cfg, fault=None):
+    return [r for r in jload(f)["runs"] if r["config"] == cfg and (fault is None or r["fault"] == fault) and r["started"]]
+
+
+def lwin(f, cfg):
+    return float(re.search(r"-H \d+,(\d+)", jload(f)["configs"][cfg]["GT_RELAY2_ARGS"]).group(1))
+
+
+def relay_default_hb_ms():
+    return float(re.search(r"#define HB_MS_WATCH (\d+)", text(F_RELAY_C)).group(1))
+
+
+def c_hw_underload():
+    """README rows for runs 13 to 15 and the shipped default, against the files and the code."""
+    t = text(README)
+    out = []
+    pl = {r["config"]: r for r in jload(F_HW_PLACE)["runs"]}
+    row = hw_row(r"\d+ false takeovers against \d+, under load")
+    out += [("placement: false takeovers, every setting", rx(row, r"(\d+) false takeovers with 20 ms, 100 ms and 1 s"),
+             float(sum(r["false_takeovers"] for r in pl.values()))),
+            ("placement: worst lag samples", rx(row, r"worst lag (\d+) samples"), float(max(r["worst_lag_samples"] for r in pl.values()))),
+            ("placement: bursts at priority 50 on the relay CPU (1 yes)", 1.0, 1.0 if all("-p 50 -c 3" in r["loads"][0] and "-p 63 -c 0" in r["loads"][1] for r in pl.values()) else 0.0)]
+    row = hw_row(r"[\d.]+ ms and 0 false takeovers, killed under load")
+    K = hw_lruns(F_HW_LKILL, "K100")
+    KK = hw_lruns(F_HW_LKILL, "K1000") + K
+    out += [("killed: K100 median takeover ms", rx(row, r"\*\*([\d.]+) ms and"), med([r["act_to_takeover_ms"] for r in K])),
+            ("killed: K100 timed fault ms, every run", rx(row, r"timed fault cleared at ([\d.]+) ms"),
+             float({r["fault_to_clearing_open_ms"] for r in K if r["fault"] == "T"}.pop()) if len({r["fault_to_clearing_open_ms"] for r in K if r["fault"] == "T"}) == 1 else -1.0),
+            ("killed: K100 instant fault ms, every run", rx(row, r"the instant one at ([\d.]+) ms"),
+             float({r["fault_to_clearing_open_ms"] for r in K if r["fault"] == "I"}.pop()) if len({r["fault_to_clearing_open_ms"] for r in K if r["fault"] == "I"}) == 1 else -1.0),
+            ("killed: K100 false takeovers", rx(row, r"took over falsely (\d+) times in"), float(sum(r["false_takeovers_quiet"] for r in K))),
+            ("killed: K100 loaded quiet seconds", rx(row, r"times in (\d+) s\."), float(sum(r["quiet_window_s"] for r in K))),
+            ("killed: kernel notice runs over 1 ms", rx(row, r"(\d+) of the \d+ kernel notice runs"), float(sum(1 for r in KK if r["act_to_takeover_ms"] > 1))),
+            ("killed: kernel notice runs", rx(row, r"\d+ of the (\d+) kernel notice runs"), float(len(KK))),
+            ("killed: slowest kernel notice ms", rx(row, r"the slowest ([\d.]+) ms"), max(r["act_to_takeover_ms"] for r in KK)),
+            ("killed: H20 role swaps", rx(row, r"swapped roles (\d+) times"), float(sum(r["false_takeovers_quiet"] for r in hw_lruns(F_HW_LKILL, "H20")))),
+            ("killed: H50 instant median ms", rx(row, r"cleared a median ([\d.]+) ms after inception"),
+             med([r["fault_to_clearing_open_ms"] for r in hw_lruns(F_HW_LKILL, "H50", "I")]))]
+    row = hw_row(r"A hung relay: replaced in \d+ ms, not 1 s")
+    H = lambda c, f=None: hw_lruns(F_HW_LHANG, c, f)
+    out += [("hang: K1000 runs with 2,000 dark", rx(row, r"went dark in (\d+) of"), float(sum(1 for r in H("K1000") if r["homes"]["dark"] == 2000))),
+            ("hang: K1000 runs", rx(row, r"went dark in \d+ of (\d+) runs"), float(len(H("K1000")))),
+            ("hang: K1000 timed Q1 ms", rx(row, r"Q1 open at ([\d.]+) ms on the timed"), med([r["fault_to_clearing_open_ms"] for r in H("K1000", "T")])),
+            ("hang: K1000 instant Q1 ms", rx(row, r"([\d.]+) ms on the instant one"), med([r["fault_to_clearing_open_ms"] for r in H("K1000", "I")])),
+            ("hang: K1000 cleared by Q1 every run (1 yes)", 1.0, 1.0 if all(r["clearing_breaker"] == "Q1" for r in H("K1000")) else 0.0),
+            ("hang: K100 timed ms", rx(row, r"With 100 ms the timed fault cleared at ([\d.]+) ms"), med([r["fault_to_clearing_open_ms"] for r in H("K100", "T")])),
+            ("hang: K100 instant ms", rx(row, r"the instant one a median ([\d.]+) ms"), med([r["fault_to_clearing_open_ms"] for r in H("K100", "I")])),
+            ("hang: K100 extra against killed ms", rx(row, r"([\d.]+) ms later than for a killed relay"),
+             round(med([r["fault_to_clearing_open_ms"] for r in H("K100", "I")]) - med([r["fault_to_clearing_open_ms"] for r in hw_lruns(F_HW_LKILL, "K100", "I")]), 2)),
+            ("hang: K100 false takeovers", 0.0, float(sum(r["false_takeovers_quiet"] for r in H("K100")))),
+            ("hang: H20 instant ms", rx(row, r"fastest on a hang \(([\d.]+) ms\)"), med([r["fault_to_clearing_open_ms"] for r in H("H20", "I")])),
+            ("hang: H20 false takeovers", rx(row, r"took over falsely ([\d,]+) times in 200 s"), float(sum(r["false_takeovers_quiet"] for r in H("H20")))),
+            ("hang: H50 instant ms", rx(row, r"with 50 ms, ([\d.]+) ms and"), med([r["fault_to_clearing_open_ms"] for r in H("H50", "I")])),
+            ("shipped default with the kernel notice ms", rx(row, r"now defaults to (\d+) ms"), relay_default_hb_ms()),
+            ("shipped default with -W0 ms", 20.0, float(re.search(r"#define HB_MS_NO_WATCH (\d+)", text(F_RELAY_C)).group(1)))]
+    m = re.search(r"So the hang check beside the kernel notice now defaults to (\d+) ms \(a frozen relay then costs the instant fault ([\d.]+) ms\)", t)
+    if not m:
+        raise Missing("Why QNX default sentence not found")
+    out += [("Why QNX: default ms", float(m.group(1)), relay_default_hb_ms()),
+            ("Why QNX: frozen relay extra ms", float(m.group(2)),
+             round(med([r["fault_to_clearing_open_ms"] for r in H("K100", "I")]) - med([r["fault_to_clearing_open_ms"] for r in hw_lruns(F_HW_LKILL, "K100", "I")]), 2))]
+    return out
 
 
 def c_hw_load():
@@ -791,7 +859,7 @@ def c_hw_load():
         raise Missing("a load run did not start or a relay restarted")
     t = text(README)
     whyq = re.search(r"a 20 ms hang window took over falsely (\d+) times in (\d+) minutes, and a 50 ms one held but let an instant "
-                     r"fault burn ([\d.]+) ms longer.*?the hang check can sit at 1 s \((\d+) false takeovers", t, re.S)
+                     r"fault burn ([\d.]+) ms longer", t, re.S)
     if not whyq:
         raise Missing("Why QNX load sentence not found")
     return [("H20 false takeovers", rx(row, r"\*\*(\d+) false takeovers"), float(runs["H20"]["false_takeovers"])),
@@ -804,13 +872,13 @@ def c_hw_load():
             ("worst lag samples", rx(row, r"worst lag seen was (\d+) samples"), float(max(r["worst_lag_samples"] for r in runs.values()))),
             ("worst lag ms", rx(row, r"samples \(([\d.]+) ms\)"), max(r["worst_lag_samples"] for r in runs.values()) * 0.25),
             ("K1000 hang window from its arguments ms", 1000.0, float(re.search(r"-H \d+,(\d+)", runs["K1000"]["relay_args"]).group(1))),
-            ("K20 as shipped: no -H, no -W0 (1 yes)", 1.0, 1.0 if runs["K20"]["relay_args"] == "" else 0.0),
+            ("K20 then the default: no -H, no -W0 (1 yes)", 1.0, 1.0 if runs["K20"]["relay_args"] == "" else 0.0),
             ("Why QNX: 20 ms false takeovers", float(whyq.group(1)), float(runs["H20"]["false_takeovers"])),
             ("Why QNX: minutes", float(whyq.group(2)) * 60, float(runs["H20"]["seconds"])),
             ("Why QNX: extra instant fault ms", float(whyq.group(3)),
              round(med([r["fault_to_clearing_open_ms"] for r in hw_stakes(F_HW_STK50, "E")]) -
                    med([r["fault_to_clearing_open_ms"] for r in hw_stakes(F_HW_STK20, "D")]), 2)),
-            ("Why QNX: 1 s hang check false takeovers", float(whyq.group(4)), float(runs["K1000"]["false_takeovers"]))]
+            ]
 
 
 def c_hw_landing():
@@ -837,8 +905,8 @@ def c_hw_landing():
     out = []
     # before and after: case B and A from the 20 ms run, D from the 20 ms run, E from the 50 ms run
     for case, f, c, breaker in (("B", F_HW_STK20, "B", "q1"), ("A", F_HW_STK20, "A", "q2"),
-                                ("E50", F_HW_STK50, "E", "q2"), ("D", F_HW_STK20, "D", "q2")):
-        rs = hw_stakes(f, c)
+                                ("H50L", F_HW_LKILL, "H50 I", "q2"), ("K100L", F_HW_LKILL, "K100 I", "q2")):
+        rs = hw_stakes(f, c) if f != F_HW_LKILL else hw_lruns(f, *c.split())
         m = fig(case)
         body = m.group(3)
         median = med([r["fault_to_clearing_open_ms"] for r in rs])
@@ -848,50 +916,59 @@ def c_hw_landing():
         want = "Q1" if breaker == "q1" else "Q2"
         out.append(("panel %s breaker drawn open cleared every run (1 yes)" % case, 1.0,
                     1.0 if m.group(2) == breaker and all(r["clearing_breaker"] == want for r in rs) else 0.0))
-        out.append(("panel %s all runs as expected (1 yes)" % case, 1.0, 1.0 if all(r["as_expected"] for r in rs) else 0.0))
+        if f != F_HW_LKILL:
+            out.append(("panel %s all runs as expected (1 yes)" % case, 1.0, 1.0 if all(r["as_expected"] for r in rs) else 0.0))
+        else:
+            out.append(("panel %s: 10 runs, each 1,000 homes dark (1 yes)" % case, 1.0,
+                        1.0 if len(rs) == 10 and all(r["homes"]["dark"] == 1000 for r in rs) else 0.0))
         big = re.search(r'<p class="fd-big"><b>([\d,]+)</b> homes dark', body)
         if big:
             n = int(big.group(1).replace(",", ""))
             out.append(("panel %s homes dark %d, in every run" % (case, n), float(len(rs)),
                         float(sum(1 for r in rs if r["homes"]["dark"] == n))))
     load = {r["config"]: r for r in jload(F_HW_LOAD)["runs"]}
-    E50, D = hw_stakes(F_HW_STK50, "E"), hw_stakes(F_HW_STK20, "D")
-    e = fig("E50").group(3)
-    m = need(r"a (\d+)&nbsp;ms heartbeat window took over by mistake (\d+) times in (\d+) minutes\. A (\d+)&nbsp;ms window holds, but the fault burns ([\d.]+)&nbsp;ms longer", e)
-    out += [("panel E50: short window ms", float(m.group(1)), float(re.search(r"-H \d+,(\d+)", load["H20"]["relay_args"]).group(1))),
-            ("panel E50: false takeovers at 20 ms", float(m.group(2)), float(load["H20"]["false_takeovers"])),
-            ("panel E50: minutes", float(m.group(3)) * 60, float(load["H20"]["seconds"])),
-            ("panel E50: window of the panel's runs ms", float(m.group(4)), float(re.search(r"-H \d+,(\d+)", " ".join(jload(F_HW_STK50)["configs"]["pair_hb"]["processes"])).group(1))),
-            ("panel E50: 50 ms window holds under load (false takeovers)", 0.0, float(load["H50"]["false_takeovers"])),
-            ("panel E50: extra ms against the kernel notice", float(m.group(5)),
-             round(med([r["fault_to_clearing_open_ms"] for r in E50]) - med([r["fault_to_clearing_open_ms"] for r in D]), 2))]
-    d = fig("D").group(3)
-    m = need(r"tells the standby in ([\d.]+)&nbsp;ms that the relay died\. So its hang check can be set to (\d+)&nbsp;s: (\d+) mistaken takeovers", d)
-    out += [("panel D: kernel notice kill to takeover median ms", float(m.group(1)), med([r["kill_to_takeover_ms_emulated"] for r in D])),
-            ("panel D: every takeover was the kernel's death notice (1 yes)", 1.0,
-             1.0 if all(r["takeover"]["reason"] == "peer_died" for r in D) else 0.0),
-            ("panel D: hang check s", float(m.group(2)) * 1000, float(re.search(r"-H \d+,(\d+)", load["K1000"]["relay_args"]).group(1))),
-            ("panel D: false takeovers with it", float(m.group(3)), float(load["K1000"]["false_takeovers"]))]
+    H50, K100, H20 = hw_lruns(F_HW_LKILL, "H50", "I"), hw_lruns(F_HW_LKILL, "K100", "I"), hw_lruns(F_HW_LKILL, "H20")
+    e = fig("H50L").group(3)
+    m = need(r"A (\d+)&nbsp;ms heartbeat window took over by mistake (\d+) times in these runs\. A (\d+)&nbsp;ms window holds, but the fault burns ([\d.]+)&nbsp;ms longer", e)
+    out += [("panel H50L: short window ms", float(m.group(1)), lwin(F_HW_LKILL, "H20")),
+            ("panel H50L: false takeovers at 20 ms in the same runs", float(m.group(2)), float(sum(r["false_takeovers_quiet"] for r in H20))),
+            ("panel H50L: window of the panel's runs ms", float(m.group(3)), lwin(F_HW_LKILL, "H50")),
+            ("panel H50L: 50 ms window holds (false takeovers in its runs)", 0.0, float(sum(r["false_takeovers_quiet"] for r in hw_lruns(F_HW_LKILL, "H50")))),
+            ("panel H50L: extra ms against the kernel notice", float(m.group(4)),
+             round(med([r["fault_to_clearing_open_ms"] for r in H50]) - med([r["fault_to_clearing_open_ms"] for r in K100]), 2))]
+    d = fig("K100L").group(3)
+    m = need(r"tells the standby in ([\d.]+)&nbsp;ms that the relay died\. Its hang check sits at (\d+)&nbsp;ms: (\d+) mistaken takeovers in the same runs", d)
+    out += [("panel K100L: kill to takeover median ms", float(m.group(1)), med([r["act_to_takeover_ms"] for r in K100])),
+            ("panel K100L: every takeover the kernel's death notice (1 yes)", 1.0,
+             1.0 if all(r["takeover"]["reason"] == "peer_died" for r in K100) else 0.0),
+            ("panel K100L: hang check ms", float(m.group(2)), lwin(F_HW_LKILL, "K100")),
+            ("panel K100L: hang check is the shipped default", float(m.group(2)), relay_default_hb_ms()),
+            ("panel K100L: false takeovers in its configuration's runs", float(m.group(3)),
+             float(sum(r["false_takeovers_quiet"] for r in hw_lruns(F_HW_LKILL, "K100"))))]
+    m = need(r"the 100&nbsp;ms hang check replaces it, and the instant fault then cleared at ([\d.]+)&nbsp;ms; with a 1&nbsp;s hang check the whole line went dark")
+    out += [("note: hung relay, instant fault, 100 ms hang check ms", float(m.group(1)),
+             med([r["fault_to_clearing_open_ms"] for r in hw_lruns(F_HW_LHANG, "K100", "I")])),
+            ("note: 1 s hang check on a hang, 2,000 homes dark in every run (1 yes)", 1.0,
+             1.0 if all(r["homes"]["dark"] == 2000 for r in hw_lruns(F_HW_LHANG, "K1000")) else 0.0)]
     m = need(r"Homes are illustrative: ([\d,]+) for each half of the model line\. Each time is the median of (\d+) runs")
     allr = [r for c in "ABCDE" for r in hw_stakes(F_HW_STK20, c)] + [r for c in "CE" for r in hw_stakes(F_HW_STK50, c)]
     halves = {r["homes"]["before_q2"] for r in allr} | {r["homes"]["beyond_q2"] for r in allr}
     out += [("homes per half of the line", float(m.group(1).replace(",", "")), float(halves.pop()) if len(halves) == 1 else -1.0),
-            ("runs per panel", float(m.group(2)), float(min(len(hw_stakes(F_HW_STK20, c)) for c in "ABD") if len(E50) == 10 else -1))]
+            ("runs per panel", float(m.group(2)), float(min(len(hw_stakes(F_HW_STK20, c)) for c in "AB") if len(H50) == len(K100) == 10 else -1))]
     # Why QNX line
     A, C = hw_stakes(F_HW_STK20, "A"), hw_stakes(F_HW_STK20, "C")
     m = need(r"the standby knew in ([\d.]+) ms; a (\d+) ms heartbeat took ([\d.]+) ms\. Under CPU load that (\d+) ms window took over by mistake (\d+) times in (\d+) minutes\. "
-             r"With the kernel notice the hang check can be set to (\d+) s: (\d+) mistakes, and a death is still seen in ([\d.]+) ms\. As shipped it keeps (\d+) ms")
+             r"With the kernel notice the hang check sits at (\d+) ms: (\d+) mistakes under the same load, and a death is still seen in ([\d.]+) ms\.")
     out += [("Why QNX: kernel notice median ms", float(m.group(1)), med([r["kill_to_takeover_ms_emulated"] for r in A])),
             ("Why QNX: heartbeat window ms", float(m.group(2)), heartbeat_hw_ms()),
             ("Why QNX: heartbeat takeover median ms", float(m.group(3)), med([r["kill_to_takeover_ms_emulated"] for r in C])),
             ("Why QNX: load window ms", float(m.group(4)), float(re.search(r"-H \d+,(\d+)", load["H20"]["relay_args"]).group(1))),
             ("Why QNX: false takeovers", float(m.group(5)), float(load["H20"]["false_takeovers"])),
             ("Why QNX: minutes", float(m.group(6)) * 60, float(load["H20"]["seconds"])),
-            ("Why QNX: long hang check s", float(m.group(7)) * 1000, float(re.search(r"-H \d+,(\d+)", load["K1000"]["relay_args"]).group(1))),
-            ("Why QNX: false takeovers with it", float(m.group(8)), float(load["K1000"]["false_takeovers"])),
-            ("Why QNX: death still seen ms", float(m.group(9)), med([r["kill_to_takeover_ms_emulated"] for r in A])),
-            ("Why QNX: as shipped hang check ms (default heartbeat window)", float(m.group(10)), heartbeat_hw_ms()),
-            ("Why QNX: as shipped also 510, same as heartbeat only", float(load["K20"]["false_takeovers"]), float(load["H20"]["false_takeovers"]))]
+            ("Why QNX: hang check ms, the shipped default", float(m.group(7)), relay_default_hb_ms()),
+            ("Why QNX: false takeovers with it under load", float(m.group(8)),
+             float(sum(r["false_takeovers_quiet"] for r in hw_lruns(F_HW_LKILL, "K100")))),
+            ("Why QNX: death seen under load median ms", float(m.group(9)), med([r["act_to_takeover_ms"] for r in hw_lruns(F_HW_LKILL, "K100")]))]
     # hardware band
     sg = jload(F_HW_LATS)["summary"]
     sb = jload(F_HW_STBY)["summary"]
@@ -993,6 +1070,7 @@ def main():
     claim("Graviton3: MMS through an ssh tunnel", F_HW_MMS, c_hw_mms)
     claim("Graviton3: port coverage on aarch64", F_HW_PORT + " and " + F_PORT, c_hw_port)
     claim("Graviton3: false takeovers under load, heartbeat windows and the kernel notice", F_HW_LOAD, c_hw_load)
+    claim("Graviton3: killed and hung under load, load placement, and the shipped hang check default", F_HW_LKILL, c_hw_underload)
     claim("Graviton3: landing hardware band, before and after, Why QNX and FAQ", HW, c_hw_landing)
     bad = RESULTS.count(False)
     print("\n%d claims checked, %d ok, %d mismatch" % (len(RESULTS), RESULTS.count(True), bad))
