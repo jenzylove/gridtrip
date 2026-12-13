@@ -74,6 +74,10 @@ if(CMAKE_SYSTEM_NAME STREQUAL "QNX")
     add_executable(gt-${p} ${_src})
     target_link_libraries(gt-${p} gtqnx)
   endforeach()
+  # gt-ied: the relay's IEC 61850 MMS server (read only), a process of its own
+  # that reads the relay and breaker nodes (src/qnx/ied/gt_ied.c)
+  add_executable(gt-ied ${CMAKE_SOURCE_DIR}/src/qnx/ied/gt_ied.c)
+  target_link_libraries(gt-ied gtqnx)
   # GOOSE authentication (src/qnx/common/gt_gauth.h): every GOOSE frame
   # libiec61850 sends passes through __wrap_Ethernet_sendPacket, which signs it.
   target_link_options(gt-relay PRIVATE -Wl,--wrap=Ethernet_sendPacket)
