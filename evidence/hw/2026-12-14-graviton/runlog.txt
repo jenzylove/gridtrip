@@ -7,3 +7,5 @@
 [2026-12-13T11:23:18Z] run 6: coordination, plant defaults
 [2026-12-13T11:24:10Z] exit 0
 [2026-12-13T11:24:12Z] run 5a: stakes, heartbeat window 8 samples for 20 ms, cases A to E, quiet baseline 300 s
+[2026-12-13T11:36:01Z] exit 0
+[2026-12-13T11:36:01Z] run 5b: stakes, heartbeat window 8 samples for 50 ms, cases C and E, quiet baseline 300 s

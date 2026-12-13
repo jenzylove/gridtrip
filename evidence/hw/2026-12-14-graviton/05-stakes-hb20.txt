@@ -1,0 +1,95 @@
+GridTrip stakes runs, 2026-12-13T12:36:00+01:00
+Fault to breaker open and operate times are model time (the sample clock). Kill to takeover and kill to first GOOSE are wall clock on CLOCK_MONOTONIC of the target, measured on hardware. Standby heartbeat window -H 8,20, gt-keep restart delay 2000 ms.
+
+Homes: 1,000 before Q2 and 1,000 beyond Q2 (illustrative, 2.5 kVA per home after diversity).
+
+Case A: R2 standby pair, kernel death notice, timed (51) fault (fault AG 0.75 0 0 perm)
+  as expected 10 of 10; tripped by {'R2 b': 5, 'R2 a': 5}; cleared by {'Q2': 10}
+  homes dark {'1000': 10}
+  fault to clearing breaker open (model time): median 300.5 ms, 300.5 to 300.5
+  kill to takeover (emulated): median 0.05 ms, 0.04 to 0.09
+  R2 standby decision (model time): {'n': 10, 'min': 260.25, 'max': 260.25, 'mean': 260.25, 'median': 260.25}
+  runs with a measurement hold in a relay: 0
+
+Case B: R2 with no standby, timed (51) fault (fault AG 0.75 0 0 perm)
+  as expected 10 of 10; tripped by {'R1': 10}; cleared by {'Q1': 10}
+  homes dark {'2000': 10}
+  fault to clearing breaker open (model time): median 897.62 ms, 897.5 to 897.75
+  R1 operate (model time): {'n': 10, 'min': 857.25, 'max': 857.5, 'mean': 857.38, 'median': 857.38}
+  runs with a measurement hold in a relay: 0
+
+Case C: R2 standby pair, heartbeat only, timed (51) fault (fault AG 0.75 0 0 perm)
+  as expected 10 of 10; tripped by {'R2 b': 5, 'R2 a': 5}; cleared by {'Q2': 10}
+  homes dark {'1000': 10}
+  fault to clearing breaker open (model time): median 300.5 ms, 300.5 to 300.5
+  kill to takeover (emulated): median 19.66 ms, 19.43 to 20.49
+  R2 standby decision (model time): {'n': 10, 'min': 260.25, 'max': 260.25, 'mean': 260.25, 'median': 260.25}
+  runs with a measurement hold in a relay: 0
+
+Case D: R2 standby pair, kernel death notice, instant (50) fault (fault 3PH 0.6 0 0 perm)
+  as expected 10 of 10; tripped by {'R2 b': 5, 'R2 a': 5}; cleared by {'Q2': 10}
+  homes dark {'1000': 10}
+  fault to clearing breaker open (model time): median 54.75 ms, 54.75 to 54.75
+  kill to takeover (emulated): median 0.05 ms, 0.04 to 0.07
+  R2 standby decision (model time): {'n': 10, 'min': 14.5, 'max': 14.5, 'mean': 14.5, 'median': 14.5}
+  runs with a measurement hold in a relay: 0
+
+Case E: R2 standby pair, heartbeat only, instant (50) fault (fault 3PH 0.6 0 0 perm)
+  as expected 10 of 10; tripped by {'R2 b': 5, 'R2 a': 5}; cleared by {'Q2': 10}
+  homes dark {'1000': 10}
+  fault to clearing breaker open (model time): median 54.75 ms, 54.75 to 54.75
+  kill to takeover (emulated): median 20.02 ms, 19.39 to 20.38
+  R2 standby decision (model time): {'n': 10, 'min': 14.5, 'max': 14.5, 'mean': 14.5, 'median': 14.5}
+  runs with a measurement hold in a relay: 0
+
+Every run:
+  A  1  as expected  killed relay2, tripped by R2 b, Q2 open at 300.5 ms, 1000 homes dark, takeover peer_died after 0.09 ms
+  A  2  as expected  killed relay2-b, tripped by R2 a, Q2 open at 300.5 ms, 1000 homes dark, takeover peer_died after 0.04 ms
+  A  3  as expected  killed relay2, tripped by R2 b, Q2 open at 300.5 ms, 1000 homes dark, takeover peer_died after 0.05 ms
+  A  4  as expected  killed relay2-b, tripped by R2 a, Q2 open at 300.5 ms, 1000 homes dark, takeover peer_died after 0.05 ms
+  A  5  as expected  killed relay2, tripped by R2 b, Q2 open at 300.5 ms, 1000 homes dark, takeover peer_died after 0.05 ms
+  A  6  as expected  killed relay2-b, tripped by R2 a, Q2 open at 300.5 ms, 1000 homes dark, takeover peer_died after 0.04 ms
+  A  7  as expected  killed relay2, tripped by R2 b, Q2 open at 300.5 ms, 1000 homes dark, takeover peer_died after 0.06 ms
+  A  8  as expected  killed relay2-b, tripped by R2 a, Q2 open at 300.5 ms, 1000 homes dark, takeover peer_died after 0.06 ms
+  A  9  as expected  killed relay2, tripped by R2 b, Q2 open at 300.5 ms, 1000 homes dark, takeover peer_died after 0.04 ms
+  A 10  as expected  killed relay2-b, tripped by R2 a, Q2 open at 300.5 ms, 1000 homes dark, takeover peer_died after 0.06 ms
+  D  1  as expected  killed relay2, tripped by R2 b, Q2 open at 54.75 ms, 1000 homes dark, takeover peer_died after 0.05 ms
+  D  2  as expected  killed relay2-b, tripped by R2 a, Q2 open at 54.75 ms, 1000 homes dark, takeover peer_died after 0.05 ms
+  D  3  as expected  killed relay2, tripped by R2 b, Q2 open at 54.75 ms, 1000 homes dark, takeover peer_died after 0.04 ms
+  D  4  as expected  killed relay2-b, tripped by R2 a, Q2 open at 54.75 ms, 1000 homes dark, takeover peer_died after 0.05 ms
+  D  5  as expected  killed relay2, tripped by R2 b, Q2 open at 54.75 ms, 1000 homes dark, takeover peer_died after 0.05 ms
+  D  6  as expected  killed relay2-b, tripped by R2 a, Q2 open at 54.75 ms, 1000 homes dark, takeover peer_died after 0.06 ms
+  D  7  as expected  killed relay2, tripped by R2 b, Q2 open at 54.75 ms, 1000 homes dark, takeover peer_died after 0.05 ms
+  D  8  as expected  killed relay2-b, tripped by R2 a, Q2 open at 54.75 ms, 1000 homes dark, takeover peer_died after 0.07 ms
+  D  9  as expected  killed relay2, tripped by R2 b, Q2 open at 54.75 ms, 1000 homes dark, takeover peer_died after 0.07 ms
+  D 10  as expected  killed relay2-b, tripped by R2 a, Q2 open at 54.75 ms, 1000 homes dark, takeover peer_died after 0.06 ms
+  C  1  as expected  killed relay2, tripped by R2 b, Q2 open at 300.5 ms, 1000 homes dark, takeover peer_silent after 20.49 ms
+  C  2  as expected  killed relay2-b, tripped by R2 a, Q2 open at 300.5 ms, 1000 homes dark, takeover peer_silent after 20.31 ms
+  C  3  as expected  killed relay2, tripped by R2 b, Q2 open at 300.5 ms, 1000 homes dark, takeover peer_silent after 20.15 ms
+  C  4  as expected  killed relay2-b, tripped by R2 a, Q2 open at 300.5 ms, 1000 homes dark, takeover peer_silent after 19.97 ms
+  C  5  as expected  killed relay2, tripped by R2 b, Q2 open at 300.5 ms, 1000 homes dark, takeover peer_silent after 19.68 ms
+  C  6  as expected  killed relay2-b, tripped by R2 a, Q2 open at 300.5 ms, 1000 homes dark, takeover peer_silent after 19.63 ms
+  C  7  as expected  killed relay2, tripped by R2 b, Q2 open at 300.5 ms, 1000 homes dark, takeover peer_silent after 19.58 ms
+  C  8  as expected  killed relay2-b, tripped by R2 a, Q2 open at 300.5 ms, 1000 homes dark, takeover peer_silent after 19.43 ms
+  C  9  as expected  killed relay2, tripped by R2 b, Q2 open at 300.5 ms, 1000 homes dark, takeover peer_silent after 19.57 ms
+  C 10  as expected  killed relay2-b, tripped by R2 a, Q2 open at 300.5 ms, 1000 homes dark, takeover peer_silent after 19.61 ms
+  E  1  as expected  killed relay2, tripped by R2 b, Q2 open at 54.75 ms, 1000 homes dark, takeover peer_silent after 19.94 ms
+  E  2  as expected  killed relay2-b, tripped by R2 a, Q2 open at 54.75 ms, 1000 homes dark, takeover peer_silent after 19.39 ms
+  E  3  as expected  killed relay2, tripped by R2 b, Q2 open at 54.75 ms, 1000 homes dark, takeover peer_silent after 19.79 ms
+  E  4  as expected  killed relay2-b, tripped by R2 a, Q2 open at 54.75 ms, 1000 homes dark, takeover peer_silent after 19.72 ms
+  E  5  as expected  killed relay2, tripped by R2 b, Q2 open at 54.75 ms, 1000 homes dark, takeover peer_silent after 20.24 ms
+  E  6  as expected  killed relay2-b, tripped by R2 a, Q2 open at 54.75 ms, 1000 homes dark, takeover peer_silent after 20.13 ms
+  E  7  as expected  killed relay2, tripped by R2 b, Q2 open at 54.75 ms, 1000 homes dark, takeover peer_silent after 20.09 ms
+  E  8  as expected  killed relay2-b, tripped by R2 a, Q2 open at 54.75 ms, 1000 homes dark, takeover peer_silent after 20.14 ms
+  E  9  as expected  killed relay2, tripped by R2 b, Q2 open at 54.75 ms, 1000 homes dark, takeover peer_silent after 19.57 ms
+  E 10  as expected  killed relay2-b, tripped by R2 a, Q2 open at 54.75 ms, 1000 homes dark, takeover peer_silent after 20.38 ms
+  B  1  as expected  killed relay2, tripped by R1, Q1 open at 897.75 ms, 2000 homes dark, takeover None after None ms
+  B  2  as expected  killed relay2, tripped by R1, Q1 open at 897.5 ms, 2000 homes dark, takeover None after None ms
+  B  3  as expected  killed relay2, tripped by R1, Q1 open at 897.5 ms, 2000 homes dark, takeover None after None ms
+  B  4  as expected  killed relay2, tripped by R1, Q1 open at 897.5 ms, 2000 homes dark, takeover None after None ms
+  B  5  as expected  killed relay2, tripped by R1, Q1 open at 897.75 ms, 2000 homes dark, takeover None after None ms
+  B  6  as expected  killed relay2, tripped by R1, Q1 open at 897.75 ms, 2000 homes dark, takeover None after None ms
+  B  7  as expected  killed relay2, tripped by R1, Q1 open at 897.5 ms, 2000 homes dark, takeover None after None ms
+  B  8  as expected  killed relay2, tripped by R1, Q1 open at 897.75 ms, 2000 homes dark, takeover None after None ms
+  B  9  as expected  killed relay2, tripped by R1, Q1 open at 897.75 ms, 2000 homes dark, takeover None after None ms
+  B 10  as expected  killed relay2, tripped by R1, Q1 open at 897.5 ms, 2000 homes dark, takeover None after None ms

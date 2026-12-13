@@ -8,7 +8,7 @@
 #   gt-breaker             breaker IED of Q1 (upstream: the source breaker) /dev/gridtrip/breaker
 #   gt-breaker -n 2        breaker IED of Q2 (upstream: Q1)             /dev/gridtrip/breaker2
 # Usage: deploy/start-coord.sh <ip> [ifname]
-# Extra arguments: GT_PLANT_ARGS (default "-s -a 8 -b 400": spin pacing, 8 ASDUs per frame, catch up to 100 ms, because the
+# Extra arguments: GT_PLANT_ARGS (set it empty, GT_PLANT_ARGS=, for the plant defaults on hardware; unset it is "-s -a 8 -b 400": spin pacing, 8 ASDUs per frame, catch up to 100 ms, because the
 # plant now sends two SV streams and each BPF write costs about 160 us on QEMU), GT_RELAY_ARGS,
 # GT_RELAY2_ARGS, GT_BREAKER_ARGS, GT_BREAKER2_ARGS, GT_PANEL_ARGS. GT_KEEP_PANEL=1 as in start.sh.
 # CPUs on a 4 CPU target: R1's SV thread on 3, the plant's sample thread on 2, R2's SV thread on 1.
@@ -28,7 +28,7 @@ i=0; while pidin -F '%N' | grep -qE '^gt-(plant|relay|breaker)' && [ \$i -lt 50 
 mkdir -p $GT_DIR/log $GT_DIR/records $GT_DIR/records2
 start() { log=\$1; n=\$2; shift 2; ./\$n \"\$@\" </dev/null >$GT_DIR/log/\$log.out 2>&1 & }
 waitdev() { i=0; while [ ! -e \$1 ] && [ \$i -lt 50 ]; do sleep 0.1; i=\$((i+1)); done; [ -e \$1 ] || { echo \"\$1 did not appear\"; cat $GT_DIR/log/*.out; exit 1; }; }
-start gt-plant gt-plant -i $IF -Q 0.5 ${GT_PLANT_ARGS:--s -a 8 -b 400};    waitdev /dev/gridtrip/plant
+start gt-plant gt-plant -i $IF -Q 0.5 ${GT_PLANT_ARGS--s -a 8 -b 400};    waitdev /dev/gridtrip/plant
 start gt-relay gt-relay -i $IF -k ${GT_RELAY_ARGS:-};               waitdev /dev/gridtrip/relay
 if [ \"${GT_STANDBY:-0}\" = 1 ]; then
   ./gt-keep -d ${GT_KEEP_DELAY_MS:-200} -- ./gt-relay -i $IF -n 2 -R primary ${GT_RELAY2_ARGS:-} </dev/null >$GT_DIR/log/gt-relay2-a.out 2>&1 &
