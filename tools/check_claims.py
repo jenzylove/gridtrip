@@ -816,14 +816,15 @@ def c_hw_unit():
     row = hw_row(r"[\d,]+ checks and \d+ of \d+ on the target")
     got = {k: int(re.search(p, t).group(1)) for k, p in (("relay", r"test_relay: (\d+) checks, 0 failed"),
            ("grid model", r"test_grid: (\d+) passed, 0 failed"), ("GOOSE authentication", r"test_goose_auth: (\d+) checks, 0 failed"),
-           ("phasors", r"test_phasor: (\d+) checks, 0 failed"))}
+           ("phasors", r"test_phasor: (\d+) checks, 0 failed"), ("COMTRADE", r"test_comtrade exit 0: test_comtrade: (\d+) checks, 0 failed"))}
     m = re.search(r"(\d+) scenarios: (\d+) pass, (\d+) fail, (\d+) ambiguous", t)
     out = [("checks total", rx(row, r"\*\*([\d,]+) checks"), float(sum(got.values())))]
     for k, v in got.items():
         out.append((k, rx(row, re.escape(k) + r": (\d+)"), float(v)))
     out += [("suite pass", rx(row, r"(\d+) pass, 0 wrong"), float(m.group(2))), ("suite total", rx(row, r"The (\d+) scenario suite"), float(m.group(1))),
             ("suite failed", 0.0, float(m.group(3))), ("not judged", rx(row, r"(\d+) not judged"), float(m.group(4))),
-            ("test_comtrade did not pass on the target (1 yes)", 1.0, 0.0 if re.search(r"test_comtrade exit 0", t) else 1.0)]
+            ("test_comtrade failed first, then passed with TMPDIR (1 yes)", 1.0,
+             1.0 if re.search(r"test_comtrade exit 1", t) and re.search(r"TMPDIR=\S+ \./test_comtrade|test_comtrade exit 0", t) else 0.0)]
     return out
 
 

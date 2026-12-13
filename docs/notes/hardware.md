@@ -54,11 +54,12 @@ Times are UTC on 13 December 2026. The step log written by the run scripts: [run
 | 6. Coordination | 11:23 | 4 of 4 | 06-coordination.json, .txt |
 | 5a. Stakes, 20 ms window, A to E, quiet baseline | 11:24 | 50 of 50 as expected, 0 false takeovers | 05-stakes-hb20.json, .txt |
 | 5b. Stakes, 50 ms window, C and E, quiet baseline | 11:36 | 20 of 20 as expected, 0 false takeovers | 05-stakes-hb50.json, .txt |
-| 9. Unit tests and suite on the target | 11:43 | 4 of 5 test programs pass, suite 194 of 207, 0 wrong; test_comtrade failed to start (no /tmp on this image) | 09-unit-tests-on-target.txt |
+| 9. Unit tests and suite on the target | 11:43 | 4 of 5 test programs pass, suite 194 of 207, 0 wrong; test_comtrade failed to start (/tmp is a link to /dev/shmem) | 09-unit-tests-on-target.txt |
 | 8. MMS through an ssh tunnel | 11:43 | pass | 2026-12-13-mms-ssh-tunnel.json, .txt |
 | 9, rerun of test_comtrade with TMPDIR | 12:00 | not run: ssh timed out (below) | runlog.txt |
+| 9, rerun of test_comtrade with TMPDIR, access back | 12:28 | 138 checks, 0 failed | 09-unit-tests-on-target.txt |
 
-**Lost access at about 12:00.** The owner's public address changed from 102.89.75.221 to 102.89.75.194, and the instance's security group admits only the old one, so ssh timed out from then on. The instance itself was not touched. Runs 7 (port matrix) and 10 (false takeovers under load) and the test_comtrade rerun wait for access.
+**Lost access at about 12:00.** The owner's public address changed from 102.89.75.221 to 102.89.75.194, and the instance's security group admits only the old one, so ssh timed out from then on. The instance itself was not touched. Runs 7 (port matrix) and 10 (false takeovers under load) and the test_comtrade rerun waited for access, which came back at about 12:27 once the security group admitted the new address.
 
 ## Results
 
@@ -84,6 +85,6 @@ The GOOSE hop alone (breaker read minus relay send returned) came out negative a
 
 **8. MMS through an ssh tunnel: pass.** 9 logical nodes, 47 data objects, write refused, trip report received.
 
-**9. Unit tests on the target.** relay 1142, grid model 135, GOOSE authentication 51, phasors 16 checks, all pass; 207 scenarios: 194 pass, 0 fail, 13 not judged. test_comtrade failed at start: it makes its temp directory under /tmp and this image has none.
+**9. Unit tests on the target.** relay 1142, grid model 135, GOOSE authentication 51, phasors 16 checks, all pass; 207 scenarios: 194 pass, 0 fail, 13 not judged. test_comtrade failed at start: /tmp on this image is a link to /dev/shmem, where it cannot make its temp directory. Rerun with TMPDIR on /data: 138 checks, 0 failed. So all five test programs pass on the target, 1,482 checks.
 
 **11. Instant fault duration (from 5a and 5b).** With the 20 ms window there is no difference: the heartbeat standby took over 20 ms after the kill, before the 50 element's decision (14.5 ms after inception; the kill lands up to one cycle before the inception), so D and E both cleared at 54.75 ms. With the 50 ms window the instant fault cleared a median 85.5 ms after inception against 54.75 ms with the kernel notice: fault current flowed 30.75 ms longer, which at the 1,541 A R2 measured at its trip is about 73,000 A²s more per phase. The timed fault (300.5 ms either way) is not affected by either window.

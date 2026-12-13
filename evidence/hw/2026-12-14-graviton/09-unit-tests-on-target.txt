@@ -22,3 +22,7 @@ test_goose_auth exit 0: test_goose_auth: 51 checks, 0 failed
 
 Rerun of test_comtrade: the first run failed to create its temp directory because this image has no /tmp; TMPDIR set to a directory on /data.
 The rerun did not happen: ssh to the target timed out (the owner's public address changed from 102.89.75.221 to 102.89.75.194, and the instance's security group allows only the old one). test_comtrade on the target stays unrun.
+
+Rerun after access returned, 2026-12-13T12:28:11Z:
+lrwxrwxrwx  1 root root 10 2026-07-09 05:58 /tmp -> /dev/shmem
+test_comtrade exit 0: test_comtrade: 138 checks, 0 failed
