@@ -77,6 +77,7 @@ Check every number yourself: `python3 tools/check_claims.py` ([what it does and 
 
 | Number | What it means | Evidence |
 |---|---|---|
+| **1,000 homes dark, not 2,000** | The mid line relay R2 killed at the inception of a fault beyond its breaker, 10 times each way. With a hot standby told of the death by the QNX kernel, the standby took over in a median 28.14 ms (emulated) and opened Q2 at a median 310.12 ms: the 1,000 homes beyond Q2 went dark, the 1,000 before it kept their power. With no standby, the substation relay backed up at a median 905.0 ms and all 2,000 homes went dark. A standby that only watches heartbeats needed a median 508.83 ms to notice. Home counts are illustrative. | [stakes runs](evidence/live/2026-12-13-stakes.json), [plan and results](docs/notes/stakes.md) |
 | **Trip unchanged with the relay killed** | The active relay was killed 150 ms into a timed fault, 10 times. The hot standby relay took over (median 6.4 ms from the kill to its first GOOSE, emulated) and the trip still landed at 403.75 ms every time, the same as the 10 runs with no kill. One thing we did not ask for: after no kill run 2, relay b became the active relay on its own. Run 2 still tripped on time, the log does not keep the trigger, and the likely cause is relay b's heartbeat watchdog firing on a QEMU stall. So 9 of the 10 no kill runs pass every check. | [standby runs](evidence/live/2026-12-12-standby.json) |
 | **At least 588.75 ms grading margin** | Two relays on one feeder (0.3 s required). A fault beyond the mid line breaker: only the downstream relay trips (258.5 to 260.25 ms across live runs) and the first half of the line keeps its power. With that breaker jammed, the substation relay backs up 588.75 to 597 ms later. 285 of 285 coordination cases pass offline. | [live runs](evidence/live/2026-12-12-coordination.json), [recorded runs](web/sessions), [suite](evidence/host/2026-12-12-coordination.jsonl) |
 | **15 of 15 forged frames refused** | GOOSE authentication (HMAC SHA-256, replay counter). Forged trips with no MAC, a stale MAC or a made up key, and replays of a real trip, sent from another machine: the breaker refused all 15 frames and stayed closed. Real trips still worked, about 30 µs added per hop (emulated). | [auth run](evidence/security/2026-12-12-goose-auth.txt) |
@@ -94,6 +95,20 @@ Check every number yourself: `python3 tools/check_claims.py` ([what it does and 
 | **425 µs max (emulated)** | From the breaker hearing the GOOSE trip to the breaker mechanism replying over QNX message passing, 60 operations. | [hold run 2](evidence/live/2026-12-08-qemu-hold-run2.json) `goose_to_plant_us` |
 | **9 logical nodes, trip report over MMS** | A standard IEC 61850 client (libiec61850 built for Linux, across the network) connected to the relay on QNX over MMS, browsed 9 logical nodes and 47 data objects, read the breaker position and the settings, had a settings write refused, enabled a report, and received the relay's 50 operate (PIOC1.Op), the breaker open (XCBR1.Pos), the reclose and the breaker closed again as reports. | [MMS run](evidence/live/2026-12-13-mms.txt), [summary](evidence/live/2026-12-13-mms.json) |
 | **459 of 459, 39 examples** | libiec61850 build steps for each architecture, and the example programs built for QNX. | [spike 1](docs/spikes/01-libiec61850-qnx-build.md), [aarch64le build](evidence/build/2026-12-12-aarch64le.txt) |
+
+### What it saves
+
+The same faults on the two relay feeder (1,000 homes before Q2, 1,000 beyond it, illustrative), with R2 killed at the fault's inception, 10 live runs each on QNX. Times are the median from the fault to the clearing breaker opening, model time.
+
+| Case | Who trips | When | Homes dark |
+|---|---|---|---|
+| Timed fault, standby told by the kernel | R2's standby | 310.12 ms | 1,000 in 10 of 10 |
+| Timed fault, standby on heartbeats only | R2's standby | 540.75 ms | 1,000 in 10 of 10 |
+| Timed fault, no standby | R1 at the substation | 905.0 ms | 2,000 in 10 of 10 |
+| Instant fault, standby told by the kernel | R2's standby | 63.0 ms | 1,000 in 10 of 10 |
+| Instant fault, standby on heartbeats only | R2's standby, and R1 too in 1 run | 527.88 ms | 1,000 in 9, 2,000 in 1 |
+
+The homes beyond Q2 hold the fault, so they stay dark until it is repaired. When R1 trips, the 1,000 homes before Q2 stay dark too, until a crew opens Q2 and closes Q1 by hand. Two runs were slowed by QEMU freezing the guest (one at 1330 ms, one at 1145 ms); every run, and why, is in [docs/notes/stakes.md](docs/notes/stakes.md).
 
 ## Why QNX, and what is not QNX
 

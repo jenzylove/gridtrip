@@ -23,6 +23,7 @@ ROOT = Path(__file__).resolve().parent.parent
 LIVE = "evidence/live/"
 F_STANDBY = LIVE + "2026-12-12-standby.json"
 F_COORD = LIVE + "2026-12-12-coordination.json"
+F_STAKES = LIVE + "2026-12-13-stakes.json"
 F_SESSION = "web/sessions/coord-q2-jammed.json"
 F_HOLD1 = LIVE + "2026-12-08-qemu-hold-run1.json"
 F_HOLD2 = LIVE + "2026-12-08-qemu-hold-run2.json"
@@ -297,6 +298,59 @@ def c_mms():
             ("write refused (1 = yes)", 1.0, float(c["write_refused"]))]
 
 
+# ---------------------------------------------------------------- stakes
+def stakes_case(c):
+    return [r for r in jload(F_STAKES)["runs"] if r["case"] == c and r["started"]]
+
+
+def med(xs):
+    return round(statistics.median([x for x in xs if x is not None]), 2)
+
+
+def c_stakes_row():
+    a, b, c = stakes_case("A"), stakes_case("B"), stakes_case("C")
+    return [("kernel standby: median kill to takeover (emulated)",
+             claimed(README, r"took over in a median ([\d.]+) ms \(emulated\)"), med([r["kill_to_takeover_ms_emulated"] for r in a])),
+            ("kernel standby: median fault to Q2 open", claimed(README, r"opened Q2 at a median ([\d.]+) ms"),
+             med([r["fault_to_clearing_open_ms"] for r in a])),
+            ("no standby: median fault to Q1 open", claimed(README, r"backed up at a median ([\d.]+) ms"),
+             med([r["fault_to_clearing_open_ms"] for r in b])),
+            ("heartbeat only: median kill to takeover (emulated)", claimed(README, r"needed a median ([\d.]+) ms to notice"),
+             med([r["kill_to_takeover_ms_emulated"] for r in c])),
+            ("kernel standby: homes dark in every run", claimed(README, r"the ([\d,]+) homes beyond Q2 went dark"),
+             float(max(r["homes"]["dark"] for r in a))),
+            ("no standby: homes dark in every run", claimed(README, r"all ([\d,]+) homes went dark"),
+             float(min(r["homes"]["dark"] for r in b)))]
+
+
+def c_stakes_table():
+    rows = [("A", r"Timed fault, standby told by the kernel"), ("C", r"Timed fault, standby on heartbeats only"),
+            ("B", r"Timed fault, no standby"), ("D", r"Instant fault, standby told by the kernel"),
+            ("E", r"Instant fault, standby on heartbeats only")]
+    out = []
+    for c, label in rows:
+        rs = stakes_case(c)
+        pat = r"\| " + label + r" \|[^|]*\| ([\d.]+) ms \| ([^|]*)\|"
+        out.append(("case %s median fault to breaker open" % c, claimed(README, pat, 1), med([r["fault_to_clearing_open_ms"] for r in rs])))
+        cell = re.search(pat, text(README)).group(2)
+        dark = {}
+        for r in rs:
+            dark[r["homes"]["dark"]] = dark.get(r["homes"]["dark"], 0) + 1
+        if " of " in cell:      # "1,000 in 10 of 10": one count, in every run
+            m = re.match(r"\s*([\d,]+) in (\d+) of (\d+)", cell)
+            n = int(m.group(1).replace(",", ""))
+            out.append(("case %s homes dark %d, runs" % (c, n), float(m.group(2)), float(dark.get(n, 0))))
+            out.append(("case %s runs" % c, float(m.group(3)), float(len(rs))))
+        else:                   # "1,000 in 9, 2,000 in 1"
+            for m in re.finditer(r"([\d,]+) in (\d+)", cell):
+                n = int(m.group(1).replace(",", ""))
+                out.append(("case %s homes dark %d, runs" % (c, n), float(m.group(2)), float(dark.get(n, 0))))
+    e = stakes_case("E")
+    out.append(("case E runs where R1 tripped too", claimed(README, r"and R1 too in (\d+) run"),
+                float(sum(1 for r in e if "R1" in r["trips"]))))
+    return out
+
+
 def main():
     claim("standby: killed runs operate 403.75 ms, 10 of 10", F_STANDBY, c_standby_kill)
     claim("standby: the 10 no kill runs operate at the same time", F_STANDBY, c_standby_baseline)
@@ -307,6 +361,8 @@ def main():
     claim("coordination: minimum margin across both", F_COORD + " and " + F_SESSION, c_min_margin)
     claim("coordination: 0.3 s requirement is cleared", F_COORD, c_requirement)
     claim("coordination: offline cases 285 of 285", F_CSUITE, c_csuite)
+    claim("stakes: homes dark with and without the standby (Measured row)", F_STAKES, c_stakes_row)
+    claim("stakes: What it saves table, five cases", F_STAKES, c_stakes_table)
     claim("GOOSE auth: 15 frames refused, breaker stayed closed", F_AUTH, c_auth)
     claim("attacks: panel 23 of 24 denied, the one allowed", F_ATTACK, c_attacks)
     claim("51 timed runs: 20 of 20 at 403.75 ms minus held, 15 exact", F_HOLD1 + " and " + F_HOLD2, c_timed)
