@@ -4,7 +4,11 @@
  * front panel receives it, so the panel can play it back where QNX cannot run.
  *
  *   node tools/gt-record/record.js [--api http://localhost:8091] [--out web/sessions]
- *        [--ssh root@<target>] [--key ~/.ssh/id_ed25519] [scenario ...]
+ *        [--ssh root@<target>] [--key ~/.ssh/id_ed25519]
+ *        [--target 'QNX 8.0 x86_64 QEMU'] [--emulated yes|no] [scenario ...]
+ *
+ * --target labels where the run was recorded; --emulated no says its wall clock
+ * times are real (hardware), so the panel does not mark them emulated.
  *
  * For each scenario it brings the plant and relay to a known state (not
  * recorded), then records from a clean start:
@@ -37,6 +41,8 @@ const API = new URL(opt('--api', 'http://localhost:8091'));
 const OUT = opt('--out', path.join(__dirname, '..', '..', 'web', 'sessions'));
 const SSH = opt('--ssh', '');
 const KEY = opt('--key', '');
+const TARGET = opt('--target', 'QNX 8.0 x86_64 QEMU');
+const EMULATED = opt('--emulated', 'yes') !== 'no';
 const MAX_BYTES = 2 * 1024 * 1024;
 const sshArgs = () => [...(KEY ? ['-i', KEY] : []), '-o', 'StrictHostKeyChecking=no', '-o', 'UserKnownHostsFile=/dev/null', '-o', 'LogLevel=ERROR', '-o', 'BatchMode=yes', SSH];
 // one ssh shell kept open, so a step runs on the target at once (an ssh connection takes seconds to set up)
@@ -199,7 +205,7 @@ Object.assign(SCENARIOS, {
     steps: [
       { at: 3000, ssh: "P=$(sed -n 's/.*\"pid\":\\([0-9]*\\).*/\\1/p' /dev/gridtrip/relay | head -1); echo 'fault 3PH 0.50 0.01 0 temp' > /dev/gridtrip/plant && /data/gridtrip/bin/gt-failover -d 150 -w /dev/gridtrip/relay-b $P",
         say: (out) => { let j = null; try { j = JSON.parse(out.split('\n').pop()); } catch (e) { j = null; }
-          return 'Applied a temporary three phase fault at 5.0 km and killed the active relay A 150 ms later.' + (j && j.kill_to_goose_us != null ? ' Relay B took over in ' + (j.kill_to_goose_us / 1000).toFixed(1) + ' ms (kill to its first GOOSE, emulated).' : ''); } },
+          return 'Applied a temporary three phase fault at 5.0 km and killed the active relay A 150 ms later.' + (j && j.kill_to_goose_us != null ? ' Relay B took over in ' + (j.kill_to_goose_us / 1000).toFixed(1) + ' ms (kill to its first GOOSE' + (EMULATED ? ', emulated' : ', wall clock') + ').' : ''); } },
     ],
     duration: 20000,
   },
@@ -347,7 +353,7 @@ async function record(id) {
   try { commit = execSync('git rev-parse --short HEAD', { cwd: __dirname }).toString().trim(); } catch (e) { /* not a repo */ }
   const session = {
     version: 1, id, title: sc.title, description: sc.description,
-    recorded_at: new Date(t0).toISOString(), target: 'QNX 8.0 x86_64 QEMU', commit, duration_ms: duration,
+    recorded_at: new Date(t0).toISOString(), target: TARGET, emulated: EMULATED, commit, duration_ms: duration,
     poll_ms: 100, quality: S.quality, side_channel: SSH ? ['relay_b from /dev/gridtrip/relay-b', 'events2 (src 2)', 'events-b (src b)'] : [], steps: S.steps, states: S.states, events: S.events, record_lists: S.record_lists, records: S.records,
   };
   let json = JSON.stringify(session);
@@ -367,7 +373,7 @@ async function record(id) {
   fs.writeFileSync(path.join(OUT, id + '.json'), json);
   console.log('recorded ' + (duration / 1000).toFixed(1) + ' s, ' + session.states.length + ' states, ' + S.events.length + ' event lines, ' +
     Object.keys(S.records).length + ' records, ' + (Buffer.byteLength(json) / 1024).toFixed(0) + ' KB, quality ' + JSON.stringify(S.quality));
-  return { id, stack: sc.stack || 'single', title: sc.title, description: sc.description, recorded_at: session.recorded_at, target: session.target, commit,
+  return { id, stack: sc.stack || 'single', title: sc.title, description: sc.description, recorded_at: session.recorded_at, target: session.target, emulated: EMULATED, commit,
     duration_ms: duration, file: id + '.json', bytes: Buffer.byteLength(json), steps: S.steps.map((s) => ({ t: s.t, part: s.part, cmd: s.cmd, say: s.say })) };
 }
 

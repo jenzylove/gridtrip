@@ -13,8 +13,12 @@ Load (docs/notes/hardware.md, run 10, written before the run):
   other CPU   gt-load -p 61 -c 0 -b 50 -P 100
               (50 % of the housekeeping CPU, above the plant's 60, below the relay's 62 and 63)
 
+--load low (run 15, docs/notes/hardware.md): the same bursts at a lower priority than every relay thread
+  relay CPU   gt-load -p 50 -c <active relay's SV CPU> -b 2,5,10,20,30 -P 100
+  other CPU   gt-load -p 63 -c 0 -b 2,5,10,20,30 -P 100 (a CPU no relay SV thread uses)
+
 Usage: live_load.py <ip> --gt-load <path to the aarch64le gt-load> [--seconds 300]
-       [--configs H20,H50,K20,K1000] [--ifname ena0] [--out ...json]
+       [--configs H20,H50,K20,K1000,K100] [--load same|low] [--ifname ena0] [--out ...json]
 """
 import argparse
 import datetime
@@ -33,6 +37,11 @@ CONFIGS = {
     "H50": ("heartbeat only, 50 ms window", "-W0 -H 8,50"),
     "K20": ("kernel death notice, heartbeat hang check 20 ms (as shipped)", ""),
     "K1000": ("kernel death notice, heartbeat hang check 1 s", "-H 8,1000"),
+    "K100": ("kernel death notice, heartbeat hang check 100 ms", "-H 8,100"),
+}
+LOADS = {
+    "same": ("gt-load -p 63 -c {relay} -b 2,5,10,20,30 -P 100", "gt-load -p 61 -c {other} -b 50 -P 100"),
+    "low": ("gt-load -p 50 -c {relay} -b 2,5,10,20,30 -P 100", "gt-load -p 63 -c {other} -b 2,5,10,20,30 -P 100"),
 }
 RELAY_CPU, OTHER_CPU = 3, 0
 
@@ -47,15 +56,14 @@ def snap(t):
     return {"a": red(a), "b": red(b), "plant": {k: p[k] for k in ("samples", "skipped", "late_samples", "max_late_us")}}
 
 
-def one(t, ip, name, args, seconds, ifname):
+def one(t, ip, name, args, seconds, ifname, load="same"):
     env = dict(os.environ, GT_STANDBY="1", GT_RELAY_ARGS=args, GT_STANDBY_ARGS=args, GT_PLANT_ARGS="", GT_KEY="0", GT_MMS="0")
     r = subprocess.run(["bash", os.path.join(ROOT, "deploy", "start.sh"), ip, ifname], env=env, capture_output=True, text=True)
     if "started" not in r.stdout:
         return {"config": name, "started": False, "why": (r.stdout + r.stderr)[-600:]}
     time.sleep(8)
     s0 = snap(t)
-    loads = (f"/data/gridtrip/bin/gt-load -p 63 -c {RELAY_CPU} -b 2,5,10,20,30 -P 100 -t {seconds}",
-             f"/data/gridtrip/bin/gt-load -p 61 -c {OTHER_CPU} -b 50 -P 100 -t {seconds}")
+    loads = tuple("/data/gridtrip/bin/" + c.format(relay=RELAY_CPU, other=OTHER_CPU) + f" -t {seconds}" for c in LOADS[load])
     t.sh("; ".join(f"({c} > /data/gridtrip/log/gt-load{i}.out 2>&1 &)" for i, c in enumerate(loads)))
     time.sleep(seconds + 3)
     s1 = snap(t)
@@ -78,6 +86,7 @@ def main():
     ap.add_argument("--seconds", type=int, default=300)
     ap.add_argument("--configs", default="H20,H50,K20,K1000")
     ap.add_argument("--ifname", default="ena0")
+    ap.add_argument("--load", choices=sorted(LOADS), default="same")
     ap.add_argument("--out", default=None)
     a = ap.parse_args()
     out = a.out or os.path.join(ROOT, "evidence", "live", datetime.date.today().isoformat() + "-load.json")
@@ -86,13 +95,15 @@ def main():
     _, uname, _ = t.sh("uname -a")
     rows = []
     for name in a.configs.split(","):
-        row = one(t, a.ip, name, CONFIGS[name][1], a.seconds, a.ifname)
+        row = one(t, a.ip, name, CONFIGS[name][1], a.seconds, a.ifname, a.load)
         rows.append(row)
         print(f"{name:6} {row.get('what', '')}: false takeovers {row.get('false_takeovers')}, stepdowns {row.get('stepdowns')}, "
               f"worst lag {row.get('worst_lag_samples')} samples, both active at end {row.get('both_active_at_end')}", flush=True)
     doc = {"generated": datetime.datetime.now().astimezone().isoformat(timespec="seconds"), "target": {"uname": uname.strip()},
            "what": ("The hot standby pair with no fault and no kill under a fixed CPU load, once per standby configuration. "
-                    "Nothing dies, so every takeover is a false one. Plan: docs/notes/hardware.md, run 10."),
+                    "Nothing dies, so every takeover is a false one. Plan: docs/notes/hardware.md, "
+                    + ("run 10." if a.load == "same" else "run 15 (bursts below the relay's priority on its CPU, and at 63 on CPU 0).")),
+           "load": a.load,
            "timing_note": "Measured on hardware. lag is in samples (250 us each) behind the standby's own count.",
            "runs": rows}
     os.makedirs(os.path.dirname(out), exist_ok=True)
