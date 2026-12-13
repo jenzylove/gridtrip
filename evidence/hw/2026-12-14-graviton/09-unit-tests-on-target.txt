@@ -1,0 +1,24 @@
+GridTrip core tests on the target
+QNX localhost 8.0.0 2026/06/05-16:21:14EDT AWS_Graviton3_c7g.xlarge aarch64le
+
+test_comtrade exit 1: test_comtrade: cannot create a temp directory under /tmp
+test_grid exit 0: test_grid: 135 passed, 0 failed
+test_phasor exit 0: test_phasor: 16 checks, 0 failed
+test_relay exit 0: test_relay: 1142 checks, 0 failed
+test_goose_auth exit 0: test_goose_auth: 51 checks, 0 failed
+
+{"id":"hand-two-temporary","description":"Two temporary AG faults 3 s apart (second during reclaim): second shot recloses, supply restored","expect":"RECLOSE_OK","expect_element":"51","outcome":"RECLOSE_OK","pass":true,"i_fault_a":2440.1,"t_fault_ns":200000000,"trip_cmd_ns":601500000,"brk_open_ns":641500000,"cleared_ns":662000000,"reclose_ns":1162000000,"op_ms":401.50,"t51_iec_ms":380.1,"lockout":false,"bf":false,"trips":2,"elements":["51","51"],"inrush_blocks":0,"final_rms_a":262.5,"note":"hand written outcome, element from the fault band","why":""}
+{"id":"hand-evolving","description":"Evolving fault: temporary AG at 30% becomes a permanent 3PH 30 ms later, 79 on","expect":"LOCKOUT","expect_element":"50","outcome":"LOCKOUT","pass":true,"i_fault_a":3610.8,"t_fault_ns":200000000,"trip_cmd_ns":250750000,"brk_open_ns":290750000,"cleared_ns":318500000,"reclose_ns":818500000,"op_ms":50.75,"t51_iec_ms":311.2,"lockout":true,"bf":false,"trips":3,"elements":["50","50","50"],"inrush_blocks":0,"final_rms_a":0.6,"note":"hand written outcome, element from the fault band","why":""}
+207 scenarios: 194 pass, 0 fail, 13 ambiguous (not judged)
+  NO_TRIP           9  pass 9
+  TRIP_50          35  pass 35
+  TRIP_51          44  pass 44
+  RECLOSE_OK       44  pass 44
+  LOCKOUT          38  pass 38
+  BF_UPSTREAM      15  pass 15
+  INRUSH_BLOCKED    9  pass 9
+  AMBIGUOUS        13
+{"summary":true,"total":207,"pass":194,"fail":0,"ambiguous":13,"cpu_s":2.22,"by_label":{"NO_TRIP":{"n":9,"pass":9},"TRIP_50":{"n":35,"pass":35},"TRIP_51":{"n":44,"pass":44},"RECLOSE_OK":{"n":44,"pass":44},"LOCKOUT":{"n":38,"pass":38},"BF_UPSTREAM":{"n":15,"pass":15},"INRUSH_BLOCKED":{"n":9,"pass":9},"AMBIGUOUS":{"n":13,"pass":0}}}
+
+Rerun of test_comtrade: the first run failed to create its temp directory because this image has no /tmp; TMPDIR set to a directory on /data.
+The rerun did not happen: ssh to the target timed out (the owner's public address changed from 102.89.75.221 to 102.89.75.194, and the instance's security group allows only the old one). test_comtrade on the target stays unrun.

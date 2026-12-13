@@ -1,0 +1,165 @@
+# GridTrip: an IEC 61850 client talks to the relay over MMS
+# 2026-12-13T11:43:57Z  client: Linux 6.6.87.2-microsoft-standard-WSL2 x86_64 (libiec61850 v1.6.2.1 for Linux)  target: 34.229.245.97, MMS at 127.0.0.1:10102
+
+## target
+QNX localhost 8.0.0 2026/06/05-16:21:14EDT AWS_Graviton3_c7g.xlarge aarch64le
+
+gt-plant             1  10r RECEIVE       
+gt-plant             2  61r RECEIVE       
+gt-plant             3  60f RECEIVE       
+gt-relay             1  10r RECEIVE       
+gt-relay             2  61f RECEIVE       
+gt-relay             3  10f RECEIVE       
+gt-relay             4  62f SIGWAITINFO   
+gt-relay             5  63f SIGWAITINFO   
+gt-breaker           1  10r RECEIVE       
+gt-breaker           2  61f RECEIVE       
+gt-breaker           3  62f SIGWAITINFO   
+gt-breaker           4  60f RECEIVE       
+gt-ied               1  10r NANOSLEEP     
+gt-ied               2  10r SIGWAITINFO   
+gt-ied               3  10r REPLY         
+gt-panel             1  10r SIGWAITINFO   
+gt-panel             2  10r REPLY         
+gt-panel             3  10r NANOSLEEP     
+gt-panel             4  10r NANOSLEEP     
+
+608583699 ./gt-plant                                                                       -                
+608595988 ./gt-relay                                                                       -                
+608608277 ./gt-breaker                                                                     -                
+608620566 ./gt-ied                                                                         -                
+608641047 ./gt-panel                                                                       -                
+
+{"own_closed":1,"up_closed":1,"jammed":0,"state_known":1,"plant_link":1,"plant_t_ns":12232250000,"relay_goose":{"valid":1,"rx":12,"st_num":2,"age_ms":425.8,"trip":0,"close":0,"bf_trip":0,"element":0,"
+
+## mms_utility (libiec61850's own example program): identity and MMS domains
+MMS connected.
+
+Server identity:
+----------------
+  vendor:	GridTrip
+  model:	gt-ied
+  revision:	1.0
+
+Domains present on server:
+--------------------------
+GTRELAY01LD0
+
+## mms_utility: read XCBR1$ST$Pos (the breaker position, an MMS structure: stVal, q, t, ctlModel)
+MMS connected.
+Read SUCCESS
+{10,0000000000000,19700101010311.340Z}
+
+## gt_mms_client (tools/gt_mms_client.c): browse, read, write attempt, enable the report, wait for the trip
+CONNECT 127.0.0.1:10102 ok (MMS, IEC 61850-8-1)
+IDENTIFY vendor "GridTrip" model "gt-ied" revision "1.0"
+BROWSE
+  logical device GTRELAY01LD0
+    LLN0     NamPlt Beh Health Mod  [data set Events]  [report EventsRCB01]  [report EventsRCB02]
+    LPHD1    PhyNam PhyHealth Proxy
+    MMXU1    A Beh Health Mod
+    PIOC1    OpDlTmms StrVal Beh Health Mod Op Str
+    PTOC1    StrVal TmACrv TmMult Beh Health Mod Op Str
+    RBRF1    DetValA FailTmms Beh Health Mod OpEx
+    RREC1    AutoRecSt Beh Health Mod Op ShotCnt
+    XCBR1    Pos Beh Health Mod OpCnt
+    XCBR2    Pos Beh Health Mod
+  9 logical nodes, 47 data objects
+DATA SET GTRELAY01LD0/LLN0.Events
+  GTRELAY01LD0/PIOC1.Str[ST]
+  GTRELAY01LD0/PIOC1.Op[ST]
+  GTRELAY01LD0/PTOC1.Str[ST]
+  GTRELAY01LD0/PTOC1.Op[ST]
+  GTRELAY01LD0/RBRF1.OpEx[ST]
+  GTRELAY01LD0/RREC1.Op[ST]
+  GTRELAY01LD0/RREC1.AutoRecSt[ST]
+  GTRELAY01LD0/XCBR1.Pos[ST]
+  GTRELAY01LD0/XCBR1.OpCnt[ST]
+  GTRELAY01LD0/XCBR2.Pos[ST]
+READ
+  GTRELAY01LD0/LLN0.NamPlt.d [DC]              GridTrip feeder protection relay R1 on QNX 8.0
+  GTRELAY01LD0/XCBR1.Pos.stVal [ST]            10
+  GTRELAY01LD0/XCBR1.Pos.ctlModel [CF]         0
+  GTRELAY01LD0/XCBR1.OpCnt.stVal [ST]          0
+  GTRELAY01LD0/XCBR2.Pos.stVal [ST]            10
+  GTRELAY01LD0/PIOC1.StrVal.setMag.f [SP]      3000.000000
+  GTRELAY01LD0/PIOC1.OpDlTmms.setVal [SP]      0
+  GTRELAY01LD0/PTOC1.StrVal.setMag.f [SP]      400.000000
+  GTRELAY01LD0/PTOC1.TmMult.setMag.f [SP]      0.100000
+  GTRELAY01LD0/PTOC1.TmACrv.setCharact [SP]    9
+  GTRELAY01LD0/RBRF1.FailTmms.setVal [SP]      150
+  GTRELAY01LD0/RREC1.AutoRecSt.stVal [ST]      1
+  GTRELAY01LD0/PTOC1.Op [ST]                   {false,false,false,false,0000000000000,19700101000000.000Z}
+  GTRELAY01LD0/MMXU1.A.phsA.cVal.mag.f [MX]    262.399994
+  GTRELAY01LD0/MMXU1.A.phsB.cVal.mag.f [MX]    262.500000
+  GTRELAY01LD0/MMXU1.A.phsC.cVal.mag.f [MX]    262.399994
+WRITE PTOC1.StrVal.setMag.f = 1.0 A: refused by the server (read only)
+  (access-denied)
+ENABLED GTRELAY01LD0/LLN0.RP.EventsRCB01 rptId GTRELAY01/Events, data change and GI
+REPORT 1  rptId GTRELAY01/Events  seqNum 0  received 11:44:08.916 UTC  server time 00:00:00.000 UTC
+    PIOC1.Str[ST]          gi          {false,0,false,0,false,0,false,0,0000000000000,19700101000000.000Z}
+    PIOC1.Op[ST]           gi          {false,false,false,false,0000000000000,19700101000000.000Z}
+    PTOC1.Str[ST]          gi          {false,0,false,0,false,0,false,0,0000000000000,19700101000000.000Z}
+    PTOC1.Op[ST]           gi          {false,false,false,false,0000000000000,19700101000000.000Z}
+    RBRF1.OpEx[ST]         gi          {false,0000000000000,19700101000000.000Z}
+    RREC1.Op[ST]           gi          {false,0000000000000,19700101000000.000Z}
+    RREC1.AutoRecSt[ST]    gi          {1,0000000000000,19700101010311.340Z}
+    XCBR1.Pos[ST]          gi          {10,0000000000000,19700101010311.340Z}  breaker closed (on)
+    XCBR1.OpCnt[ST]        gi          {0,0000000000000,19700101000000.000Z}
+    XCBR2.Pos[ST]          gi          {10,0000000000000,19700101010311.340Z}  breaker closed (on)
+READY waiting 8 s for reports
+FAULT 11:44:09.613 UTC (client clock)  applied on the target over ssh: echo 'fault 3PH 0.2 0 0 temp' > /dev/gridtrip/plant
+REPORT 2  rptId GTRELAY01/Events  seqNum 1  received 11:44:10.141 UTC  server time 00:00:00.000 UTC
+    PIOC1.Str[ST]          data-change {true,0,true,0,false,0,false,0,0000000000000,19700101010335.837Z}
+REPORT 3  rptId GTRELAY01/Events  seqNum 2  received 11:44:10.141 UTC  server time 00:00:00.000 UTC
+    PIOC1.Str[ST]          data-change {true,0,true,0,false,0,false,0,0000000000000,19700101010335.837Z}
+    PIOC1.Op[ST]           data-change {true,true,false,false,0000000000000,19700101010335.837Z}  OPERATE
+REPORT 4  rptId GTRELAY01/Events  seqNum 3  received 11:44:10.141 UTC  server time 00:00:00.000 UTC
+    PIOC1.Str[ST]          data-change {true,0,true,0,false,0,true,0,0000000000000,19700101010335.839Z}
+    PIOC1.Op[ST]           data-change {true,true,false,false,0000000000000,19700101010335.837Z}  OPERATE
+REPORT 5  rptId GTRELAY01/Events  seqNum 4  received 11:44:10.145 UTC  server time 00:00:00.000 UTC
+    PIOC1.Str[ST]          data-change {true,0,true,0,true,0,true,0,0000000000000,19700101010335.840Z}
+    PTOC1.Str[ST]          data-change {true,0,false,0,true,0,false,0,0000000000000,19700101010335.847Z}
+REPORT 6  rptId GTRELAY01/Events  seqNum 5  received 11:44:10.145 UTC  server time 00:00:00.000 UTC
+    PTOC1.Str[ST]          data-change {true,0,false,0,true,0,false,0,0000000000000,19700101010335.847Z}
+REPORT 7  rptId GTRELAY01/Events  seqNum 6  received 11:44:10.145 UTC  server time 00:00:00.000 UTC
+    PTOC1.Str[ST]          data-change {true,0,false,0,true,0,true,0,0000000000000,19700101010335.847Z}
+REPORT 8  rptId GTRELAY01/Events  seqNum 7  received 11:44:10.167 UTC  server time 00:00:00.000 UTC
+    PTOC1.Str[ST]          data-change {true,0,true,0,true,0,true,0,0000000000000,19700101010335.848Z}
+REPORT 9  rptId GTRELAY01/Events  seqNum 8  received 11:44:10.187 UTC  server time 00:00:00.000 UTC
+    RREC1.AutoRecSt[ST]    data-change {2,0000000000000,19700101010335.871Z}
+    XCBR1.OpCnt[ST]        data-change {1,0000000000000,19700101010335.871Z}
+REPORT 10  rptId GTRELAY01/Events  seqNum 9  received 11:44:10.229 UTC  server time 00:00:00.000 UTC
+    PIOC1.Str[ST]          data-change {true,0,false,0,false,0,true,0,0000000000000,19700101010335.922Z}
+REPORT 11  rptId GTRELAY01/Events  seqNum 10  received 11:44:10.229 UTC  server time 00:00:00.000 UTC
+    PIOC1.Str[ST]          data-change {true,0,false,0,false,0,false,0,0000000000000,19700101010335.922Z}
+REPORT 12  rptId GTRELAY01/Events  seqNum 11  received 11:44:10.229 UTC  server time 00:00:00.000 UTC
+    PIOC1.Str[ST]          data-change {false,0,false,0,false,0,false,0,0000000000000,19700101010335.922Z}
+REPORT 13  rptId GTRELAY01/Events  seqNum 12  received 11:44:10.229 UTC  server time 00:00:00.000 UTC
+    PIOC1.Str[ST]          data-change {false,0,false,0,false,0,false,0,0000000000000,19700101010335.922Z}
+    PTOC1.Str[ST]          data-change {true,0,false,0,false,0,true,0,0000000000000,19700101010335.922Z}
+REPORT 14  rptId GTRELAY01/Events  seqNum 13  received 11:44:10.229 UTC  server time 00:00:00.000 UTC
+    PTOC1.Str[ST]          data-change {true,0,false,0,false,0,false,0,0000000000000,19700101010335.922Z}
+REPORT 15  rptId GTRELAY01/Events  seqNum 14  received 11:44:10.229 UTC  server time 00:00:00.000 UTC
+    PTOC1.Str[ST]          data-change {false,0,false,0,false,0,false,0,0000000000000,19700101010335.922Z}
+REPORT 16  rptId GTRELAY01/Events  seqNum 15  received 11:44:10.229 UTC  server time 00:00:00.000 UTC
+    PIOC1.Op[ST]           data-change {false,false,false,false,0000000000000,19700101010335.922Z}
+    PTOC1.Str[ST]          data-change {false,0,false,0,false,0,false,0,0000000000000,19700101010335.922Z}
+REPORT 17  rptId GTRELAY01/Events  seqNum 16  received 11:44:10.238 UTC  server time 00:00:00.000 UTC
+    PIOC1.Op[ST]           data-change {false,false,false,false,0000000000000,19700101010335.922Z}
+    XCBR1.Pos[ST]          data-change {01,0000000000000,19700101010335.922Z}  breaker open (off)
+REPORT 18  rptId GTRELAY01/Events  seqNum 17  received 11:44:10.710 UTC  server time 00:00:00.000 UTC
+    RREC1.Op[ST]           data-change {true,0000000000000,19700101010336.405Z}  RECLOSE
+REPORT 19  rptId GTRELAY01/Events  seqNum 18  received 11:44:10.739 UTC  server time 00:00:00.000 UTC
+    RREC1.Op[ST]           data-change {false,0000000000000,19700101010336.432Z}
+    RREC1.AutoRecSt[ST]    data-change {7,0000000000000,19700101010336.432Z}
+    XCBR1.OpCnt[ST]        data-change {2,0000000000000,19700101010336.432Z}
+REPORT 20  rptId GTRELAY01/Events  seqNum 19  received 11:44:10.789 UTC  server time 00:00:00.000 UTC
+    XCBR1.Pos[ST]          data-change {10,0000000000000,19700101010336.483Z}  breaker closed (on)
+READ AFTER  XCBR1.Pos.stVal closed (on), XCBR1.OpCnt 2
+SUMMARY {"host":"127.0.0.1","port":10102,"logical_nodes":9,"data_objects":47,"dataset_members":10,"pos_before":"closed (on)","pos_after":"closed (on)","reports":20,"op_reported":1,"op_ln":"PIOC1","breaker_open_reported":1,"reclose_reported":1,"breaker_closed_again_reported":1,"op_report_epoch_ms":1797162250141,"open_report_epoch_ms":1797162250238,"write_refused":1,"opcnt_after":2}
+
+## relay and breaker as their QNX resource managers report it
+{"trip": 0, "ar_state": "RECLAIM", "trips": 1, "last_trip": {"element": "50", "phase": "A", "i_a": 3021.4, "t_fault_ns": 24800000000, "t_pickup_ns": 24810250000, "t_trip_ns": 24810250000, "operate_ms": 10.25, "sample_to_goose_us": 43.6, "goose_out_mono_ns": 3817807031840}}
+{"own_closed": 1, "up_closed": 1, "ops": {"open_own": 1, "close_own": 1, "open_upstream": 0, "close_upstream": 0, "failed": 0}}
+client exit status 0

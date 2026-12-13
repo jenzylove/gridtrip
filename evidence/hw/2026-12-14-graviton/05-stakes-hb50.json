@@ -1,0 +1,2228 @@
+{
+ "generated": "2026-12-13T12:43:27+01:00",
+ "target": {
+  "uname": "QNX localhost 8.0.0 2026/06/05-16:21:14EDT AWS_Graviton3_c7g.xlarge aarch64le\nCPU:AARCH64 Release:8.0.0  FreeMem:7596MB/8032MB BootTime:Jan 01 00:00:00 GMT 1970\nProcesses: 26, Threads: 158"
+ },
+ "what": "The downstream relay R2 of the two relay feeder is killed (SIGKILL) at the inception of a fault beyond Q2, with a hot standby that holds the kernel WATCH (A, D), with a standby that only checks heartbeats (C, E), and with no standby (B). Plan and pass rules: docs/notes/stakes.md, written before the runs.",
+ "homes_note": "Homes per section are illustrative round numbers from the grid configuration (tap_homes, far_homes): 1,000 homes for each 2.5 MVA load, 2.5 kVA per home after diversity. A section is dark from the sample its supply breaker's auxiliary contact reports open (plant model).",
+ "timing_note": "Fault to breaker open and operate times are model time (the sample clock). Kill to takeover and kill to first GOOSE are wall clock on CLOCK_MONOTONIC of the target, measured on hardware. Standby heartbeat window -H 8,50, gt-keep restart delay 2000 ms.",
+ "configs": {
+  "pair_hb": {
+   "env": {
+    "GT_STANDBY": "1",
+    "GT_RELAY2_ARGS": "-H 8,50 -W0",
+    "GT_KEEP_DELAY_MS": "2000"
+   },
+   "processes": [
+    "gt-plant           ./gt-plant -i ena0 -Q 0.5 ",
+    "gt-relay           ./gt-relay -i ena0 -k ",
+    "gt-keep            ./gt-keep -d 2000 -- ./gt-relay -i ena0 -n 2 -R primary -H 8,50 -W0 ",
+    "gt-relay           ./gt-relay -i ena0 -n 2 -R primary -H 8,50 -W0 ",
+    "gt-keep            ./gt-keep -d 2000 -- ./gt-relay -i ena0 -n 2 -R standby -c 0 -H 8,50 -W0 ",
+    "gt-relay           ./gt-relay -i ena0 -n 2 -R standby -c 0 -H 8,50 -W0 ",
+    "gt-breaker         ./gt-breaker -i ena0 ",
+    "gt-breaker         ./gt-breaker -i ena0 -n 2"
+   ]
+  }
+ },
+ "quiet_baseline": {
+  "pair_hb": {
+   "seconds": 300,
+   "before": {
+    "relay2": {
+     "pid": 602189847,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "hb_ms": 50,
+     "lag_max": 0,
+     "hb_miss": 8,
+     "death_notice": 0,
+     "last_takeover": {
+      "reason": "no_active_peer",
+      "detect_mono_ns": 3328869264346,
+      "goose_mono_ns": 3328869291840,
+      "detect_to_goose_us": 27.5,
+      "trip": 0,
+      "age_ms": 12881.0
+     }
+    },
+    "relay2-b": {
+     "pid": 602202137,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "hb_ms": 50,
+     "lag_max": 4,
+     "hb_miss": 8,
+     "death_notice": 0,
+     "last_takeover": null
+    }
+   },
+   "after": {
+    "relay2": {
+     "pid": 602189847,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "hb_ms": 50,
+     "lag_max": 0,
+     "hb_miss": 8,
+     "death_notice": 0,
+     "last_takeover": {
+      "reason": "no_active_peer",
+      "detect_mono_ns": 3328869264346,
+      "goose_mono_ns": 3328869291840,
+      "detect_to_goose_us": 27.5,
+      "trip": 0,
+      "age_ms": 313375.2
+     }
+    },
+    "relay2-b": {
+     "pid": 602202137,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "hb_ms": 50,
+     "lag_max": 4,
+     "hb_miss": 8,
+     "death_notice": 0,
+     "last_takeover": null
+    }
+   },
+   "false_takeovers": 0
+  }
+ },
+ "summary": {
+  "C": {
+   "title": "R2 standby pair, heartbeat only, timed (51) fault",
+   "fault": "fault AG 0.75 0 0 perm",
+   "runs": 10,
+   "started": 10,
+   "as_expected": 10,
+   "tripped_by": {
+    "R2 b": 5,
+    "R2 a": 5
+   },
+   "clearing_breaker": {
+    "Q2": 10
+   },
+   "homes_dark": {
+    "1000": 10
+   },
+   "fault_to_clearing_open_ms_model_time": {
+    "n": 10,
+    "min": 300.5,
+    "max": 300.5,
+    "mean": 300.5,
+    "median": 300.5
+   },
+   "kill_to_takeover_ms_emulated": {
+    "n": 10,
+    "min": 49.31,
+    "max": 50.46,
+    "mean": 49.98,
+    "median": 49.97
+   },
+   "kill_to_first_goose_ms_emulated": {
+    "n": 10,
+    "min": 49.37,
+    "max": 50.52,
+    "mean": 50.03,
+    "median": 50.03
+   },
+   "r1_operate_ms_model_time": null,
+   "r2_operate_ms_model_time": {
+    "n": 10,
+    "min": 260.25,
+    "max": 260.25,
+    "mean": 260.25,
+    "median": 260.25
+   },
+   "fault_written_to_kill_us_emulated": {
+    "n": 10,
+    "min": 7.6,
+    "max": 23.8,
+    "mean": 14.02,
+    "median": 11.0
+   },
+   "runs_with_a_hold": 0
+  },
+  "E": {
+   "title": "R2 standby pair, heartbeat only, instant (50) fault",
+   "fault": "fault 3PH 0.6 0 0 perm",
+   "runs": 10,
+   "started": 10,
+   "as_expected": 10,
+   "tripped_by": {
+    "R2 b": 5,
+    "R2 a": 5
+   },
+   "clearing_breaker": {
+    "Q2": 10
+   },
+   "homes_dark": {
+    "1000": 10
+   },
+   "fault_to_clearing_open_ms_model_time": {
+    "n": 10,
+    "min": 71.0,
+    "max": 89.0,
+    "mean": 82.67,
+    "median": 85.5
+   },
+   "kill_to_takeover_ms_emulated": {
+    "n": 10,
+    "min": 49.42,
+    "max": 50.13,
+    "mean": 49.8,
+    "median": 49.72
+   },
+   "kill_to_first_goose_ms_emulated": {
+    "n": 10,
+    "min": 49.48,
+    "max": 50.19,
+    "mean": 49.85,
+    "median": 49.77
+   },
+   "r1_operate_ms_model_time": null,
+   "r2_operate_ms_model_time": {
+    "n": 10,
+    "min": 14.5,
+    "max": 14.5,
+    "mean": 14.5,
+    "median": 14.5
+   },
+   "fault_written_to_kill_us_emulated": {
+    "n": 10,
+    "min": 6.1,
+    "max": 19.5,
+    "mean": 8.94,
+    "median": 7.4
+   },
+   "runs_with_a_hold": 0
+  }
+ },
+ "runs": [
+  {
+   "case": "C",
+   "run": 1,
+   "started": true,
+   "fault": "fault AG 0.75 0 0 perm",
+   "killed": "relay2",
+   "killed_pid": 602189847,
+   "standby": "relay2-b",
+   "failover": {
+    "pid": 602189847,
+    "kill_mono_ns": 3646160596326,
+    "kill_rc": 0,
+    "fault_mono_ns": 3646160554843,
+    "fault_written_mono_ns": 3646160586707,
+    "fault_written_to_kill_us": 9.6,
+    "detect_mono_ns": 3646210912730,
+    "goose_mono_ns": 3646210976485,
+    "kill_to_detect_us": 50316.4,
+    "kill_to_goose_us": 50380.2,
+    "reason": "peer_silent"
+   },
+   "fault_t_ns": 317520000000,
+   "clearing_seen": true,
+   "trips": {
+    "R2 b": {
+     "element": "51",
+     "phase": "A",
+     "i_a": 1058.7,
+     "operate_ms": 260.25,
+     "t_trip_ns": 317780250000,
+     "t_fault_ns": 317520000000
+    }
+   },
+   "tripped_by": [
+    "R2 b"
+   ],
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false,
+    "q1_ops": {
+     "open_own": 0,
+     "open_upstream": 0
+    },
+    "q2_ops": {
+     "open_own": 1
+    },
+    "q2_opened_by_goose_of": "b"
+   },
+   "homes": {
+    "before_q2": 1000,
+    "beyond_q2": 1000,
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 300.5
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 300.5,
+   "takeover": {
+    "reason": "peer_silent",
+    "trip_in_first_goose": 0,
+    "role_after": "active"
+   },
+   "kill_to_takeover_ms_emulated": 50.32,
+   "kill_to_first_goose_ms_emulated": 50.38,
+   "checks": [
+    {
+     "check": "the fault was applied and the active R2 killed",
+     "ok": true
+    },
+    {
+     "check": "a breaker cleared the fault",
+     "ok": true
+    },
+    {
+     "check": "the standby took over on its heartbeat (no death notice)",
+     "ok": true
+    },
+    {
+     "check": "Q2 opened, Q1 closed",
+     "ok": true
+    },
+    {
+     "check": "1,000 homes dark (beyond Q2 only)",
+     "ok": true
+    }
+   ],
+   "as_expected": true
+  },
+  {
+   "case": "C",
+   "run": 2,
+   "started": true,
+   "fault": "fault AG 0.75 0 0 perm",
+   "killed": "relay2-b",
+   "killed_pid": 602202137,
+   "standby": "relay2",
+   "failover": {
+    "pid": 602202137,
+    "kill_mono_ns": 3652573018996,
+    "kill_rc": 0,
+    "fault_mono_ns": 3652572971767,
+    "fault_written_mono_ns": 3652572996797,
+    "fault_written_to_kill_us": 22.2,
+    "detect_mono_ns": 3652623129127,
+    "goose_mono_ns": 3652623168813,
+    "kill_to_detect_us": 50110.1,
+    "kill_to_goose_us": 50149.8,
+    "reason": "peer_silent"
+   },
+   "fault_t_ns": 323920000000,
+   "clearing_seen": true,
+   "trips": {
+    "R2 a": {
+     "element": "51",
+     "phase": "A",
+     "i_a": 1058.8,
+     "operate_ms": 260.25,
+     "t_trip_ns": 5180250000,
+     "t_fault_ns": 4920000000
+    }
+   },
+   "tripped_by": [
+    "R2 a"
+   ],
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false,
+    "q1_ops": {
+     "open_own": 0,
+     "open_upstream": 0
+    },
+    "q2_ops": {
+     "open_own": 1
+    },
+    "q2_opened_by_goose_of": "a"
+   },
+   "homes": {
+    "before_q2": 1000,
+    "beyond_q2": 1000,
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 300.5
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 300.5,
+   "takeover": {
+    "reason": "peer_silent",
+    "trip_in_first_goose": 0,
+    "role_after": "active"
+   },
+   "kill_to_takeover_ms_emulated": 50.11,
+   "kill_to_first_goose_ms_emulated": 50.15,
+   "checks": [
+    {
+     "check": "the fault was applied and the active R2 killed",
+     "ok": true
+    },
+    {
+     "check": "a breaker cleared the fault",
+     "ok": true
+    },
+    {
+     "check": "the standby took over on its heartbeat (no death notice)",
+     "ok": true
+    },
+    {
+     "check": "Q2 opened, Q1 closed",
+     "ok": true
+    },
+    {
+     "check": "1,000 homes dark (beyond Q2 only)",
+     "ok": true
+    }
+   ],
+   "as_expected": true
+  },
+  {
+   "case": "C",
+   "run": 3,
+   "started": true,
+   "fault": "fault AG 0.75 0 0 perm",
+   "killed": "relay2",
+   "killed_pid": 602828820,
+   "standby": "relay2-b",
+   "failover": {
+    "pid": 602828820,
+    "kill_mono_ns": 3658880698428,
+    "kill_rc": 0,
+    "fault_mono_ns": 3658880585087,
+    "fault_written_mono_ns": 3658880674874,
+    "fault_written_to_kill_us": 23.6,
+    "detect_mono_ns": 3658931158284,
+    "goose_mono_ns": 3658931221946,
+    "kill_to_detect_us": 50459.9,
+    "kill_to_goose_us": 50523.5,
+    "reason": "peer_silent"
+   },
+   "fault_t_ns": 330240000000,
+   "clearing_seen": true,
+   "trips": {
+    "R2 b": {
+     "element": "51",
+     "phase": "A",
+     "i_a": 1058.7,
+     "operate_ms": 260.25,
+     "t_trip_ns": 5500250000,
+     "t_fault_ns": 5240000000
+    }
+   },
+   "tripped_by": [
+    "R2 b"
+   ],
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false,
+    "q1_ops": {
+     "open_own": 0,
+     "open_upstream": 0
+    },
+    "q2_ops": {
+     "open_own": 1
+    },
+    "q2_opened_by_goose_of": "b"
+   },
+   "homes": {
+    "before_q2": 1000,
+    "beyond_q2": 1000,
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 300.5
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 300.5,
+   "takeover": {
+    "reason": "peer_silent",
+    "trip_in_first_goose": 0,
+    "role_after": "active"
+   },
+   "kill_to_takeover_ms_emulated": 50.46,
+   "kill_to_first_goose_ms_emulated": 50.52,
+   "checks": [
+    {
+     "check": "the fault was applied and the active R2 killed",
+     "ok": true
+    },
+    {
+     "check": "a breaker cleared the fault",
+     "ok": true
+    },
+    {
+     "check": "the standby took over on its heartbeat (no death notice)",
+     "ok": true
+    },
+    {
+     "check": "Q2 opened, Q1 closed",
+     "ok": true
+    },
+    {
+     "check": "1,000 homes dark (beyond Q2 only)",
+     "ok": true
+    }
+   ],
+   "as_expected": true
+  },
+  {
+   "case": "C",
+   "run": 4,
+   "started": true,
+   "fault": "fault AG 0.75 0 0 perm",
+   "killed": "relay2-b",
+   "killed_pid": 603111447,
+   "standby": "relay2",
+   "failover": {
+    "pid": 603111447,
+    "kill_mono_ns": 3665346579461,
+    "kill_rc": 0,
+    "fault_mono_ns": 3665346543496,
+    "fault_written_mono_ns": 3665346569264,
+    "fault_written_to_kill_us": 10.2,
+    "detect_mono_ns": 3665395890443,
+    "goose_mono_ns": 3665395948174,
+    "kill_to_detect_us": 49311.0,
+    "kill_to_goose_us": 49368.7,
+    "reason": "peer_silent"
+   },
+   "fault_t_ns": 336700000000,
+   "clearing_seen": true,
+   "trips": {
+    "R2 a": {
+     "element": "51",
+     "phase": "A",
+     "i_a": 1058.7,
+     "operate_ms": 260.25,
+     "t_trip_ns": 4960250000,
+     "t_fault_ns": 4700000000
+    }
+   },
+   "tripped_by": [
+    "R2 a"
+   ],
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false,
+    "q1_ops": {
+     "open_own": 0,
+     "open_upstream": 0
+    },
+    "q2_ops": {
+     "open_own": 1
+    },
+    "q2_opened_by_goose_of": "a"
+   },
+   "homes": {
+    "before_q2": 1000,
+    "beyond_q2": 1000,
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 300.5
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 300.5,
+   "takeover": {
+    "reason": "peer_silent",
+    "trip_in_first_goose": 0,
+    "role_after": "active"
+   },
+   "kill_to_takeover_ms_emulated": 49.31,
+   "kill_to_first_goose_ms_emulated": 49.37,
+   "checks": [
+    {
+     "check": "the fault was applied and the active R2 killed",
+     "ok": true
+    },
+    {
+     "check": "a breaker cleared the fault",
+     "ok": true
+    },
+    {
+     "check": "the standby took over on its heartbeat (no death notice)",
+     "ok": true
+    },
+    {
+     "check": "Q2 opened, Q1 closed",
+     "ok": true
+    },
+    {
+     "check": "1,000 homes dark (beyond Q2 only)",
+     "ok": true
+    }
+   ],
+   "as_expected": true
+  },
+  {
+   "case": "C",
+   "run": 5,
+   "started": true,
+   "fault": "fault AG 0.75 0 0 perm",
+   "killed": "relay2",
+   "killed_pid": 603394068,
+   "standby": "relay2-b",
+   "failover": {
+    "pid": 603394068,
+    "kill_mono_ns": 3671772179679,
+    "kill_rc": 0,
+    "fault_mono_ns": 3671772077836,
+    "fault_written_mono_ns": 3671772155888,
+    "fault_written_to_kill_us": 23.8,
+    "detect_mono_ns": 3671821910095,
+    "goose_mono_ns": 3671821952562,
+    "kill_to_detect_us": 49730.4,
+    "kill_to_goose_us": 49772.9,
+    "reason": "peer_silent"
+   },
+   "fault_t_ns": 343120000000,
+   "clearing_seen": true,
+   "trips": {
+    "R2 b": {
+     "element": "51",
+     "phase": "A",
+     "i_a": 1058.7,
+     "operate_ms": 260.25,
+     "t_trip_ns": 5380250000,
+     "t_fault_ns": 5120000000
+    }
+   },
+   "tripped_by": [
+    "R2 b"
+   ],
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false,
+    "q1_ops": {
+     "open_own": 0,
+     "open_upstream": 0
+    },
+    "q2_ops": {
+     "open_own": 1
+    },
+    "q2_opened_by_goose_of": "b"
+   },
+   "homes": {
+    "before_q2": 1000,
+    "beyond_q2": 1000,
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 300.5
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 300.5,
+   "takeover": {
+    "reason": "peer_silent",
+    "trip_in_first_goose": 0,
+    "role_after": "active"
+   },
+   "kill_to_takeover_ms_emulated": 49.73,
+   "kill_to_first_goose_ms_emulated": 49.77,
+   "checks": [
+    {
+     "check": "the fault was applied and the active R2 killed",
+     "ok": true
+    },
+    {
+     "check": "a breaker cleared the fault",
+     "ok": true
+    },
+    {
+     "check": "the standby took over on its heartbeat (no death notice)",
+     "ok": true
+    },
+    {
+     "check": "Q2 opened, Q1 closed",
+     "ok": true
+    },
+    {
+     "check": "1,000 homes dark (beyond Q2 only)",
+     "ok": true
+    }
+   ],
+   "as_expected": true
+  },
+  {
+   "case": "C",
+   "run": 6,
+   "started": true,
+   "fault": "fault AG 0.75 0 0 perm",
+   "killed": "relay2-b",
+   "killed_pid": 603676695,
+   "standby": "relay2",
+   "failover": {
+    "pid": 603676695,
+    "kill_mono_ns": 3678231079019,
+    "kill_rc": 0,
+    "fault_mono_ns": 3678231036311,
+    "fault_written_mono_ns": 3678231069186,
+    "fault_written_to_kill_us": 9.8,
+    "detect_mono_ns": 3678281157422,
+    "goose_mono_ns": 3678281197164,
+    "kill_to_detect_us": 50078.4,
+    "kill_to_goose_us": 50118.1,
+    "reason": "peer_silent"
+   },
+   "fault_t_ns": 349580000000,
+   "clearing_seen": true,
+   "trips": {
+    "R2 a": {
+     "element": "51",
+     "phase": "A",
+     "i_a": 1058.6,
+     "operate_ms": 260.25,
+     "t_trip_ns": 4840250000,
+     "t_fault_ns": 4580000000
+    }
+   },
+   "tripped_by": [
+    "R2 a"
+   ],
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false,
+    "q1_ops": {
+     "open_own": 0,
+     "open_upstream": 0
+    },
+    "q2_ops": {
+     "open_own": 1
+    },
+    "q2_opened_by_goose_of": "a"
+   },
+   "homes": {
+    "before_q2": 1000,
+    "beyond_q2": 1000,
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 300.5
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 300.5,
+   "takeover": {
+    "reason": "peer_silent",
+    "trip_in_first_goose": 0,
+    "role_after": "active"
+   },
+   "kill_to_takeover_ms_emulated": 50.08,
+   "kill_to_first_goose_ms_emulated": 50.12,
+   "checks": [
+    {
+     "check": "the fault was applied and the active R2 killed",
+     "ok": true
+    },
+    {
+     "check": "a breaker cleared the fault",
+     "ok": true
+    },
+    {
+     "check": "the standby took over on its heartbeat (no death notice)",
+     "ok": true
+    },
+    {
+     "check": "Q2 opened, Q1 closed",
+     "ok": true
+    },
+    {
+     "check": "1,000 homes dark (beyond Q2 only)",
+     "ok": true
+    }
+   ],
+   "as_expected": true
+  },
+  {
+   "case": "C",
+   "run": 7,
+   "started": true,
+   "fault": "fault AG 0.75 0 0 perm",
+   "killed": "relay2",
+   "killed_pid": 603959316,
+   "standby": "relay2-b",
+   "failover": {
+    "pid": 603959316,
+    "kill_mono_ns": 3684637181108,
+    "kill_rc": 0,
+    "fault_mono_ns": 3684637105907,
+    "fault_written_mono_ns": 3684637173521,
+    "fault_written_to_kill_us": 7.6,
+    "detect_mono_ns": 3684687160842,
+    "goose_mono_ns": 3684687221205,
+    "kill_to_detect_us": 49979.7,
+    "kill_to_goose_us": 50040.1,
+    "reason": "peer_silent"
+   },
+   "fault_t_ns": 355980000000,
+   "clearing_seen": true,
+   "trips": {
+    "R2 b": {
+     "element": "51",
+     "phase": "A",
+     "i_a": 1058.7,
+     "operate_ms": 260.25,
+     "t_trip_ns": 5240250000,
+     "t_fault_ns": 4980000000
+    }
+   },
+   "tripped_by": [
+    "R2 b"
+   ],
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false,
+    "q1_ops": {
+     "open_own": 0,
+     "open_upstream": 0
+    },
+    "q2_ops": {
+     "open_own": 1
+    },
+    "q2_opened_by_goose_of": "b"
+   },
+   "homes": {
+    "before_q2": 1000,
+    "beyond_q2": 1000,
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 300.5
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 300.5,
+   "takeover": {
+    "reason": "peer_silent",
+    "trip_in_first_goose": 0,
+    "role_after": "active"
+   },
+   "kill_to_takeover_ms_emulated": 49.98,
+   "kill_to_first_goose_ms_emulated": 50.04,
+   "checks": [
+    {
+     "check": "the fault was applied and the active R2 killed",
+     "ok": true
+    },
+    {
+     "check": "a breaker cleared the fault",
+     "ok": true
+    },
+    {
+     "check": "the standby took over on its heartbeat (no death notice)",
+     "ok": true
+    },
+    {
+     "check": "Q2 opened, Q1 closed",
+     "ok": true
+    },
+    {
+     "check": "1,000 homes dark (beyond Q2 only)",
+     "ok": true
+    }
+   ],
+   "as_expected": true
+  },
+  {
+   "case": "C",
+   "run": 8,
+   "started": true,
+   "fault": "fault AG 0.75 0 0 perm",
+   "killed": "relay2-b",
+   "killed_pid": 604241943,
+   "standby": "relay2",
+   "failover": {
+    "pid": 604241943,
+    "kill_mono_ns": 3691073170556,
+    "kill_rc": 0,
+    "fault_mono_ns": 3691073079701,
+    "fault_written_mono_ns": 3691073157084,
+    "fault_written_to_kill_us": 13.5,
+    "detect_mono_ns": 3691123139454,
+    "goose_mono_ns": 3691123202250,
+    "kill_to_detect_us": 49968.9,
+    "kill_to_goose_us": 50031.7,
+    "reason": "peer_silent"
+   },
+   "fault_t_ns": 362420000000,
+   "clearing_seen": true,
+   "trips": {
+    "R2 a": {
+     "element": "51",
+     "phase": "A",
+     "i_a": 1058.6,
+     "operate_ms": 260.25,
+     "t_trip_ns": 5680250000,
+     "t_fault_ns": 5420000000
+    }
+   },
+   "tripped_by": [
+    "R2 a"
+   ],
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false,
+    "q1_ops": {
+     "open_own": 0,
+     "open_upstream": 0
+    },
+    "q2_ops": {
+     "open_own": 1
+    },
+    "q2_opened_by_goose_of": "a"
+   },
+   "homes": {
+    "before_q2": 1000,
+    "beyond_q2": 1000,
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 300.5
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 300.5,
+   "takeover": {
+    "reason": "peer_silent",
+    "trip_in_first_goose": 0,
+    "role_after": "active"
+   },
+   "kill_to_takeover_ms_emulated": 49.97,
+   "kill_to_first_goose_ms_emulated": 50.03,
+   "checks": [
+    {
+     "check": "the fault was applied and the active R2 killed",
+     "ok": true
+    },
+    {
+     "check": "a breaker cleared the fault",
+     "ok": true
+    },
+    {
+     "check": "the standby took over on its heartbeat (no death notice)",
+     "ok": true
+    },
+    {
+     "check": "Q2 opened, Q1 closed",
+     "ok": true
+    },
+    {
+     "check": "1,000 homes dark (beyond Q2 only)",
+     "ok": true
+    }
+   ],
+   "as_expected": true
+  },
+  {
+   "case": "C",
+   "run": 9,
+   "started": true,
+   "fault": "fault AG 0.75 0 0 perm",
+   "killed": "relay2",
+   "killed_pid": 604524564,
+   "standby": "relay2-b",
+   "failover": {
+    "pid": 604524564,
+    "kill_mono_ns": 3697631018724,
+    "kill_rc": 0,
+    "fault_mono_ns": 3697630975210,
+    "fault_written_mono_ns": 3697631006906,
+    "fault_written_to_kill_us": 11.8,
+    "detect_mono_ns": 3697680880004,
+    "goose_mono_ns": 3697680948501,
+    "kill_to_detect_us": 49861.3,
+    "kill_to_goose_us": 49929.8,
+    "reason": "peer_silent"
+   },
+   "fault_t_ns": 368980000000,
+   "clearing_seen": true,
+   "trips": {
+    "R2 b": {
+     "element": "51",
+     "phase": "A",
+     "i_a": 1058.7,
+     "operate_ms": 260.25,
+     "t_trip_ns": 5240250000,
+     "t_fault_ns": 4980000000
+    }
+   },
+   "tripped_by": [
+    "R2 b"
+   ],
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false,
+    "q1_ops": {
+     "open_own": 0,
+     "open_upstream": 0
+    },
+    "q2_ops": {
+     "open_own": 1
+    },
+    "q2_opened_by_goose_of": "b"
+   },
+   "homes": {
+    "before_q2": 1000,
+    "beyond_q2": 1000,
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 300.5
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 300.5,
+   "takeover": {
+    "reason": "peer_silent",
+    "trip_in_first_goose": 0,
+    "role_after": "active"
+   },
+   "kill_to_takeover_ms_emulated": 49.86,
+   "kill_to_first_goose_ms_emulated": 49.93,
+   "checks": [
+    {
+     "check": "the fault was applied and the active R2 killed",
+     "ok": true
+    },
+    {
+     "check": "a breaker cleared the fault",
+     "ok": true
+    },
+    {
+     "check": "the standby took over on its heartbeat (no death notice)",
+     "ok": true
+    },
+    {
+     "check": "Q2 opened, Q1 closed",
+     "ok": true
+    },
+    {
+     "check": "1,000 homes dark (beyond Q2 only)",
+     "ok": true
+    }
+   ],
+   "as_expected": true
+  },
+  {
+   "case": "C",
+   "run": 10,
+   "started": true,
+   "fault": "fault AG 0.75 0 0 perm",
+   "killed": "relay2-b",
+   "killed_pid": 604807191,
+   "standby": "relay2",
+   "failover": {
+    "pid": 604807191,
+    "kill_mono_ns": 3704102942019,
+    "kill_rc": 0,
+    "fault_mono_ns": 3704102821766,
+    "fault_written_mono_ns": 3704102933918,
+    "fault_written_to_kill_us": 8.1,
+    "detect_mono_ns": 3704152894930,
+    "goose_mono_ns": 3704152944402,
+    "kill_to_detect_us": 49952.9,
+    "kill_to_goose_us": 50002.4,
+    "reason": "peer_silent"
+   },
+   "fault_t_ns": 375460000000,
+   "clearing_seen": true,
+   "trips": {
+    "R2 a": {
+     "element": "51",
+     "phase": "A",
+     "i_a": 1058.7,
+     "operate_ms": 260.25,
+     "t_trip_ns": 5720250000,
+     "t_fault_ns": 5460000000
+    }
+   },
+   "tripped_by": [
+    "R2 a"
+   ],
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false,
+    "q1_ops": {
+     "open_own": 0,
+     "open_upstream": 0
+    },
+    "q2_ops": {
+     "open_own": 1
+    },
+    "q2_opened_by_goose_of": "a"
+   },
+   "homes": {
+    "before_q2": 1000,
+    "beyond_q2": 1000,
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 300.5
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 300.5,
+   "takeover": {
+    "reason": "peer_silent",
+    "trip_in_first_goose": 0,
+    "role_after": "active"
+   },
+   "kill_to_takeover_ms_emulated": 49.95,
+   "kill_to_first_goose_ms_emulated": 50.0,
+   "checks": [
+    {
+     "check": "the fault was applied and the active R2 killed",
+     "ok": true
+    },
+    {
+     "check": "a breaker cleared the fault",
+     "ok": true
+    },
+    {
+     "check": "the standby took over on its heartbeat (no death notice)",
+     "ok": true
+    },
+    {
+     "check": "Q2 opened, Q1 closed",
+     "ok": true
+    },
+    {
+     "check": "1,000 homes dark (beyond Q2 only)",
+     "ok": true
+    }
+   ],
+   "as_expected": true
+  },
+  {
+   "case": "E",
+   "run": 1,
+   "started": true,
+   "fault": "fault 3PH 0.6 0 0 perm",
+   "killed": "relay2",
+   "killed_pid": 605089812,
+   "standby": "relay2-b",
+   "failover": {
+    "pid": 605089812,
+    "kill_mono_ns": 3710539714625,
+    "kill_rc": 0,
+    "fault_mono_ns": 3710539658588,
+    "fault_written_mono_ns": 3710539703280,
+    "fault_written_to_kill_us": 11.3,
+    "detect_mono_ns": 3710589131907,
+    "goose_mono_ns": 3710589197164,
+    "kill_to_detect_us": 49417.3,
+    "kill_to_goose_us": 49482.5,
+    "reason": "peer_silent"
+   },
+   "fault_t_ns": 381880000000,
+   "clearing_seen": true,
+   "trips": {
+    "R2 b": {
+     "element": "50",
+     "phase": "B",
+     "i_a": 1540.9,
+     "operate_ms": 14.5,
+     "t_trip_ns": 4894500000,
+     "t_fault_ns": 4880000000
+    }
+   },
+   "tripped_by": [
+    "R2 b"
+   ],
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false,
+    "q1_ops": {
+     "open_own": 0,
+     "open_upstream": 0
+    },
+    "q2_ops": {
+     "open_own": 1
+    },
+    "q2_opened_by_goose_of": "b"
+   },
+   "homes": {
+    "before_q2": 1000,
+    "beyond_q2": 1000,
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 89.0
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 89.0,
+   "takeover": {
+    "reason": "peer_silent",
+    "trip_in_first_goose": 1,
+    "role_after": "active"
+   },
+   "kill_to_takeover_ms_emulated": 49.42,
+   "kill_to_first_goose_ms_emulated": 49.48,
+   "checks": [
+    {
+     "check": "the fault was applied and the active R2 killed",
+     "ok": true
+    },
+    {
+     "check": "a breaker cleared the fault",
+     "ok": true
+    },
+    {
+     "check": "the standby took over on its heartbeat (no death notice)",
+     "ok": true
+    },
+    {
+     "check": "Q2 opened, Q1 closed",
+     "ok": true
+    },
+    {
+     "check": "1,000 homes dark (beyond Q2 only)",
+     "ok": true
+    }
+   ],
+   "as_expected": true
+  },
+  {
+   "case": "E",
+   "run": 2,
+   "started": true,
+   "fault": "fault 3PH 0.6 0 0 perm",
+   "killed": "relay2-b",
+   "killed_pid": 605372439,
+   "standby": "relay2",
+   "failover": {
+    "pid": 605372439,
+    "kill_mono_ns": 3716995031659,
+    "kill_rc": 0,
+    "fault_mono_ns": 3716994999579,
+    "fault_written_mono_ns": 3716995025372,
+    "fault_written_to_kill_us": 6.3,
+    "detect_mono_ns": 3717045140983,
+    "goose_mono_ns": 3717045191494,
+    "kill_to_detect_us": 50109.3,
+    "kill_to_goose_us": 50159.8,
+    "reason": "peer_silent"
+   },
+   "fault_t_ns": 388340000000,
+   "clearing_seen": true,
+   "trips": {
+    "R2 a": {
+     "element": "50",
+     "phase": "B",
+     "i_a": 1541.0,
+     "operate_ms": 14.5,
+     "t_trip_ns": 5354500000,
+     "t_fault_ns": 5340000000
+    }
+   },
+   "tripped_by": [
+    "R2 a"
+   ],
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false,
+    "q1_ops": {
+     "open_own": 0,
+     "open_upstream": 0
+    },
+    "q2_ops": {
+     "open_own": 1
+    },
+    "q2_opened_by_goose_of": "a"
+   },
+   "homes": {
+    "before_q2": 1000,
+    "beyond_q2": 1000,
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 85.0
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 85.0,
+   "takeover": {
+    "reason": "peer_silent",
+    "trip_in_first_goose": 1,
+    "role_after": "active"
+   },
+   "kill_to_takeover_ms_emulated": 50.11,
+   "kill_to_first_goose_ms_emulated": 50.16,
+   "checks": [
+    {
+     "check": "the fault was applied and the active R2 killed",
+     "ok": true
+    },
+    {
+     "check": "a breaker cleared the fault",
+     "ok": true
+    },
+    {
+     "check": "the standby took over on its heartbeat (no death notice)",
+     "ok": true
+    },
+    {
+     "check": "Q2 opened, Q1 closed",
+     "ok": true
+    },
+    {
+     "check": "1,000 homes dark (beyond Q2 only)",
+     "ok": true
+    }
+   ],
+   "as_expected": true
+  },
+  {
+   "case": "E",
+   "run": 3,
+   "started": true,
+   "fault": "fault 3PH 0.6 0 0 perm",
+   "killed": "relay2",
+   "killed_pid": 605655060,
+   "standby": "relay2-b",
+   "failover": {
+    "pid": 605655060,
+    "kill_mono_ns": 3723777328907,
+    "kill_rc": 0,
+    "fault_mono_ns": 3723777288007,
+    "fault_written_mono_ns": 3723777321486,
+    "fault_written_to_kill_us": 7.4,
+    "detect_mono_ns": 3723827419838,
+    "goose_mono_ns": 3723827483183,
+    "kill_to_detect_us": 50090.9,
+    "kill_to_goose_us": 50154.3,
+    "reason": "peer_silent"
+   },
+   "fault_t_ns": 395120000000,
+   "clearing_seen": true,
+   "trips": {
+    "R2 b": {
+     "element": "50",
+     "phase": "B",
+     "i_a": 1540.8,
+     "operate_ms": 14.5,
+     "t_trip_ns": 5134500000,
+     "t_fault_ns": 5120000000
+    }
+   },
+   "tripped_by": [
+    "R2 b"
+   ],
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false,
+    "q1_ops": {
+     "open_own": 0,
+     "open_upstream": 0
+    },
+    "q2_ops": {
+     "open_own": 1
+    },
+    "q2_opened_by_goose_of": "b"
+   },
+   "homes": {
+    "before_q2": 1000,
+    "beyond_q2": 1000,
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 87.25
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 87.25,
+   "takeover": {
+    "reason": "peer_silent",
+    "trip_in_first_goose": 1,
+    "role_after": "active"
+   },
+   "kill_to_takeover_ms_emulated": 50.09,
+   "kill_to_first_goose_ms_emulated": 50.15,
+   "checks": [
+    {
+     "check": "the fault was applied and the active R2 killed",
+     "ok": true
+    },
+    {
+     "check": "a breaker cleared the fault",
+     "ok": true
+    },
+    {
+     "check": "the standby took over on its heartbeat (no death notice)",
+     "ok": true
+    },
+    {
+     "check": "Q2 opened, Q1 closed",
+     "ok": true
+    },
+    {
+     "check": "1,000 homes dark (beyond Q2 only)",
+     "ok": true
+    }
+   ],
+   "as_expected": true
+  },
+  {
+   "case": "E",
+   "run": 4,
+   "started": true,
+   "fault": "fault 3PH 0.6 0 0 perm",
+   "killed": "relay2-b",
+   "killed_pid": 605937687,
+   "standby": "relay2",
+   "failover": {
+    "pid": 605937687,
+    "kill_mono_ns": 3730701040833,
+    "kill_rc": 0,
+    "fault_mono_ns": 3730700979111,
+    "fault_written_mono_ns": 3730701030851,
+    "fault_written_to_kill_us": 10.0,
+    "detect_mono_ns": 3730751123741,
+    "goose_mono_ns": 3730751165790,
+    "kill_to_detect_us": 50082.9,
+    "kill_to_goose_us": 50125.0,
+    "reason": "peer_silent"
+   },
+   "fault_t_ns": 402060000000,
+   "clearing_seen": true,
+   "trips": {
+    "R2 a": {
+     "element": "50",
+     "phase": "B",
+     "i_a": 1541.0,
+     "operate_ms": 14.5,
+     "t_trip_ns": 5074500000,
+     "t_fault_ns": 5060000000
+    }
+   },
+   "tripped_by": [
+    "R2 a"
+   ],
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false,
+    "q1_ops": {
+     "open_own": 0,
+     "open_upstream": 0
+    },
+    "q2_ops": {
+     "open_own": 1
+    },
+    "q2_opened_by_goose_of": "a"
+   },
+   "homes": {
+    "before_q2": 1000,
+    "beyond_q2": 1000,
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 71.0
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 71.0,
+   "takeover": {
+    "reason": "peer_silent",
+    "trip_in_first_goose": 1,
+    "role_after": "active"
+   },
+   "kill_to_takeover_ms_emulated": 50.08,
+   "kill_to_first_goose_ms_emulated": 50.12,
+   "checks": [
+    {
+     "check": "the fault was applied and the active R2 killed",
+     "ok": true
+    },
+    {
+     "check": "a breaker cleared the fault",
+     "ok": true
+    },
+    {
+     "check": "the standby took over on its heartbeat (no death notice)",
+     "ok": true
+    },
+    {
+     "check": "Q2 opened, Q1 closed",
+     "ok": true
+    },
+    {
+     "check": "1,000 homes dark (beyond Q2 only)",
+     "ok": true
+    }
+   ],
+   "as_expected": true
+  },
+  {
+   "case": "E",
+   "run": 5,
+   "started": true,
+   "fault": "fault 3PH 0.6 0 0 perm",
+   "killed": "relay2",
+   "killed_pid": 606220308,
+   "standby": "relay2-b",
+   "failover": {
+    "pid": 606220308,
+    "kill_mono_ns": 3737287433192,
+    "kill_rc": 0,
+    "fault_mono_ns": 3737287357119,
+    "fault_written_mono_ns": 3737287424431,
+    "fault_written_to_kill_us": 8.8,
+    "detect_mono_ns": 3737337163939,
+    "goose_mono_ns": 3737337229060,
+    "kill_to_detect_us": 49730.7,
+    "kill_to_goose_us": 49795.9,
+    "reason": "peer_silent"
+   },
+   "fault_t_ns": 408640000000,
+   "clearing_seen": true,
+   "trips": {
+    "R2 b": {
+     "element": "50",
+     "phase": "B",
+     "i_a": 1540.9,
+     "operate_ms": 14.5,
+     "t_trip_ns": 4654500000,
+     "t_fault_ns": 4640000000
+    }
+   },
+   "tripped_by": [
+    "R2 b"
+   ],
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false,
+    "q1_ops": {
+     "open_own": 0,
+     "open_upstream": 0
+    },
+    "q2_ops": {
+     "open_own": 1
+    },
+    "q2_opened_by_goose_of": "b"
+   },
+   "homes": {
+    "before_q2": 1000,
+    "beyond_q2": 1000,
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 77.0
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 77.0,
+   "takeover": {
+    "reason": "peer_silent",
+    "trip_in_first_goose": 1,
+    "role_after": "active"
+   },
+   "kill_to_takeover_ms_emulated": 49.73,
+   "kill_to_first_goose_ms_emulated": 49.8,
+   "checks": [
+    {
+     "check": "the fault was applied and the active R2 killed",
+     "ok": true
+    },
+    {
+     "check": "a breaker cleared the fault",
+     "ok": true
+    },
+    {
+     "check": "the standby took over on its heartbeat (no death notice)",
+     "ok": true
+    },
+    {
+     "check": "Q2 opened, Q1 closed",
+     "ok": true
+    },
+    {
+     "check": "1,000 homes dark (beyond Q2 only)",
+     "ok": true
+    }
+   ],
+   "as_expected": true
+  },
+  {
+   "case": "E",
+   "run": 6,
+   "started": true,
+   "fault": "fault 3PH 0.6 0 0 perm",
+   "killed": "relay2-b",
+   "killed_pid": 606502935,
+   "standby": "relay2",
+   "failover": {
+    "pid": 606502935,
+    "kill_mono_ns": 3744316452987,
+    "kill_rc": 0,
+    "fault_mono_ns": 3744316399567,
+    "fault_written_mono_ns": 3744316445569,
+    "fault_written_to_kill_us": 7.4,
+    "detect_mono_ns": 3744366153677,
+    "goose_mono_ns": 3744366203478,
+    "kill_to_detect_us": 49700.7,
+    "kill_to_goose_us": 49750.5,
+    "reason": "peer_silent"
+   },
+   "fault_t_ns": 415660000000,
+   "clearing_seen": true,
+   "trips": {
+    "R2 a": {
+     "element": "50",
+     "phase": "B",
+     "i_a": 1540.9,
+     "operate_ms": 14.5,
+     "t_trip_ns": 5674500000,
+     "t_fault_ns": 5660000000
+    }
+   },
+   "tripped_by": [
+    "R2 a"
+   ],
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false,
+    "q1_ops": {
+     "open_own": 0,
+     "open_upstream": 0
+    },
+    "q2_ops": {
+     "open_own": 1
+    },
+    "q2_opened_by_goose_of": "a"
+   },
+   "homes": {
+    "before_q2": 1000,
+    "beyond_q2": 1000,
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 86.0
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 86.0,
+   "takeover": {
+    "reason": "peer_silent",
+    "trip_in_first_goose": 1,
+    "role_after": "active"
+   },
+   "kill_to_takeover_ms_emulated": 49.7,
+   "kill_to_first_goose_ms_emulated": 49.75,
+   "checks": [
+    {
+     "check": "the fault was applied and the active R2 killed",
+     "ok": true
+    },
+    {
+     "check": "a breaker cleared the fault",
+     "ok": true
+    },
+    {
+     "check": "the standby took over on its heartbeat (no death notice)",
+     "ok": true
+    },
+    {
+     "check": "Q2 opened, Q1 closed",
+     "ok": true
+    },
+    {
+     "check": "1,000 homes dark (beyond Q2 only)",
+     "ok": true
+    }
+   ],
+   "as_expected": true
+  },
+  {
+   "case": "E",
+   "run": 7,
+   "started": true,
+   "fault": "fault 3PH 0.6 0 0 perm",
+   "killed": "relay2",
+   "killed_pid": 606785556,
+   "standby": "relay2-b",
+   "failover": {
+    "pid": 606785556,
+    "kill_mono_ns": 3750957813445,
+    "kill_rc": 0,
+    "fault_mono_ns": 3750957775558,
+    "fault_written_mono_ns": 3750957807190,
+    "fault_written_to_kill_us": 6.3,
+    "detect_mono_ns": 3751007417163,
+    "goose_mono_ns": 3751007463060,
+    "kill_to_detect_us": 49603.7,
+    "kill_to_goose_us": 49649.6,
+    "reason": "peer_silent"
+   },
+   "fault_t_ns": 422300000000,
+   "clearing_seen": true,
+   "trips": {
+    "R2 b": {
+     "element": "50",
+     "phase": "B",
+     "i_a": 1540.9,
+     "operate_ms": 14.5,
+     "t_trip_ns": 5314500000,
+     "t_fault_ns": 5300000000
+    }
+   },
+   "tripped_by": [
+    "R2 b"
+   ],
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false,
+    "q1_ops": {
+     "open_own": 0,
+     "open_upstream": 0
+    },
+    "q2_ops": {
+     "open_own": 1
+    },
+    "q2_opened_by_goose_of": "b"
+   },
+   "homes": {
+    "before_q2": 1000,
+    "beyond_q2": 1000,
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 87.25
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 87.25,
+   "takeover": {
+    "reason": "peer_silent",
+    "trip_in_first_goose": 1,
+    "role_after": "active"
+   },
+   "kill_to_takeover_ms_emulated": 49.6,
+   "kill_to_first_goose_ms_emulated": 49.65,
+   "checks": [
+    {
+     "check": "the fault was applied and the active R2 killed",
+     "ok": true
+    },
+    {
+     "check": "a breaker cleared the fault",
+     "ok": true
+    },
+    {
+     "check": "the standby took over on its heartbeat (no death notice)",
+     "ok": true
+    },
+    {
+     "check": "Q2 opened, Q1 closed",
+     "ok": true
+    },
+    {
+     "check": "1,000 homes dark (beyond Q2 only)",
+     "ok": true
+    }
+   ],
+   "as_expected": true
+  },
+  {
+   "case": "E",
+   "run": 8,
+   "started": true,
+   "fault": "fault 3PH 0.6 0 0 perm",
+   "killed": "relay2-b",
+   "killed_pid": 607068183,
+   "standby": "relay2",
+   "failover": {
+    "pid": 607068183,
+    "kill_mono_ns": 3757379568232,
+    "kill_rc": 0,
+    "fault_mono_ns": 3757379535342,
+    "fault_written_mono_ns": 3757379561948,
+    "fault_written_to_kill_us": 6.3,
+    "detect_mono_ns": 3757429124029,
+    "goose_mono_ns": 3757429159793,
+    "kill_to_detect_us": 49555.8,
+    "kill_to_goose_us": 49591.6,
+    "reason": "peer_silent"
+   },
+   "fault_t_ns": 428720000000,
+   "clearing_seen": true,
+   "trips": {
+    "R2 a": {
+     "element": "50",
+     "phase": "B",
+     "i_a": 1541.0,
+     "operate_ms": 14.5,
+     "t_trip_ns": 4734500000,
+     "t_fault_ns": 4720000000
+    }
+   },
+   "tripped_by": [
+    "R2 a"
+   ],
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false,
+    "q1_ops": {
+     "open_own": 0,
+     "open_upstream": 0
+    },
+    "q2_ops": {
+     "open_own": 1
+    },
+    "q2_opened_by_goose_of": "a"
+   },
+   "homes": {
+    "before_q2": 1000,
+    "beyond_q2": 1000,
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 89.0
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 89.0,
+   "takeover": {
+    "reason": "peer_silent",
+    "trip_in_first_goose": 1,
+    "role_after": "active"
+   },
+   "kill_to_takeover_ms_emulated": 49.56,
+   "kill_to_first_goose_ms_emulated": 49.59,
+   "checks": [
+    {
+     "check": "the fault was applied and the active R2 killed",
+     "ok": true
+    },
+    {
+     "check": "a breaker cleared the fault",
+     "ok": true
+    },
+    {
+     "check": "the standby took over on its heartbeat (no death notice)",
+     "ok": true
+    },
+    {
+     "check": "Q2 opened, Q1 closed",
+     "ok": true
+    },
+    {
+     "check": "1,000 homes dark (beyond Q2 only)",
+     "ok": true
+    }
+   ],
+   "as_expected": true
+  },
+  {
+   "case": "E",
+   "run": 9,
+   "started": true,
+   "fault": "fault 3PH 0.6 0 0 perm",
+   "killed": "relay2",
+   "killed_pid": 607350804,
+   "standby": "relay2-b",
+   "failover": {
+    "pid": 607350804,
+    "kill_mono_ns": 3764054284760,
+    "kill_rc": 0,
+    "fault_mono_ns": 3764054248717,
+    "fault_written_mono_ns": 3764054278625,
+    "fault_written_to_kill_us": 6.1,
+    "detect_mono_ns": 3764104417458,
+    "goose_mono_ns": 3764104473612,
+    "kill_to_detect_us": 50132.7,
+    "kill_to_goose_us": 50188.9,
+    "reason": "peer_silent"
+   },
+   "fault_t_ns": 435400000000,
+   "clearing_seen": true,
+   "trips": {
+    "R2 b": {
+     "element": "50",
+     "phase": "B",
+     "i_a": 1541.0,
+     "operate_ms": 14.5,
+     "t_trip_ns": 5414500000,
+     "t_fault_ns": 5400000000
+    }
+   },
+   "tripped_by": [
+    "R2 b"
+   ],
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false,
+    "q1_ops": {
+     "open_own": 0,
+     "open_upstream": 0
+    },
+    "q2_ops": {
+     "open_own": 1
+    },
+    "q2_opened_by_goose_of": "b"
+   },
+   "homes": {
+    "before_q2": 1000,
+    "beyond_q2": 1000,
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 84.25
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 84.25,
+   "takeover": {
+    "reason": "peer_silent",
+    "trip_in_first_goose": 1,
+    "role_after": "active"
+   },
+   "kill_to_takeover_ms_emulated": 50.13,
+   "kill_to_first_goose_ms_emulated": 50.19,
+   "checks": [
+    {
+     "check": "the fault was applied and the active R2 killed",
+     "ok": true
+    },
+    {
+     "check": "a breaker cleared the fault",
+     "ok": true
+    },
+    {
+     "check": "the standby took over on its heartbeat (no death notice)",
+     "ok": true
+    },
+    {
+     "check": "Q2 opened, Q1 closed",
+     "ok": true
+    },
+    {
+     "check": "1,000 homes dark (beyond Q2 only)",
+     "ok": true
+    }
+   ],
+   "as_expected": true
+  },
+  {
+   "case": "E",
+   "run": 10,
+   "started": true,
+   "fault": "fault 3PH 0.6 0 0 perm",
+   "killed": "relay2-b",
+   "killed_pid": 607633431,
+   "standby": "relay2",
+   "failover": {
+    "pid": 607633431,
+    "kill_mono_ns": 3770621601497,
+    "kill_rc": 0,
+    "fault_mono_ns": 3770621548181,
+    "fault_written_mono_ns": 3770621581966,
+    "fault_written_to_kill_us": 19.5,
+    "detect_mono_ns": 3770671173274,
+    "goose_mono_ns": 3770671220261,
+    "kill_to_detect_us": 49571.8,
+    "kill_to_goose_us": 49618.8,
+    "reason": "peer_silent"
+   },
+   "fault_t_ns": 441980000000,
+   "clearing_seen": true,
+   "trips": {
+    "R2 a": {
+     "element": "50",
+     "phase": "B",
+     "i_a": 1540.7,
+     "operate_ms": 14.5,
+     "t_trip_ns": 4994500000,
+     "t_fault_ns": 4980000000
+    }
+   },
+   "tripped_by": [
+    "R2 a"
+   ],
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false,
+    "q1_ops": {
+     "open_own": 0,
+     "open_upstream": 0
+    },
+    "q2_ops": {
+     "open_own": 1
+    },
+    "q2_opened_by_goose_of": "a"
+   },
+   "homes": {
+    "before_q2": 1000,
+    "beyond_q2": 1000,
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 71.0
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 71.0,
+   "takeover": {
+    "reason": "peer_silent",
+    "trip_in_first_goose": 1,
+    "role_after": "active"
+   },
+   "kill_to_takeover_ms_emulated": 49.57,
+   "kill_to_first_goose_ms_emulated": 49.62,
+   "checks": [
+    {
+     "check": "the fault was applied and the active R2 killed",
+     "ok": true
+    },
+    {
+     "check": "a breaker cleared the fault",
+     "ok": true
+    },
+    {
+     "check": "the standby took over on its heartbeat (no death notice)",
+     "ok": true
+    },
+    {
+     "check": "Q2 opened, Q1 closed",
+     "ok": true
+    },
+    {
+     "check": "1,000 homes dark (beyond Q2 only)",
+     "ok": true
+    }
+   ],
+   "as_expected": true
+  }
+ ]
+}

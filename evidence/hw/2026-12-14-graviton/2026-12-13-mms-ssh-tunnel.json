@@ -1,0 +1,59 @@
+{
+ "date": "2026-12-13",
+ "label": "mms-ssh-tunnel",
+ "target": "127.0.0.1:10102",
+ "fault": "fault 3PH 0.2 0 0 temp",
+ "what": "An IEC 61850 client (libiec61850 v1.6.2.1 built for Linux) connects over MMS to gt-ied on QNX 8.0, browses the relay, reads the breaker position and settings, enables the unbuffered report EventsRCB01 and receives the trip report.",
+ "client": {
+  "host": "127.0.0.1",
+  "port": 10102,
+  "logical_nodes": 9,
+  "data_objects": 47,
+  "dataset_members": 10,
+  "pos_before": "closed (on)",
+  "pos_after": "closed (on)",
+  "reports": 20,
+  "op_reported": 1,
+  "op_ln": "PIOC1",
+  "breaker_open_reported": 1,
+  "reclose_reported": 1,
+  "breaker_closed_again_reported": 1,
+  "op_report_epoch_ms": 1797162250141,
+  "open_report_epoch_ms": 1797162250238,
+  "write_refused": 1,
+  "opcnt_after": 2
+ },
+ "mms_utility_identity": true,
+ "fault_to_op_report_ms": 568,
+ "fault_to_open_report_ms": 665,
+ "timing_note": "fault command sent over ssh to report received, both on the client clock, the client in WSL2 in Lagos and the target in AWS us-east-1, MMS carried through an ssh tunnel: network time, not relay time",
+ "relay_after": {
+  "trip": 0,
+  "ar_state": "RECLAIM",
+  "trips": 1,
+  "last_trip": {
+   "element": "50",
+   "phase": "A",
+   "i_a": 3021.4,
+   "t_fault_ns": 24800000000,
+   "t_pickup_ns": 24810250000,
+   "t_trip_ns": 24810250000,
+   "operate_ms": 10.25,
+   "sample_to_goose_us": 43.6,
+   "goose_out_mono_ns": 3817807031840
+  }
+ },
+ "breaker_after": {
+  "own_closed": 1,
+  "up_closed": 1,
+  "ops": {
+   "open_own": 1,
+   "close_own": 1,
+   "open_upstream": 0,
+   "close_upstream": 0,
+   "failed": 0
+  }
+ },
+ "pass": true,
+ "transcript": "evidence/hw/2026-12-14-graviton/2026-12-13-mms-ssh-tunnel.txt"
+}

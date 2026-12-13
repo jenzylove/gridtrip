@@ -9,3 +9,11 @@
 [2026-12-13T11:24:12Z] run 5a: stakes, heartbeat window 8 samples for 20 ms, cases A to E, quiet baseline 300 s
 [2026-12-13T11:36:01Z] exit 0
 [2026-12-13T11:36:01Z] run 5b: stakes, heartbeat window 8 samples for 50 ms, cases C and E, quiet baseline 300 s
+[2026-12-13T11:43:27Z] exit 0
+[2026-12-13T11:43:27Z] run 9: core unit tests and the 207 scenario suite, cross built, on the target
+[2026-12-13T11:43:41Z] exit 0
+[2026-12-13T11:43:41Z] run 8: MMS through an ssh tunnel
+[2026-12-13T11:44:19Z] exit 0
+[2026-12-13T12:00:04Z] run 9 rerun: test_comtrade with TMPDIR=/data/gridtrip/test/tmp (the image has no /tmp directory)
+[2026-12-13T12:02:19Z] exit 0
+[2026-12-13T12:03:10Z] the exit 0 above is the wrapper's: ssh timed out, the owner's public address changed to 102.89.75.194 and the security group allows only 102.89.75.221; test_comtrade rerun not done

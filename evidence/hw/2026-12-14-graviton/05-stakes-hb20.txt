@@ -7,7 +7,7 @@ Case A: R2 standby pair, kernel death notice, timed (51) fault (fault AG 0.75 0 
   as expected 10 of 10; tripped by {'R2 b': 5, 'R2 a': 5}; cleared by {'Q2': 10}
   homes dark {'1000': 10}
   fault to clearing breaker open (model time): median 300.5 ms, 300.5 to 300.5
-  kill to takeover (emulated): median 0.05 ms, 0.04 to 0.09
+  kill to takeover (wall clock, hardware): median 0.05 ms, 0.04 to 0.09
   R2 standby decision (model time): {'n': 10, 'min': 260.25, 'max': 260.25, 'mean': 260.25, 'median': 260.25}
   runs with a measurement hold in a relay: 0
 
@@ -22,7 +22,7 @@ Case C: R2 standby pair, heartbeat only, timed (51) fault (fault AG 0.75 0 0 per
   as expected 10 of 10; tripped by {'R2 b': 5, 'R2 a': 5}; cleared by {'Q2': 10}
   homes dark {'1000': 10}
   fault to clearing breaker open (model time): median 300.5 ms, 300.5 to 300.5
-  kill to takeover (emulated): median 19.66 ms, 19.43 to 20.49
+  kill to takeover (wall clock, hardware): median 19.66 ms, 19.43 to 20.49
   R2 standby decision (model time): {'n': 10, 'min': 260.25, 'max': 260.25, 'mean': 260.25, 'median': 260.25}
   runs with a measurement hold in a relay: 0
 
@@ -30,7 +30,7 @@ Case D: R2 standby pair, kernel death notice, instant (50) fault (fault 3PH 0.6 
   as expected 10 of 10; tripped by {'R2 b': 5, 'R2 a': 5}; cleared by {'Q2': 10}
   homes dark {'1000': 10}
   fault to clearing breaker open (model time): median 54.75 ms, 54.75 to 54.75
-  kill to takeover (emulated): median 0.05 ms, 0.04 to 0.07
+  kill to takeover (wall clock, hardware): median 0.05 ms, 0.04 to 0.07
   R2 standby decision (model time): {'n': 10, 'min': 14.5, 'max': 14.5, 'mean': 14.5, 'median': 14.5}
   runs with a measurement hold in a relay: 0
 
@@ -38,7 +38,7 @@ Case E: R2 standby pair, heartbeat only, instant (50) fault (fault 3PH 0.6 0 0 p
   as expected 10 of 10; tripped by {'R2 b': 5, 'R2 a': 5}; cleared by {'Q2': 10}
   homes dark {'1000': 10}
   fault to clearing breaker open (model time): median 54.75 ms, 54.75 to 54.75
-  kill to takeover (emulated): median 20.02 ms, 19.39 to 20.38
+  kill to takeover (wall clock, hardware): median 20.02 ms, 19.39 to 20.38
   R2 standby decision (model time): {'n': 10, 'min': 14.5, 'max': 14.5, 'mean': 14.5, 'median': 14.5}
   runs with a measurement hold in a relay: 0
 
