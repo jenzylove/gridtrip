@@ -115,3 +115,51 @@ Per metric, Linux is "better", "same" or "worse" than QNX by its median, and sep
 ## Realtime kernel
 
 Ubuntu 26.04's archive lists `linux-image-unsigned-7.0.0-*-realtime`. It is installed only if apt takes it without an Ubuntu Pro token; nothing is signed up for. It is booted once with `grub-reboot` so a failed boot falls back to the stock kernel (`panic=-1` is on the command line). If it needs Pro, does not boot, or comes up without ENA, the realtime column is left empty and the reason given.
+
+## Results (added after the runs)
+
+Everything above this heading was pushed before the first counted run (commit `4c20033`) and is unchanged. Runs: 11 on the stock kernel and 11 on PREEMPT_RT, plus 3 failed attempts (logged, kept, not counted), all in [runlog.txt](../../evidence/linux/2026-12-13-graviton-ubuntu/runlog.txt). The table prints from the evidence with `python3 tools/linux_compare.py`, and `tools/check_claims.py` checks the README's rows against the same files.
+
+| Metric | QNX 8.0.5 | Ubuntu, stock kernel | Ubuntu, PREEMPT_RT | Linux against QNX |
+|---|---|---|---|---|
+| Relay, sample in to GOOSE out, unsigned, p50 / p99 / max µs | 45.5 / 64.3 / 67.1 | 29.4 / 39.5 / 48.3 | 32.5 / 40.4 / 48.1 | **better**, median and worst, both kernels |
+| Relay, sample in to GOOSE out, signed | 52.6 / 72.9 / 77.9 | 34.4 / 43.1 / 44.3 | 37.0 / 46.7 / 48.5 | **better**, both |
+| GOOSE hop, relay send to breaker read, unsigned | -9.9 / 17.1 / 20.3 | 8.3 / 40.5 / 50.3 | 4.6 / 18.6 / 32.6 | worse |
+| Breaker, GOOSE to mechanism reply, unsigned | 23.0 / 39.7 / 50.2 | 66.6 / 92.4 / 95.8 | 91.0 / 113.3 / 116.8 | worse, 2.9 and 4.0 times the median |
+| Trip end to end, unsigned | 60.4 / 79.8 / 84.3 | 105.5 / 130.5 / 136.3 | 131.4 / 154.3 / 158.6 | worse |
+| Trip end to end, signed | 77.5 / 109.8 / 111.0 | 101.6 / 133.8 / 166.5 | 129.5 / 156.7 / 184.2 | worse |
+| Trips timed, and over the 3 ms TT6 budget | 400 of 400, 0 | 400 of 400, 0 | 400 of 400, 0 | same |
+| Relay under run 10's load (hog at 63 on its CPU), sample in to GOOSE out | not run | 31.1 / 44.5 / 46.4 | 33.6 / 43.2 / 45.3 | no QNX run |
+| Same, longest wait between frames read, frames read late | not run | 30,169.2 µs, 4,055 | 30,152.9 µs, 3,837 | no QNX run |
+| Relay under the lower priority load, end to end | not run | 96.2 / 117.3 / 120.1 | 117.6 / 143.8 / 147.7 | no QNX run |
+| Same, longest wait between frames, frames late | not run | 874.1 µs, 0 | 3,149.7 µs, 1 | no QNX run |
+| Scenario set, and the 51 repeats | 6 of 6, 20 of 20 at 403.75 ms | 6 of 6, 20 of 20 at 403.75 ms | 6 of 6, 20 of 20 at 403.75 ms | same |
+| Plant samples over 250 µs late, scenario run (worst) | 469 of 1,775,730 (5,557.9 µs) | 0 of 2,298,192 (240.1 µs) | 0 of 1,417,059 (129.0 µs) | **better** |
+| Plant samples over 250 µs late, unsigned latency run (worst) | 4,735 of 3,337,113 (5,557.9 µs) | 0 of 1,681,162 (158.7 µs) | 10 of 1,730,527 (2,466.3 µs) | **better** |
+| Relay samples lost, holds, kernel drops, every run | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | same |
+| Kill to the standby's first GOOSE, median / worst, standard notice (QNX kernel; Linux pidfd and socket), 8 MB stacks | 110.8 / 126.0 µs | 19,495.25 / 20,517.9 µs | 19,569.55 / 20,387.5 µs | worse, about 176 times |
+| Runs right of 20 (QNX pass rule) | 20 | **15** | **16** | worse: in 5 and 4 kills the 20 ms heartbeat fired before the notice |
+| Same, 256 KB thread stacks | | 9,821.8 / 14,066.7 µs, 20 of 20 | 9,175.65 / 11,480.1 µs, 20 of 20 | worse |
+| Same, robust process shared mutex as the notice | | 126.75 / 157.2 µs, 20 of 20 | 290.8 / 350.1 µs, 20 of 20 | stock: worse by 14 % median, 25 % worst; RT: worse |
+| False takeovers in 5 minutes, run 10's load, hang check H20 / H50 / K20 / K1000 | 510 / 0 / 510 / 0 | 1,254 / 0 / 1,322 / 0 | 1,288 / 0 / 1,200 / 0 | same pattern, more flapping at 20 ms |
+| False takeovers, lower priority load, H20 / K100 / K1000 | 0 / 0 / 0 (run 15) | 0 / 0 / 0 | 0 / 0 / 0 | same |
+| Timer wake up, worst over 5 minutes, cyclictest at 250 µs on CPU 3 | | 79 µs | 34 µs | no QNX counterpart |
+
+Evidence: QNX in [evidence/hw/2026-12-14-graviton/](../../evidence/hw/2026-12-14-graviton/) (02, 03, 04, 10, 15). Linux in [evidence/linux/2026-12-13-graviton-ubuntu/stock/](../../evidence/linux/2026-12-13-graviton-ubuntu/stock/) and [rt/](../../evidence/linux/2026-12-13-graviton-ubuntu/rt/), runs numbered as in the plan.
+
+### What the numbers say
+
+1. **Linux runs the relay's own work faster.** From reading the Sampled Values frame that trips to the GOOSE send returning, Ubuntu took 29.4 µs median against QNX's 45.5 µs, and its worst of 200 (48.3 µs) was below QNX's median signed time. Signed, 34.4 against 52.6 µs. PREEMPT_RT is close to stock. The same C file is compiled for both; the difference includes the compiler (gcc 15.2 against qcc) and the network path (AF_PACKET against BPF on io-sock), and this run does not separate them.
+2. **QNX delivers the trip faster.** End to end, from the frame read to the breaker mechanism's reply, QNX took 60.4 µs median, stock Ubuntu 105.5 µs and PREEMPT_RT 131.4 µs. The gap is in the parts that are OS services: the GOOSE hop between processes and above all the breaker's command to the plant mechanism, a QNX `MsgSend` that hands the CPU straight to the server against a Linux `SOCK_SEQPACKET` round trip that wakes a server thread and then the sender (23.0 µs against 66.6 and 91.0 µs median). Every trip on every system stayed far inside the 3 ms TT6 budget (worst 184.2 µs, 6.1 % of it).
+3. **The Linux plant timer was steadier.** In the scenario run QNX sent 469 samples more than 250 µs late, the worst 5.6 ms; stock Ubuntu sent none late of 2.3 million, the worst 240 µs, and PREEMPT_RT none, the worst 129 µs. Neither the relay nor the plant lost or skipped a sample on any system, so the trip times on the sample clock are identical everywhere.
+4. **QNX's death notice is the difference that matters for the standby.** The kernel told the QNX standby its partner died within 0.06 ms; the first GOOSE from the standby left 110.8 µs after the kill. Linux's obvious equivalents, a pidfd and the closing of the held connection, arrive only after the dead process's memory is torn down: about 19.5 ms median with the default 8 MB thread stacks, so in 5 of 10 kills (4 on PREEMPT_RT) the 20 ms heartbeat fired first and the run failed the QNX pass rule. Smaller stacks halve it (9.8 ms). A robust process shared mutex, which the kernel releases as each thread exits, brings stock Linux to 126.75 µs median, 14 % behind QNX; on PREEMPT_RT the same mutex took 290.8 µs. So Linux can come close, but only with a mechanism a developer has to know to build; QNX gives it with the message passing the relay already uses.
+5. **False takeovers under load follow the hang check, not the OS.** With a hog at the relay's own priority on its CPU, a 20 ms hang check took over falsely on every system and a 50 ms or 1 s one never did; with the hog below the relay's priority, nothing took over anywhere. Linux flapped more often than QNX with the 20 ms check (1,200 to 1,322 against 510 in 5 minutes); why was not looked into.
+6. **Hypotheses.** 1: the median at or below QNX held; the worst case was expected higher on stock Linux and was lower, on both kernels. 2: under the equal priority hog, frames waited up to 30.2 ms on both kernels (3,837 and 4,055 read late), as expected; the runner's sample in to GOOSE out starts at the frame read, so it does not show that wait, and the operate time on the sample clock stayed 10.25 ms. 3: the lower priority load left the relay's numbers within the quiet runs' spread, as expected. 4: held, in both halves. 5: the pattern held, the counts did not match. 6: 0 lost and 0 skipped held; PREEMPT_RT's worst lateness was lower than stock in the scenario run and higher in the latency run (2.5 ms once), so "RT is steadier" did not hold across runs.
+
+### Caveats
+
+- The Linux build replaces every QNX service with a Linux one written for this comparison (the table near the top). A better Linux design of the breaker to plant path (shared memory, or both in one process) could close part of the end to end gap; the same is true of tuning the QNX side. Nothing was tuned on either after the plan.
+- The Linux relay and plant were built from the tree before commit `12ea5c3`, so the shipped hang check in these runs is 20 ms, as in QNX runs 4 and 10.
+- Runs stock 1 to 5 ran on a Linux build with a resource manager bug later fixed (logged); the fix touched only the socket that serves `gtctl`, not the trip path. Stock 7 and 8 were rerun after ssh timeouts from the host; the first attempts are kept as `-failed` files.
+- A diagnostic ran on the target during the first minutes of stock run 9 (logged); its H20 count is reported with that note.
+- QNX has no latency run under load. To compare like for like, run on the QNX instance: `GT_KEY=0 deploy/start.sh <ip> ena0`, then over ssh `/data/gridtrip/bin/gt-load -p 63 -c 3 -b 2,5,10,20,30 -P 100 -t 900 &` and `/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 900 &`, then `python3 deploy/live_latency.py <ip> --label graviton-latency-load --emulated no --out evidence/hw/2026-12-14-graviton/17-latency-load.json`; and the same with `-p 50 -c 3` and `-p 63 -c 0 -b 2,5,10,20,30` for the lower priority load.

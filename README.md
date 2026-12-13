@@ -95,6 +95,25 @@ Run on 13 December 2026 on an AWS c7g.xlarge: 4 vCPU Graviton3 (Arm Neoverse V1)
 
 What changed from QEMU: the trip times on the sample clock are the same, as they should be; every wall clock number fell by one to two orders of magnitude; the QEMU workarounds (spin pacing, 8 samples per frame) are not needed; and the heartbeat comparison changed, see [Why QNX](#why-qnx-and-what-is-not-qnx).
 
+### Same hardware, Linux
+
+The same relay, plant and breaker built for Ubuntu 26.04 and run on the same instance type (c7g.xlarge, Graviton3), on the stock kernel and on Ubuntu's PREEMPT_RT kernel, with the same runners, faults, counts and pass rules. The relay's C files are compiled unchanged; every QNX service (pulses, resource managers, message passing, the kernel death notice) is replaced by its nearest Linux form, listed in the plan, which was pushed before the first counted run: [docs/notes/linux-compare.md](docs/notes/linux-compare.md). Median / worst unless stated.
+
+| Measure | QNX 8.0.5 | Ubuntu, stock kernel | Ubuntu, PREEMPT_RT | Evidence |
+|---|---|---|---|---|
+| Relay, sample in to GOOSE out, unsigned | 45.5 / 67.1 µs | 29.4 / 48.3 µs | 32.5 / 48.1 µs | [QNX](evidence/hw/2026-12-14-graviton/03-latency-unsigned.txt), [stock](evidence/linux/2026-12-13-graviton-ubuntu/stock/1-latency-unsigned.txt), [RT](evidence/linux/2026-12-13-graviton-ubuntu/rt/1-latency-unsigned.txt) |
+| Relay, sample in to GOOSE out, signed | 52.6 / 77.9 µs | 34.4 / 44.3 µs | 37.0 / 48.5 µs | [QNX](evidence/hw/2026-12-14-graviton/03-latency-signed.txt), [stock](evidence/linux/2026-12-13-graviton-ubuntu/stock/2-latency-signed.txt), [RT](evidence/linux/2026-12-13-graviton-ubuntu/rt/2-latency-signed.txt) |
+| Breaker, GOOSE to mechanism reply, unsigned | 23.0 / 50.2 µs | 66.6 / 95.8 µs | 91.0 / 116.8 µs | as above |
+| Trip end to end, unsigned | 60.4 / 84.3 µs | 105.5 / 136.3 µs | 131.4 / 158.6 µs | as above |
+| Trip end to end, signed | 77.5 / 111.0 µs | 101.6 / 166.5 µs | 129.5 / 184.2 µs | as above |
+| Plant samples over 250 µs late, scenario run | 469 of 1,775,730, worst 5,557.9 µs | 0 of 2,298,192, worst 240.1 µs | 0 of 1,417,059, worst 129.0 µs | [QNX](evidence/hw/2026-12-14-graviton/02-scenarios.json), [stock](evidence/linux/2026-12-13-graviton-ubuntu/stock/5-scenarios.json), [RT](evidence/linux/2026-12-13-graviton-ubuntu/rt/5-scenarios.json) |
+| Kill to the standby's first GOOSE, standard death notice | 110.8 / 126.0 µs, 20 of 20 right | 19,495.25 / 20,517.9 µs, 15 of 20 right | 19,569.55 / 20,387.5 µs, 16 of 20 right | [QNX](evidence/hw/2026-12-14-graviton/04-standby.txt), [stock](evidence/linux/2026-12-13-graviton-ubuntu/stock/6-standby.json), [RT](evidence/linux/2026-12-13-graviton-ubuntu/rt/6-standby.json) |
+| Kill to the standby's first GOOSE, robust mutex | no such variant | 126.75 / 157.2 µs, 20 of 20 right | 290.8 / 350.1 µs, 20 of 20 right | [stock](evidence/linux/2026-12-13-graviton-ubuntu/stock/8-standby-futex.json), [RT](evidence/linux/2026-12-13-graviton-ubuntu/rt/8-standby-futex.json) |
+| False takeovers in 5 minutes under load, 20 ms and 1 s hang check | 510 and 0 | 1,254 and 0 | 1,288 and 0 | [QNX](evidence/hw/2026-12-14-graviton/10-load.txt), [stock](evidence/linux/2026-12-13-graviton-ubuntu/stock/9-load.txt), [RT](evidence/linux/2026-12-13-graviton-ubuntu/rt/9-load.txt) |
+| Timer wake up, worst over 5 minutes (cyclictest) | not run | 79 µs | 34 µs | [stock](evidence/linux/2026-12-13-graviton-ubuntu/stock/11-cyclictest.txt), [RT](evidence/linux/2026-12-13-graviton-ubuntu/rt/11-cyclictest.txt) |
+
+Linux did some things better, and this says so plainly. It ran the relay's own work faster: 29.4 µs from sample in to GOOSE out against 45.5 µs on QNX, and its worst of 200 trips was below QNX's median when signed. Its plant timer was steadier: no sample more than 250 µs late in 2.3 million, where QNX had 469 and one 5.6 ms stall. What QNX did better is the part the operating system does. A trip from the sample to the breaker mechanism's reply took 60.4 µs on QNX and 105.5 µs on stock Ubuntu, because the breaker's command to the mechanism is a QNX message pass (23.0 µs) against a Linux socket round trip (66.6 µs). And the kernel told the QNX standby its partner was dead in 0.06 ms. Linux's standard notices, a pidfd or the held connection closing, came about 19.5 ms after the kill, late enough that the 20 ms heartbeat beat them in 5 of 10 kills. A robust shared mutex brings Linux to 126.75 µs, close to QNX, but that is a mechanism you have to know to build. Every trip on every system stayed far inside the 3 ms budget, and no sample was lost anywhere. Full table, hypotheses and caveats: [docs/notes/linux-compare.md](docs/notes/linux-compare.md).
+
 ### Earlier runs: QNX 8.0 x86_64 under QEMU
 
 All these runs were made on 8, 12 and 13 December 2026 on QNX 8.0 x86_64 under QEMU. Trip times are counted on the relay's own sample clock (model time), which does not depend on the host. Wall clock delays measured under QEMU are marked **emulated**: they show the loop works, not how fast QNX is on hardware.

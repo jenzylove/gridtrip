@@ -881,6 +881,91 @@ def c_hw_load():
             ]
 
 
+# ---------------------------------------------------------------- same hardware, Linux
+LX = "evidence/linux/2026-12-13-graviton-ubuntu/"
+
+
+def lx_row(label):
+    """One row of the README's "Same hardware, Linux" table: the numbers in the QNX, stock and realtime cells."""
+    sec = re.search(r"### Same hardware, Linux(.*?)\n#", text(README), re.S)
+    if not sec:
+        raise Missing("README section 'Same hardware, Linux' not found")
+    m = re.search(r"^\| " + label + r" \|(.*)$", sec.group(1), re.M)
+    if not m:
+        raise Missing("Linux row '%s' not found in README" % label)
+    cells = [c.strip() for c in m.group(1).split("|")][:3]
+    return [[float(x.replace(",", "")) for x in re.findall(r"\d[\d,]*(?:\.\d+)?", c)] for c in cells]
+
+
+def lx_cols(label, fn):
+    """Compare each number of a row's QNX, stock and realtime cells with fn(column) -> list of numbers."""
+    row = lx_row(label)
+    out = []
+    for col, claimed_nums in zip(("qnx", "stock", "rt"), row):
+        rec = fn(col)
+        if len(rec) != len(claimed_nums):
+            raise Missing("row '%s', %s: %d numbers in the README, %d recomputed" % (label, col, len(claimed_nums), len(rec)))
+        out += [("%s %s #%d" % (label, col, i + 1), c, r) for i, (c, r) in enumerate(zip(claimed_nums, rec))]
+    return out
+
+
+def lx_file(col, linux_name, qnx_file):
+    return jload(qnx_file if col == "qnx" else LX + col + "/" + linux_name + ".json")
+
+
+def c_linux_same_hw():
+    def lat(name, qf, key, signed):
+        def f(col):
+            s = lx_file(col, name, qf)["summary"]
+            if s["trips_timed"] != s["trips_asked"] or s["relay_sv_end"]["holds"] != 0:
+                raise Missing("a latency run missed trips or held")
+            if (s["relay_auth"].get("enabled", 0) == 1) != signed:
+                raise Missing("signed and unsigned runs mixed up")
+            return [s[key]["p50"], s[key]["max"]]
+        return f
+
+    def plant(col):
+        p = lx_file(col, "5-scenarios", F_HW_SCEN)["end_state"]["plant_timing_emulated"]
+        return [float(p["late_samples"]), float(p["samples"]), p["max_late_us"]]
+
+    def stby(name, notice):
+        def f(col):
+            if col == "qnx" and notice != "kernel":
+                return []
+            d = lx_file(col, name, F_HW_STBY)
+            sm = d["summary"]
+            k = sm["kill_to_standby_goose_us_emulated"]
+            return [k["median"], k["max"], float(sm["kill_pass"] + sm["baseline_pass"]), float(sm["kill_runs"] + sm["baseline_runs"])]
+        return f
+
+    def load(cfgs):
+        def f(col):
+            runs = {r["config"]: r for r in lx_file(col, "9-load", F_HW_LOAD)["runs"]}
+            if not all(r["started"] and r["same_processes"] and r["seconds"] == 300 for r in runs.values()):
+                raise Missing("a load run did not start or a relay restarted")
+            return [float(runs[c]["false_takeovers"]) for c in cfgs]
+        return f
+
+    def cyc(col):
+        if col == "qnx":
+            return []
+        m = re.search(r"Max:\s+(\d+)", text(LX + col + "/11-cyclictest.txt"))
+        return [float(m.group(1))]
+
+    out = []
+    out += lx_cols(r"Relay, sample in to GOOSE out, unsigned", lat("1-latency-unsigned", F_HW_LATU, "sample_to_goose_us", False))
+    out += lx_cols(r"Relay, sample in to GOOSE out, signed", lat("2-latency-signed", F_HW_LATS, "sample_to_goose_us", True))
+    out += lx_cols(r"Breaker, GOOSE to mechanism reply, unsigned", lat("1-latency-unsigned", F_HW_LATU, "goose_to_plant_us", False))
+    out += lx_cols(r"Trip end to end, unsigned", lat("1-latency-unsigned", F_HW_LATU, "total_us", False))
+    out += lx_cols(r"Trip end to end, signed", lat("2-latency-signed", F_HW_LATS, "total_us", True))
+    out += lx_cols(r"Plant samples over 250 µs late, scenario run", plant)
+    out += lx_cols(r"Kill to the standby's first GOOSE, standard death notice", stby("6-standby", "kernel"))
+    out += lx_cols(r"Kill to the standby's first GOOSE, robust mutex", stby("8-standby-futex", "mutex"))
+    out += lx_cols(r"False takeovers in 5 minutes under load, 20 ms and 1 s hang check", load(["H20", "K1000"]))
+    out += lx_cols(r"Timer wake up, worst over 5 minutes \(cyclictest\)", cyc)
+    return out
+
+
 def c_hw_landing():
     """The landing's hardware band, before and after panels, Why QNX line and FAQ, against the Graviton3 runs."""
     h = text(LANDING)
@@ -1071,6 +1156,7 @@ def main():
     claim("Graviton3: port coverage on aarch64", F_HW_PORT + " and " + F_PORT, c_hw_port)
     claim("Graviton3: false takeovers under load, heartbeat windows and the kernel notice", F_HW_LOAD, c_hw_load)
     claim("Graviton3: killed and hung under load, load placement, and the shipped hang check default", F_HW_LKILL, c_hw_underload)
+    claim("Same hardware, Linux: QNX against Ubuntu stock and PREEMPT_RT", LX, c_linux_same_hw)
     claim("Graviton3: landing hardware band, before and after, Why QNX and FAQ", HW, c_hw_landing)
     bad = RESULTS.count(False)
     print("\n%d claims checked, %d ok, %d mismatch" % (len(RESULTS), RESULTS.count(True), bad))
