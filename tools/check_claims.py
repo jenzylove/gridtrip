@@ -3,8 +3,8 @@
 
 Reads the committed evidence files, recomputes every headline number that
 README.md ("Measured, not guessed", "What it saves", "Why QNX") and the landing
-page (before and after, proof row, the port, Why QNX, the story steps) state, and
-prints one line per claim:
+page (hardware band, before and after, proof row, the port, Why QNX, FAQ, the
+story steps) state, and prints one line per claim:
 
     [ok] or [MISMATCH]  claim  | claimed X, recomputed Y | file
 
@@ -471,69 +471,6 @@ def c_stakes_table():
     return out
 
 
-def c_stakes_landing():
-    """The landing's before and after panels and the Why QNX line, against the same runs."""
-    h = text(LANDING)
-
-    def fig(case):
-        m = re.search(r'<figure class="fd[^"]*" data-t="([\d.]+)" data-open="(q\d)" data-case="%s">(.*?)</figure>' % case, h, re.S)
-        if not m:
-            raise Missing("before and after panel %s not found in %s" % (case, LANDING))
-        return m
-
-    def shown(claim_text, value):
-        """A shown number is the median rounded to the places it is written with."""
-        places = len(claim_text.split(".")[1]) if "." in claim_text else 0
-        return round(value, places)
-
-    def dark_all(rs, n):
-        return float(sum(1 for r in rs if r["homes"]["dark"] == n))
-
-    out = []
-    for case, breaker in (("B", "q1"), ("A", "q2"), ("E", "q2"), ("D", "q2")):
-        rs = stakes_case(case)
-        m = fig(case)
-        body = m.group(3)
-        median = med([r["fault_to_clearing_open_ms"] for r in rs])
-        clock = re.search(r'class="fd-clock">([\d.]+)<', body).group(1)
-        out.append(("panel %s time shown" % case, float(clock), shown(clock, median)))
-        out.append(("panel %s bar length (data-t)" % case, float(m.group(1)), median))
-        cleared = {r["clearing_breaker"] for r in rs}
-        want = "Q1" if breaker == "q1" else "Q2"
-        out.append(("panel %s breaker drawn open is the one that cleared most runs (1 yes)" % case, 1.0,
-                    1.0 if sum(1 for r in rs if r["clearing_breaker"] == want) * 2 > len(rs) else 0.0))
-        big = re.search(r'<p class="fd-big"><b>([\d,]+)</b> homes dark', body)
-        if big:
-            n = int(big.group(1).replace(",", ""))
-            out.append(("panel %s homes dark %d, in every run" % (case, n), float(len(rs)), dark_all(rs, n)))
-    e = stakes_case("E")
-    m = re.search(r"In (\d+) of (\d+) runs the substation relay tripped too, and ([\d,]+) homes went dark", fig("E").group(3))
-    out.append(("panel E runs where R1 tripped too", float(m.group(1)), float(sum(1 for r in e if "R1" in r["trips"]))))
-    out.append(("panel E runs", float(m.group(2)), float(len(e))))
-    out.append(("panel E homes dark in that run", float(m.group(3).replace(",", "")),
-                float(max(r["homes"]["dark"] for r in e if "R1" in r["trips"]))))
-    d = stakes_case("D")
-    m = re.search(r"([\d,]+) homes dark in (\d+) of (\d+) runs", fig("D").group(3))
-    n = int(m.group(1).replace(",", ""))
-    out.append(("panel D homes dark %d, runs" % n, float(m.group(2)), dark_all(d, n)))
-    out.append(("panel D runs", float(m.group(3)), float(len(d))))
-    m = re.search(r"breaker open (\d+) ms after the fault with the kernel notice, (\d+) ms with a (\d+) ms heartbeat timeout", h)
-    if not m:
-        raise Missing("Why QNX line not found in %s" % LANDING)
-    out.append(("Why QNX: kernel notice ms", float(m.group(1)), shown(m.group(1), med([r["fault_to_clearing_open_ms"] for r in d]))))
-    out.append(("Why QNX: heartbeats only ms", float(m.group(2)), shown(m.group(2), med([r["fault_to_clearing_open_ms"] for r in e]))))
-    out.append(("Why QNX: heartbeat timeout ms", float(m.group(3)), heartbeat_window_ms()))
-    m = re.search(r"waits out a (\d+)&nbsp;ms heartbeat timeout", fig("E").group(3))
-    if not m:
-        raise Missing("heartbeat timeout not found on panel E")
-    out.append(("panel E heartbeat timeout ms", float(m.group(1)), heartbeat_window_ms()))
-    m = re.search(r"Homes are illustrative: ([\d,]+) for each half of the model line\. Each time is the median of (\d+) live runs", h)
-    homes = {r["homes"]["before_q2"] for c in "ABCDE" for r in stakes_case(c)} | {r["homes"]["beyond_q2"] for c in "ABCDE" for r in stakes_case(c)}
-    out.append(("homes per half of the line", float(m.group(1).replace(",", "")), float(homes.pop()) if len(homes) == 1 else -1.0))
-    out.append(("runs per case", float(m.group(2)), float(min(len(stakes_case(c)) for c in "ABDE"))))
-    return out
-
-
 # ------------------------------------------------------------ port matrix
 F_PORT = "evidence/port/2026-12-13-examples-x86_64.json"
 
@@ -873,6 +810,116 @@ def c_hw_load():
             ("Why QNX: 1 s hang check false takeovers", float(whyq.group(4)), float(runs["K1000"]["false_takeovers"]))]
 
 
+def c_hw_landing():
+    """The landing's hardware band, before and after panels, Why QNX line and FAQ, against the Graviton3 runs."""
+    h = text(LANDING)
+
+    def fig(case):
+        m = re.search(r'<figure class="fd[^"]*" data-t="([\d.]+)" data-open="(q\d)" data-case="%s">(.*?)</figure>' % case, h, re.S)
+        if not m:
+            raise Missing("before and after panel %s not found in %s" % (case, LANDING))
+        return m
+
+    def shown(claim_text, value):
+        """A shown number is the median rounded to the places it is written with."""
+        places = len(claim_text.split(".")[1]) if "." in claim_text else 0
+        return round(value, places)
+
+    def need(pat, where=None):
+        m = re.search(pat, h if where is None else where, re.S)
+        if not m:
+            raise Missing("landing text not found (pattern: %s)" % pat)
+        return m
+
+    out = []
+    # before and after: case B and A from the 20 ms run, D from the 20 ms run, E from the 50 ms run
+    for case, f, c, breaker in (("B", F_HW_STK20, "B", "q1"), ("A", F_HW_STK20, "A", "q2"),
+                                ("E50", F_HW_STK50, "E", "q2"), ("D", F_HW_STK20, "D", "q2")):
+        rs = hw_stakes(f, c)
+        m = fig(case)
+        body = m.group(3)
+        median = med([r["fault_to_clearing_open_ms"] for r in rs])
+        clock = re.search(r'class="fd-clock">([\d.]+)<', body).group(1)
+        out.append(("panel %s time shown" % case, float(clock), shown(clock, median)))
+        out.append(("panel %s bar length (data-t)" % case, float(m.group(1)), shown(m.group(1), median)))
+        want = "Q1" if breaker == "q1" else "Q2"
+        out.append(("panel %s breaker drawn open cleared every run (1 yes)" % case, 1.0,
+                    1.0 if m.group(2) == breaker and all(r["clearing_breaker"] == want for r in rs) else 0.0))
+        out.append(("panel %s all runs as expected (1 yes)" % case, 1.0, 1.0 if all(r["as_expected"] for r in rs) else 0.0))
+        big = re.search(r'<p class="fd-big"><b>([\d,]+)</b> homes dark', body)
+        if big:
+            n = int(big.group(1).replace(",", ""))
+            out.append(("panel %s homes dark %d, in every run" % (case, n), float(len(rs)),
+                        float(sum(1 for r in rs if r["homes"]["dark"] == n))))
+    load = {r["config"]: r for r in jload(F_HW_LOAD)["runs"]}
+    E50, D = hw_stakes(F_HW_STK50, "E"), hw_stakes(F_HW_STK20, "D")
+    e = fig("E50").group(3)
+    m = need(r"a (\d+)&nbsp;ms heartbeat window took over by mistake (\d+) times in (\d+) minutes\. A (\d+)&nbsp;ms window holds, but the fault burns ([\d.]+)&nbsp;ms longer", e)
+    out += [("panel E50: short window ms", float(m.group(1)), float(re.search(r"-H \d+,(\d+)", load["H20"]["relay_args"]).group(1))),
+            ("panel E50: false takeovers at 20 ms", float(m.group(2)), float(load["H20"]["false_takeovers"])),
+            ("panel E50: minutes", float(m.group(3)) * 60, float(load["H20"]["seconds"])),
+            ("panel E50: window of the panel's runs ms", float(m.group(4)), float(re.search(r"-H \d+,(\d+)", " ".join(jload(F_HW_STK50)["configs"]["pair_hb"]["processes"])).group(1))),
+            ("panel E50: 50 ms window holds under load (false takeovers)", 0.0, float(load["H50"]["false_takeovers"])),
+            ("panel E50: extra ms against the kernel notice", float(m.group(5)),
+             round(med([r["fault_to_clearing_open_ms"] for r in E50]) - med([r["fault_to_clearing_open_ms"] for r in D]), 2))]
+    d = fig("D").group(3)
+    m = need(r"tells the standby in ([\d.]+)&nbsp;ms that the relay died\. So its hang check can be set to (\d+)&nbsp;s: (\d+) mistaken takeovers", d)
+    out += [("panel D: kernel notice kill to takeover median ms", float(m.group(1)), med([r["kill_to_takeover_ms_emulated"] for r in D])),
+            ("panel D: every takeover was the kernel's death notice (1 yes)", 1.0,
+             1.0 if all(r["takeover"]["reason"] == "peer_died" for r in D) else 0.0),
+            ("panel D: hang check s", float(m.group(2)) * 1000, float(re.search(r"-H \d+,(\d+)", load["K1000"]["relay_args"]).group(1))),
+            ("panel D: false takeovers with it", float(m.group(3)), float(load["K1000"]["false_takeovers"]))]
+    m = need(r"Homes are illustrative: ([\d,]+) for each half of the model line\. Each time is the median of (\d+) runs")
+    allr = [r for c in "ABCDE" for r in hw_stakes(F_HW_STK20, c)] + [r for c in "CE" for r in hw_stakes(F_HW_STK50, c)]
+    halves = {r["homes"]["before_q2"] for r in allr} | {r["homes"]["beyond_q2"] for r in allr}
+    out += [("homes per half of the line", float(m.group(1).replace(",", "")), float(halves.pop()) if len(halves) == 1 else -1.0),
+            ("runs per panel", float(m.group(2)), float(min(len(hw_stakes(F_HW_STK20, c)) for c in "ABD") if len(E50) == 10 else -1))]
+    # Why QNX line
+    A, C = hw_stakes(F_HW_STK20, "A"), hw_stakes(F_HW_STK20, "C")
+    m = need(r"the standby knew in ([\d.]+) ms; a (\d+) ms heartbeat took ([\d.]+) ms\. Under CPU load that (\d+) ms window took over by mistake (\d+) times in (\d+) minutes\. "
+             r"With the kernel notice the hang check can be set to (\d+) s: (\d+) mistakes, and a death is still seen in ([\d.]+) ms\. As shipped it keeps (\d+) ms")
+    out += [("Why QNX: kernel notice median ms", float(m.group(1)), med([r["kill_to_takeover_ms_emulated"] for r in A])),
+            ("Why QNX: heartbeat window ms", float(m.group(2)), heartbeat_hw_ms()),
+            ("Why QNX: heartbeat takeover median ms", float(m.group(3)), med([r["kill_to_takeover_ms_emulated"] for r in C])),
+            ("Why QNX: load window ms", float(m.group(4)), float(re.search(r"-H \d+,(\d+)", load["H20"]["relay_args"]).group(1))),
+            ("Why QNX: false takeovers", float(m.group(5)), float(load["H20"]["false_takeovers"])),
+            ("Why QNX: minutes", float(m.group(6)) * 60, float(load["H20"]["seconds"])),
+            ("Why QNX: long hang check s", float(m.group(7)) * 1000, float(re.search(r"-H \d+,(\d+)", load["K1000"]["relay_args"]).group(1))),
+            ("Why QNX: false takeovers with it", float(m.group(8)), float(load["K1000"]["false_takeovers"])),
+            ("Why QNX: death still seen ms", float(m.group(9)), med([r["kill_to_takeover_ms_emulated"] for r in A])),
+            ("Why QNX: as shipped hang check ms (default heartbeat window)", float(m.group(10)), heartbeat_hw_ms()),
+            ("Why QNX: as shipped also 510, same as heartbeat only", float(load["K20"]["false_takeovers"]), float(load["H20"]["false_takeovers"]))]
+    # hardware band
+    sg = jload(F_HW_LATS)["summary"]
+    sb = jload(F_HW_STBY)["summary"]
+    sc = jload(F_HW_SCEN)
+    runs = hw_timed()
+    m = need(r"<b>([\d.]+) µs</b><span>A signed trip, from the sample to the breaker\. Median of (\d+)\. Worst ([\d.]+) µs, ([\d.]+)% of the 3&nbsp;ms budget")
+    out += [("band: signed trip median us", float(m.group(1)), sg["total_us"]["p50"]),
+            ("band: trips", float(m.group(2)), float(sg["trips_timed"])),
+            ("band: worst us", float(m.group(3)), sg["total_us"]["max"]),
+            ("band: share of 3 ms, %", float(m.group(4)), round(sg["total_us"]["max"] / 30.0, 1))]
+    m = need(r"<b>([\d.]+) µs</b><span>From killing the relay to the standby's first trip message\. Median of (\d+) kills")
+    out += [("band: kill to standby GOOSE median us", float(m.group(1)), sb["kill_to_standby_goose_us_emulated"]["median"]),
+            ("band: kills", float(m.group(2)), float(sb["kill_runs"]))]
+    m = need(r"<b>([\d.]+) ms</b><span>The timed trip, in (\d+) of (\d+) runs\. No holds")
+    t = float(m.group(1))
+    out += [("band: timed runs at that time with no hold", float(m.group(2)), float(sum(1 for r in runs if r["operate_ms"] == t and r["held_ms"] == 0))),
+            ("band: timed runs", float(m.group(3)), float(len(runs)))]
+    m = need(r"<b>0 lost</b><span>Samples skipped or lost: (\d+) of ([\d,]+)\.")
+    pl, sv = sc["end_state"]["plant_timing_emulated"], sc["end_state"]["relay_sv"]
+    out += [("band: samples skipped or lost", float(m.group(1)), float(pl["skipped"] + sv["lost"])),
+            ("band: samples sent", float(m.group(2).replace(",", "")), float(pl["samples"]))]
+    # FAQ
+    m = need(r"The timed trip lands at ([\d.]+) ms under QEMU and on Graviton3 alike.*?On Graviton3 the whole signed path from sample to breaker took ([\d.]+) µs median\. The kernel told the standby a relay died in ([\d.]+) ms")
+    out += [("FAQ: timed trip on Graviton3 ms, every run", float(m.group(1)), float(runs[0]["operate_ms"]) if len({r["operate_ms"] for r in runs}) == 1 else -1.0),
+            ("FAQ: same under QEMU once holds are taken out (1 yes)", 1.0,
+             1.0 if claimed(README, r"all 20 of 20 match ([\d.]+) ms") == float(m.group(1)) else 0.0),
+            ("FAQ: signed path median us", float(m.group(2)), sg["total_us"]["p50"]),
+            ("FAQ: kernel notice ms", float(m.group(3)), med([r["kill_to_takeover_ms_emulated"] for r in A]))]
+    return out
+
+
 F_HW_PORT = HW + "07-port-matrix.json"
 
 
@@ -919,7 +966,6 @@ def main():
     claim("stakes: homes dark with and without the standby (Measured row)", F_STAKES, c_stakes_row)
     claim("stakes: What it saves table, five cases", F_STAKES, c_stakes_table)
     claim("stakes: kill to takeover per case, and the README Why QNX numbers", F_STAKES, c_stakes_takeover)
-    claim("stakes: landing before and after, and the Why QNX line", F_STAKES, c_stakes_landing)
     claim("GOOSE auth: 15 frames refused, breaker stayed closed", F_AUTH, c_auth)
     claim("attacks: panel 23 of 24 denied, the one allowed", F_ATTACK, c_attacks)
     claim("51 timed runs: 20 of 20 at 403.75 ms minus held, 15 exact", F_HOLD1 + " and " + F_HOLD2, c_timed)
@@ -942,6 +988,7 @@ def main():
     claim("Graviton3: MMS through an ssh tunnel", F_HW_MMS, c_hw_mms)
     claim("Graviton3: port coverage on aarch64", F_HW_PORT + " and " + F_PORT, c_hw_port)
     claim("Graviton3: false takeovers under load, heartbeat windows and the kernel notice", F_HW_LOAD, c_hw_load)
+    claim("Graviton3: landing hardware band, before and after, Why QNX and FAQ", HW, c_hw_landing)
     bad = RESULTS.count(False)
     print("\n%d claims checked, %d ok, %d mismatch" % (len(RESULTS), RESULTS.count(True), bad))
     if bad:

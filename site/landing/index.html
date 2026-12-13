@@ -120,6 +120,18 @@
   <p class="hero-cap hero-cap-r" aria-live="off"><span id="heroState">Power on</span></p>
 </section>
 
+<!-- ============================================================ REAL HARDWARE -->
+<section class="proofs hw" id="hardware" aria-labelledby="hwTitle">
+  <p class="kicker reveal" id="hwTitle">Real hardware: QNX OS 8.0.5 on AWS Graviton3</p>
+  <ul class="proof-mini">
+    <li class="reveal"><a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/hw/2026-12-14-graviton/03-latency-signed.txt"><b>77.5 µs</b><span>A signed trip, from the sample to the breaker. Median of 200. Worst 111.0 µs, 3.7% of the 3&nbsp;ms budget.</span></a></li>
+    <li class="reveal"><a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/hw/2026-12-14-graviton/04-standby.txt"><b>110.8 µs</b><span>From killing the relay to the standby's first trip message. Median of 10 kills.</span></a></li>
+    <li class="reveal"><a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/hw/2026-12-14-graviton/02-scenarios.txt"><b>403.75 ms</b><span>The timed trip, in 20 of 20 runs. No holds.</span></a></li>
+    <li class="reveal"><a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/hw/2026-12-14-graviton/02-scenarios.json"><b>0 lost</b><span>Samples skipped or lost: 0 of 1,775,730.</span></a></li>
+  </ul>
+  <p class="src-note reveal">Measured 13 December 2026 on an AWS c7g.xlarge, the plant at its defaults, 4000 samples a second. <a href="https://github.com/jenzylove/gridtrip/tree/main/evidence/hw/2026-12-14-graviton">Every run and raw log</a></p>
+</section>
+
 <!-- ============================================================ BEFORE AND AFTER -->
 <section class="ba" id="stakes" aria-labelledby="baTitle">
   <header class="sec-head reveal">
@@ -129,41 +141,41 @@
 
   <p class="ba-cap reveal">A fault at the far end of the line. The relay guarding it is killed the moment the fault starts.</p>
   <div class="ba-row">
-    <figure class="fd reveal done" data-t="905" data-open="q1" data-case="B">
+    <figure class="fd reveal done" data-t="897.62" data-open="q1" data-case="B">
       <figcaption class="fd-tag">No standby</figcaption>
       <div class="fd-art" aria-hidden="true"></div>
       <p class="fd-big"><b>2,000</b> homes dark</p>
-      <p class="fd-time">Breaker open <b class="fd-clock">905</b> ms after the fault</p>
+      <p class="fd-time">Breaker open <b class="fd-clock">897.62</b> ms after the fault</p>
       <p class="fd-say">Nobody takes over. The substation relay steps in and the whole line goes dark.</p>
     </figure>
-    <figure class="fd fd-on reveal done" data-t="310.12" data-open="q2" data-case="A">
+    <figure class="fd fd-on reveal done" data-t="300.5" data-open="q2" data-case="A">
       <figcaption class="fd-tag">With GridTrip's standby</figcaption>
       <div class="fd-art" aria-hidden="true"></div>
       <p class="fd-big"><b>1,000</b> homes dark</p>
-      <p class="fd-time">Breaker open <b class="fd-clock">310.12</b> ms after the fault</p>
+      <p class="fd-time">Breaker open <b class="fd-clock">300.5</b> ms after the fault</p>
       <p class="fd-say">The standby takes over. The near half of the line keeps its power.</p>
     </figure>
   </div>
 
-  <p class="ba-cap reveal">Same again, with a fault so heavy it needs an instant trip.</p>
+  <p class="ba-cap reveal">Now a fault so heavy it needs an instant trip. How fast does the standby learn the relay died, and can a busy CPU fool it?</p>
   <div class="ba-row">
-    <figure class="fd reveal done" data-t="527.88" data-open="q2" data-case="E">
+    <figure class="fd reveal done" data-t="85.5" data-open="q2" data-case="E50">
       <figcaption class="fd-tag">Heartbeats only</figcaption>
       <div class="fd-art" aria-hidden="true"></div>
-      <p class="fd-big"><b class="fd-clock">528</b> ms</p>
+      <p class="fd-big"><b class="fd-clock">85.5</b> ms</p>
       <p class="fd-time">from the fault to the breaker opening</p>
-      <p class="fd-say">The standby waits out a 500&nbsp;ms heartbeat timeout. In 1 of 10 runs the substation relay tripped too, and 2,000 homes went dark.</p>
+      <p class="fd-say">Under load, a 20&nbsp;ms heartbeat window took over by mistake 510 times in 5 minutes. A 50&nbsp;ms window holds, but the fault burns 30.75&nbsp;ms longer.</p>
     </figure>
-    <figure class="fd fd-on reveal done" data-t="63" data-open="q2" data-case="D">
+    <figure class="fd fd-on reveal done" data-t="54.75" data-open="q2" data-case="D">
       <figcaption class="fd-tag">QNX kernel notice</figcaption>
       <div class="fd-art" aria-hidden="true"></div>
-      <p class="fd-big"><b class="fd-clock">63</b> ms</p>
+      <p class="fd-big"><b class="fd-clock">54.75</b> ms</p>
       <p class="fd-time">from the fault to the breaker opening</p>
-      <p class="fd-say">The QNX kernel tells the standby the moment the relay dies. 1,000 homes dark in 10 of 10 runs.</p>
+      <p class="fd-say">The QNX kernel tells the standby in 0.05&nbsp;ms that the relay died. So its hang check can be set to 1&nbsp;s: 0 mistaken takeovers under the same load.</p>
     </figure>
   </div>
 
-  <p class="src-note ba-note reveal">Homes are illustrative: 1,000 for each half of the model line. Each time is the median of 10 live runs on QNX 8.0, 13 December 2026, from the fault to the clearing breaker opening, on the relays' own clock. <a href="https://github.com/jenzylove/gridtrip/blob/main/docs/notes/stakes.md">Every run, failures included</a></p>
+  <p class="src-note ba-note reveal">Measured on QNX OS 8.0.5 on AWS Graviton3, 13 December 2026. Homes are illustrative: 1,000 for each half of the model line. Each time is the median of 10 runs, from the fault to the clearing breaker opening, on the relays' own clock. The mistaken takeovers come from separate runs with no fault: 5 minutes per setting under a fixed CPU load. <a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/hw/2026-12-14-graviton/05-stakes-hb20.txt">20&nbsp;ms window runs</a> <a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/hw/2026-12-14-graviton/05-stakes-hb50.txt">50&nbsp;ms window runs</a> <a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/hw/2026-12-14-graviton/10-load.txt">Load runs</a></p>
 </section>
 
 <!-- ============================================================ PROOF STRIP -->
@@ -299,7 +311,7 @@
   <div class="check-box reveal">
     <p class="cmd-line"><code>python3 tools/check_claims.py</code><button class="copy" type="button" data-copy="python3 tools/check_claims.py">Copy</button></p>
     <pre class="check-out">[ok] standby: killed runs operate 403.75 ms, 10 of 10
-[ok] stakes: landing before and after, and the Why QNX line
+[ok] Graviton3: landing hardware band, before and after, Why QNX and FAQ
 [ok] attacks: panel 23 of 24 denied, the one allowed
 [ok] port: libiec61850 examples passing on QNX, and the interop pairs
 ...</pre>
@@ -315,7 +327,7 @@
   </header>
   <div class="pairs">
     <div class="pair reveal"><span>The kernel decides which program may talk to which.</span><span>A hijacked web panel has no channel to the breakers, the relays or the signing key. Settings and breaker control need permissions of GridTrip's own, and the panel is capped below the relay's priority. 23 of 24 attacks refused.</span></div>
-    <div class="pair reveal"><span>The kernel tells the standby the moment a relay dies.</span><span>No timeout to wait out. Relay killed in an instant fault: breaker open 63 ms after the fault with the kernel notice, 528 ms with a 500 ms heartbeat timeout. The timeout must outlast QEMU stalls; even at 500 ms, one standby took over unasked. Linux can give a death notice too. On QNX it is how programs already talk.</span></div>
+    <div class="pair reveal"><span>The kernel tells the standby the moment a relay dies.</span><span>No timeout to wait out. On real hardware the standby knew in 0.05 ms; a 20 ms heartbeat took 19.66 ms. Under CPU load that 20 ms window took over by mistake 510 times in 5 minutes. With the kernel notice the hang check can be set to 1 s: 0 mistakes, and a death is still seen in 0.05 ms. As shipped it keeps 20 ms, so set it long on a busy box. Linux can give a death notice too. On QNX it is how programs already talk.</span></div>
     <div class="pair reveal"><span>Every part is its own program, and each can be read like a file.</span><span>A crash in one cannot corrupt the others' memory, and anyone can check the relay with <code>cat</code>.</span></div>
   </div>
 </section>
@@ -333,15 +345,15 @@
     </details>
     <details class="drop">
       <summary>Can I run it?</summary>
-      <div class="drop-body"><p>Yes, with QNX SDP 8.0, free for non commercial use. It runs on QNX 8.0 under QEMU, and the same code builds for the Raspberry Pi 4. <a href="https://github.com/jenzylove/gridtrip">The steps are in the repository.</a></p></div>
+      <div class="drop-body"><p>Yes, with QNX SDP 8.0, free for non commercial use. It runs on QNX 8.0 under QEMU, and on real hardware with the QNX OS 8.0.5 image on an AWS Graviton3 instance. <a href="https://github.com/jenzylove/gridtrip">The steps are in the repository.</a></p></div>
     </details>
     <details class="drop">
       <summary>What is recorded, and what does emulated mean?</summary>
-      <div class="drop-body"><p>Everything here is recorded from GridTrip on QNX 8.0 under QEMU, 8 to 13 December 2026, and the console plays it through the same code the live panel uses. Trip times are on the relay's own sample clock; wall clock times are marked emulated, since they say nothing about real hardware.</p></div>
+      <div class="drop-body"><p>The speed numbers on this page are measured on real hardware: QNX OS 8.0.5 on AWS Graviton3, 13 December 2026.</p><p>The console, the story and the attack replay play runs recorded on QNX 8.0 under QEMU, 8 to 13 December 2026, through the same code the live panel uses. Their trip times are on the relay's own sample clock and match the hardware runs. Their wall clock times are emulated and say nothing about speed.</p></div>
     </details>
     <details class="drop">
       <summary>Are the trip times a QNX result?</summary>
-      <div class="drop-body"><p>No. Trip times come from the protection logic and the relay's sample clock. The same core on Linux trips within a quarter millisecond (one sample) of QNX. What QNX adds is everything around the logic: the kernel tells the backup the moment a relay dies, the policy stops a hacked panel from reaching the breakers, and the relay's settings only change through a checked write.</p></div>
+      <div class="drop-body"><p>No. Trip times come from the protection logic and the relay's sample clock. The timed trip lands at 403.75 ms under QEMU and on Graviton3 alike, and the same core on Linux trips within a quarter millisecond (one sample) of QNX.</p><p>What QNX adds is everything around the logic. On Graviton3 the whole signed path from sample to breaker took 77.5 µs median. The kernel told the standby a relay died in 0.05 ms. The policy stops a hacked panel from reaching the breakers, and the relay's settings only change through a checked write.</p></div>
     </details>
     <details class="drop">
       <summary>What does the security policy not stop?</summary>
