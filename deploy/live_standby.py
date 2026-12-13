@@ -121,6 +121,7 @@ def one_run(t, k, kill, delay_ms):
     ops0 = b0["ops"]
     pid = rel0[act]["pid"]
     trips0 = rel0[watch]["trips"]
+    t0_relay = rel0[watch]["t_ns"]              # the stream replays up to 100 old lines, sometimes late: keep only newer ones
     if kill:
         cmd = f"echo '{FAULT}' > /dev/gridtrip/plant && /data/gridtrip/bin/gt-failover -d {delay_ms} -w /dev/gridtrip/{NODES[sb]} {pid}"
     else:
@@ -139,7 +140,7 @@ def one_run(t, k, kill, delay_ms):
         return r.get("trips", 0) > trips0 and p.get("own_closed") and r.get("ar_state") in ("RECLAIM", "READY")
     got = wait_for(done, 10, 0.3)
     time.sleep(0.5)
-    evs = pump.since(seq0)
+    evs = [e for e in pump.since(seq0) if e.get("t_ns", -1) > t0_relay]
     pump.close()
     row = {"run": k, "kill": kill, "active_before": act, "tripped_by": watch, "events": [e["type"] for e in evs]}
     trips = [e for e in evs if e["type"] == "TRIP"]
@@ -153,6 +154,8 @@ def one_run(t, k, kill, delay_ms):
     r_after = pair_state(t)[0][watch]
     lt = r_after.get("last_trip") or {}
     row["last_trip_node"] = lt
+    if trips and lt:                            # the TRIP the relay itself reports as its last one
+        trips = [e for e in trips if e.get("t_ns") == lt.get("t_trip_ns")]
     row["trip_source"] = "events" if trips else "node"
     if not trips and r_after.get("trips", 0) > trips0 and lt:
         # the event stream missed the line: the relay's own record of its last trip
@@ -161,14 +164,15 @@ def one_run(t, k, kill, delay_ms):
     ok = check("the relay tripped and the breaker reclosed", bool(got) and bool(trips))
     if trips:
         e = trips[0]
+        row["trip_event"] = e
         tms = r_after["settings"]["tms"]; pk = r_after["settings"]["pickup51_a"]
         curve_ms = iec_si(tms, e["i_a"] / pk) * 1e3
-        om = e.get("operate_ms"); held = e.get("held_ms") or 0.0
+        om = e.get("operate_ms"); held = e.get("held_ms")          # None: only the node's record, hold time unknown
         row.update({"element": e["element"], "i_a": e["i_a"], "operate_ms": om, "held_ms": held,
-                    "timed_ms": round(om - held, 2) if om is not None else None,
+                    "timed_ms": round(om - held, 2) if om is not None and held is not None else None,
                     "curve_ms": round(curve_ms, 1), "sample_to_goose_us_emulated": e.get("sample_to_goose_us")})
         ok &= check("tripped by 51 on the curve (timed within 2 % + 30 ms)",
-                    e["element"] == "51" and om is not None and abs(om - held - curve_ms) <= 0.02 * curve_ms + 30.0)
+                    e["element"] == "51" and om is not None and abs(om - (held or 0.0) - curve_ms) <= 0.02 * curve_ms + 30.0)
         if opens and e.get("t_fault_ns", -1) >= 0:
             row["fault_to_breaker_open_ms"] = round((opens[0]["t_ns"] - e["t_fault_ns"]) / 1e6, 2)
     if kill:
