@@ -18,3 +18,15 @@ Bring up, smoke and diagnostic runs (not counted) come first; counted runs start
 [2026-12-13T16:06:20Z] stock kernel: prepare.sh before the counted runs: frequency correction 0.000 ppm, CLOCK_MONOTONIC minus counter over 10 s 47.1 ns (0.005 ppm)
 [2026-12-13T16:06:22Z] counted run stock/1-latency-unsigned: start env [GT_KEY=0], runner env [], live_latency --label linux-stock-latency-unsigned --trips 200 --emulated no
 [2026-12-13T16:13:27Z] exit 0
+[2026-12-13T16:15:50Z] counted run stock/2-latency-signed: start env [GT_KEY=1], runner env [], live_latency --label linux-stock-latency-signed --trips 200 --emulated no
+[2026-12-13T16:22:48Z] exit 0
+[2026-12-13T16:22:48Z] counted run stock/3-latency-load-relay: start env [GT_KEY=0], runner env [GT_BG_LOAD=relay], live_latency --label linux-stock-latency-load-relay --trips 200 --emulated no
+[2026-12-13T16:29:56Z] exit 0
+[2026-12-13T16:29:57Z] counted run stock/4-latency-load-low: start env [GT_KEY=0], runner env [GT_BG_LOAD=low], live_latency --label linux-stock-latency-load-low --trips 200 --emulated no
+[2026-12-13T16:37:10Z] exit 0
+[2026-12-13T16:37:11Z] counted run stock/5-scenarios: start env [GT_KEY=0], runner env [], live_scenarios --label linux-stock-scenarios --repeat51 20 --emulated no
+[2026-12-13T16:46:52Z] exit 0
+[2026-12-13T16:46:57Z] counted run stock/6-standby: start env [GT_STANDBY=1 GT_KEY=1], runner env [], live_standby --runs 10 --baseline 10 --delay-ms 150 --label linux-stock-standby --emulated no
+[2026-12-13T17:07:00Z] run stock/6-standby FAILED, not counted: after run 1 (no kill, PASS) the runner's write of the run 2 fault to the plant got no reply and timed out after 20 s; the runner stopped with a traceback and the host pipeline hung (the batch was stopped by hand at 17:10Z). Output kept as stock/6-standby-failed-console.txt and -start.txt; no .json was written.
+[2026-12-13T17:12:00Z] cause, in the Linux build (linux/src/gt_rm_linux.c, the resource manager substitute), not in the relay: a pulse handled before the client loop can push a stream line and drop a dead stream client, which moves the last client into its slot while the poll results still refer to the old slots. The loop could then serve a stale slot, close the write client's descriptor out of order and lose another client from the table without closing it, so that client waited forever. Fix: skip a slot whose descriptor no longer matches its poll entry. Rebuilt and installed; the trip path code is unchanged. New hashes: gt-relay 46d7f0ae..., gt-plant 1044c7ba..., gt-breaker c371502a... (gtctl, gt-failover, gt-keep, gt-load unchanged). Runs stock/1 to 5 ran on the earlier build (gt-relay ac8068ff..., gt-plant c5aa4652..., gt-breaker ddee15b9...) and stand as run.
+[2026-12-13T17:14:00Z] runs 6 to 11 on the stock kernel restart from run 6 with the fixed build, as the preregistration allows for a harness cause

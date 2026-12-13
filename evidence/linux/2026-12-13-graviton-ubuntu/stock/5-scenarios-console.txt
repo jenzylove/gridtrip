@@ -1,0 +1,44 @@
+PASS  temporary_3ph_reclose
+PASS  permanent_ag_lockout
+PASS  jammed_breaker_bf_upstream
+PASS  inrush_blocked
+PASS  load_step_no_trip
+    51 repeat  1: 51 operate 403.75 ms, held 0.0 ms, timed 403.75 ms, curve 382.9 ms, holds 0
+    51 repeat  2: 51 operate 403.75 ms, held 0.0 ms, timed 403.75 ms, curve 382.9 ms, holds 0
+    51 repeat  3: 51 operate 403.75 ms, held 0.0 ms, timed 403.75 ms, curve 382.9 ms, holds 0
+    51 repeat  4: 51 operate 403.75 ms, held 0.0 ms, timed 403.75 ms, curve 382.9 ms, holds 0
+    51 repeat  5: 51 operate 403.75 ms, held 0.0 ms, timed 403.75 ms, curve 382.9 ms, holds 0
+    51 repeat  6: 51 operate 403.75 ms, held 0.0 ms, timed 403.75 ms, curve 382.9 ms, holds 0
+    51 repeat  7: 51 operate 403.75 ms, held 0.0 ms, timed 403.75 ms, curve 382.9 ms, holds 0
+    51 repeat  8: 51 operate 403.75 ms, held 0.0 ms, timed 403.75 ms, curve 382.9 ms, holds 0
+    51 repeat  9: 51 operate 403.75 ms, held 0.0 ms, timed 403.75 ms, curve 382.9 ms, holds 0
+    51 repeat 10: 51 operate 403.75 ms, held 0.0 ms, timed 403.75 ms, curve 382.9 ms, holds 0
+    51 repeat 11: 51 operate 403.75 ms, held 0.0 ms, timed 403.75 ms, curve 382.9 ms, holds 0
+    51 repeat 12: 51 operate 403.75 ms, held 0.0 ms, timed 403.75 ms, curve 382.9 ms, holds 0
+    51 repeat 13: 51 operate 403.75 ms, held 0.0 ms, timed 403.75 ms, curve 382.9 ms, holds 0
+    51 repeat 14: 51 operate 403.75 ms, held 0.0 ms, timed 403.75 ms, curve 382.9 ms, holds 0
+    51 repeat 15: 51 operate 403.75 ms, held 0.0 ms, timed 403.75 ms, curve 382.9 ms, holds 0
+    51 repeat 16: 51 operate 403.75 ms, held 0.0 ms, timed 403.75 ms, curve 382.9 ms, holds 0
+    51 repeat 17: 51 operate 403.75 ms, held 0.0 ms, timed 403.75 ms, curve 382.9 ms, holds 0
+    51 repeat 18: 51 operate 403.75 ms, held 0.0 ms, timed 403.75 ms, curve 382.9 ms, holds 0
+    51 repeat 19: 51 operate 403.75 ms, held 0.0 ms, timed 403.75 ms, curve 382.9 ms, holds 0
+    51 repeat 20: 51 operate 403.75 ms, held 0.0 ms, timed 403.75 ms, curve 382.9 ms, holds 0
+PASS  repeat_51_band_3ph_5km
+
+scenario                         result trips    operate ms (model time)                 sample to GOOSE us
+temporary_3ph_reclose            PASS       1                        6.0                               24.5
+permanent_ag_lockout             PASS       3          401.0,400.5,400.5                     29.0,22.6,21.0
+jammed_breaker_bf_upstream       PASS       2               10.25,160.25                          27.1,16.9
+inrush_blocked                   PASS       0                          -                                  -
+load_step_no_trip                PASS       0                          -                                  -
+repeat_51_band_3ph_5km           PASS       0                          -                                  -
+
+SV: 2297734 frames, 0 lost, 0 late; plant sent 2298192, skipped 0
+Plant sample lateness: p50 12 us, p99 27 us, max 240.1 us, over 250 us 0 of 2298192 samples (2298192 frames)
+Relay sample in to GOOSE out: n 99, p50 20 us, p99 30 us, max 29.8 us
+51 repeats: operate min 403.75 max 403.75 mean 403.75 spread 0.0 ms (model time); timed (minus held) min 403.75 max 403.75 spread 0.0 ms; curve 382.9 to 382.9 ms
+SV holds 0, held 0.0 ms, invalid quality 0
+At rest: relay i_rms [262.5, 262.4, 262.5] A, plant i_rms [262.5, 262.4, 262.5] A; SV gaps 0, bridged samples 0, unbridged gaps 0
+Relay per sample processing: p99 3 us, max 53.0 us over 2297734 samples
+
+saved evidence/linux/2026-12-13-graviton-ubuntu/stock/5-scenarios.json

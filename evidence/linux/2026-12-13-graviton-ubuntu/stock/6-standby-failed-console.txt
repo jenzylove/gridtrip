@@ -1,0 +1,31 @@
+  run  1 no kill  PASS  tripped by a 51 operate 403.75 ms (held 0.0, timed 403.75), fault to open 444.25 ms
+Traceback (most recent call last):
+  File "/mnt/c/Users/LENOVO/gridtrip-linux/linux/deploy/run_linux.py", line 117, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/mnt/c/Users/LENOVO/gridtrip-linux/linux/deploy/run_linux.py", line 110, in main
+    return mod.main()
+           ^^^^^^^^^^
+  File "/mnt/c/Users/LENOVO/gridtrip-linux/deploy/live_standby.py", line 237, in main
+    row = one_run(t, i + 1, kill, a.delay_ms)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/c/Users/LENOVO/gridtrip-linux/deploy/live_standby.py", line 129, in one_run
+    rc, out, err = t.sh(cmd)
+                   ^^^^^^^^^
+  File "/mnt/c/Users/LENOVO/gridtrip-linux/deploy/live_scenarios.py", line 39, in sh
+    r = subprocess.run(["ssh"] + SSH_OPTS + [f"{USER}@{self.ip}", cmd],
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/c/Users/LENOVO/gridtrip-linux/linux/deploy/run_linux.py", line 72, in run
+    return _run(fix_argv(args, kw.get("env")), *k, **kw)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/subprocess.py", line 550, in run
+    stdout, stderr = process.communicate(input, timeout=timeout)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/subprocess.py", line 1209, in communicate
+    stdout, stderr = self._communicate(input, endtime, timeout)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/subprocess.py", line 2116, in _communicate
+    self._check_timeout(endtime, orig_timeout, stdout, stderr)
+  File "/usr/lib/python3.12/subprocess.py", line 1253, in _check_timeout
+    raise TimeoutExpired(
+subprocess.TimeoutExpired: Command '['ssh', '-o', 'StrictHostKeyChecking=no', '-o', 'UserKnownHostsFile=/dev/null', '-o', 'LogLevel=ERROR', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=8', '-i', '/home/jdollar/.ssh/gt_aws', 'root@54.90.219.64', "/data/gridtrip/bin/gtctl plant 'fault 3PH 0.5 0 0 temp'"]' timed out after 20 seconds

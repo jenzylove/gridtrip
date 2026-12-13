@@ -1,0 +1,16 @@
+  73754   73754  RR     10   0 gt-plant        ./gt-plant -i ens5
+  73754   73756  TS      -   0 slog            ./gt-plant -i ens5
+  73754   73757  FF     62   1 brk-server      ./gt-plant -i ens5
+  73754   73758  FF     60   2 sample          ./gt-plant -i ens5
+  73759   73759  RR     10   1 gt-relay        ./gt-relay -i ens5 -K /data/gridtrip/keys/goose.key
+  73759   73761  TS      -   1 slog            ./gt-relay -i ens5 -K /data/gridtrip/keys/goose.key
+  73759   73762  FF     61   1 goose-retx      ./gt-relay -i ens5 -K /data/gridtrip/keys/goose.key
+  73759   73763  FF     10   0 comtrade        ./gt-relay -i ens5 -K /data/gridtrip/keys/goose.key
+  73759   73764  FF     62   1 goose-rx        ./gt-relay -i ens5 -K /data/gridtrip/keys/goose.key
+  73759   73765  FF     63   3 sv              ./gt-relay -i ens5 -K /data/gridtrip/keys/goose.key
+  73766   73766  RR     10   0 gt-breaker      ./gt-breaker -i ens5 -K /data/gridtrip/keys/goose.key
+  73766   73768  TS      -   1 slog            ./gt-breaker -i ens5 -K /data/gridtrip/keys/goose.key
+  73766   73769  FF     61   0 plant-mon       ./gt-breaker -i ens5 -K /data/gridtrip/keys/goose.key
+  73766   73770  FF     62   0 goose-rx        ./gt-breaker -i ens5 -K /data/gridtrip/keys/goose.key
+  73766   73771  FF     60   0 goose-retx      ./gt-breaker -i ens5 -K /data/gridtrip/keys/goose.key
+started

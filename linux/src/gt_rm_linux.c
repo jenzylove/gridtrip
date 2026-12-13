@@ -294,6 +294,9 @@ int gt_rm_run(gt_rm_t *rm)
         /* clients first (indices shift when one is dropped, so walk from the end) */
         int ncl0 = rm->ncl;
         for (int i = ncl0 - 1; i >= 0; i--) {
+            /* a pulse above may have pushed a stream line and dropped a dead stream client, which moves the
+               last client into its slot: only trust revents that still belong to the same descriptor */
+            if (i >= rm->ncl || rm->cl[i].fd != pf[base + i].fd) continue;
             short rev = pf[base + i].revents;
             if (!rev) continue;
             struct client *c = &rm->cl[i];

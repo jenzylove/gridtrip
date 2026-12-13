@@ -1,0 +1,16 @@
+ 187410  187410  RR     10   1 gt-plant        ./gt-plant -i ens5
+ 187410  187412  TS      -   1 slog            ./gt-plant -i ens5
+ 187410  187413  FF     62   1 brk-server      ./gt-plant -i ens5
+ 187410  187414  FF     60   2 sample          ./gt-plant -i ens5
+ 187415  187415  RR     10   1 gt-relay        ./gt-relay -i ens5
+ 187415  187417  TS      -   1 slog            ./gt-relay -i ens5
+ 187415  187418  FF     61   1 goose-retx      ./gt-relay -i ens5
+ 187415  187419  FF     10   0 comtrade        ./gt-relay -i ens5
+ 187415  187420  FF     62   1 goose-rx        ./gt-relay -i ens5
+ 187415  187421  FF     63   3 sv              ./gt-relay -i ens5
+ 187422  187422  RR     10   0 gt-breaker      ./gt-breaker -i ens5
+ 187422  187424  TS      -   2 slog            ./gt-breaker -i ens5
+ 187422  187425  FF     61   0 plant-mon       ./gt-breaker -i ens5
+ 187422  187426  FF     62   0 goose-rx        ./gt-breaker -i ens5
+ 187422  187427  FF     60   0 goose-retx      ./gt-breaker -i ens5
+started
