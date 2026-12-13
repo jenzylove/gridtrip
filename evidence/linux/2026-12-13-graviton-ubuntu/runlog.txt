@@ -45,3 +45,7 @@ Bring up, smoke and diagnostic runs (not counted) come first; counted runs start
 [2026-12-13T18:32:52Z] exit 0
 [2026-12-13T18:32:55Z] counted run stock/11-cyclictest: stack stopped, cyclictest -m -p 63 -a 3 -t 1 -i 250 -D 300 -q
 [2026-12-13T18:38:01Z] exit 0
+[2026-12-13T18:41:01Z] counted run stock/7-standby-256k: start env [GT_STANDBY=1 GT_KEY=1 GT_STACK_KB=256], runner env [], live_standby --runs 10 --baseline 10 --delay-ms 150 --label linux-stock-standby-256k --emulated no
+[2026-12-13T18:46:07Z] exit 0
+[2026-12-13T18:46:08Z] counted run stock/8-standby-futex: start env [GT_STANDBY=1 GT_KEY=1 GT_DEATH=futex], runner env [], live_standby --runs 10 --baseline 10 --delay-ms 150 --label linux-stock-standby-futex --emulated no
+[2026-12-13T18:51:17Z] exit 0

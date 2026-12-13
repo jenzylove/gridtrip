@@ -54,10 +54,10 @@ def stby(d):
         return "not run"
     s = d["summary"]
     k, t = s["kill_to_standby_goose_us_emulated"], s["kill_to_detect_us_emulated"]
-    src = sorted({(r.get("failover") or {}).get("death_source", "kernel") for r in d["runs"] if r.get("kill")})
-    return "GOOSE %s median, %s worst; detect %s median, %s worst; %d of %d right; notice %s" % (
+    why = [(r.get("failover") or {}).get("reason") for r in d["runs"] if r.get("kill")]
+    return "GOOSE %s median, %s worst; detect %s median, %s worst; %d of %d right; takeover reason: %d death notice, %d heartbeat silence" % (
         k["median"], k["max"], t["median"], t["max"], s["kill_pass"] + s["baseline_pass"], s["kill_runs"] + s["baseline_runs"],
-        ",".join(map(str, src)))
+        why.count("peer_died"), why.count("peer_silent"))
 
 
 def load_rows(d):
@@ -84,6 +84,9 @@ def main():
             rows.append(("unsigned under %s, %s p50/p99/max µs" % (what, key), "not run",
                          *[lat(lx[k][n], key) for k in KERNELS]))
         rows.append(("unsigned under %s, trips" % what, "not run", *[lat_extra(lx[k][n]) for k in KERNELS]))
+        rows.append(("unsigned under %s, relay SV: frames read late, longest wait between frames µs" % what, "not run",
+                     *[("%s late, %s" % (lx[k][n]["summary"]["relay_sv_end"]["late"], lx[k][n]["summary"]["relay_sv_end"]["gap_max_us"]))
+                       if lx[k][n] else "not run" for k in KERNELS]))
     rows.append(("trips, unsigned and signed", lat_extra(q["lu"]) + "; " + lat_extra(q["ls"]),
                  *[lat_extra(lx[k]["1-latency-unsigned"]) + "; " + lat_extra(lx[k]["2-latency-signed"]) for k in KERNELS]))
 
