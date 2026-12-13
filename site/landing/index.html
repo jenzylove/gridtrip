@@ -110,6 +110,7 @@
   </svg>
 
   <div class="hero-foot">
+    <p class="hero-line hero-port">libiec61850, ported to QNX 8.0. Then a real relay built on it.</p>
     <p class="hero-claim">Kill the relay in the middle of a fault. Only the faulted end goes dark.</p>
     <div class="ctas center">
       <a class="btn btn-solid" href="/app/"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4.5v11l9-5.5z"/></svg>Watch a fault</a>
@@ -124,7 +125,7 @@
 <section class="proofs hw" id="hardware" aria-labelledby="hwTitle">
   <p class="kicker reveal" id="hwTitle">Real hardware: QNX OS 8.0.5 on AWS Graviton3</p>
   <ul class="proof-mini">
-    <li class="reveal"><a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/hw/2026-12-14-graviton/03-latency-signed.txt"><b>77.5 µs</b><span>A signed trip, from the sample to the breaker. Median of 200. Worst 111.0 µs, 3.7% of the 3&nbsp;ms budget.</span></a></li>
+    <li class="reveal"><a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/hw/2026-12-14-graviton/03-latency-signed.txt"><b>77.5 µs</b><span>A signed trip, from the sample to the breaker. Median of 200. Worst 111.0 µs. The whole path, on one machine, used 3.7% of the 3&nbsp;ms the standard gives the network alone.</span></a></li>
     <li class="reveal"><a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/hw/2026-12-14-graviton/04-standby.txt"><b>110.8 µs</b><span>From killing the relay to the standby's first trip message. Median of 10 kills.</span></a></li>
     <li class="reveal"><a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/hw/2026-12-14-graviton/02-scenarios.txt"><b>403.75 ms</b><span>The timed trip, in 20 of 20 runs. No holds.</span></a></li>
     <li class="reveal"><a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/hw/2026-12-14-graviton/02-scenarios.json"><b>0 lost</b><span>The plant sent 1,775,730 samples and skipped 0. The relay, started after it, counted 1,775,293 and lost 0.</span></a></li>
@@ -183,7 +184,7 @@
   <ul class="proof-mini">
     <li class="reveal"><a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/hw/2026-12-14-graviton/06-coordination.txt"><b>597.25 ms</b><span>On real hardware the backup relay waits this long after the near one, on purpose. 0.3 s is the minimum.</span></a></li>
     <li class="reveal"><a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/security/2026-12-12-goose-auth.txt"><b>15 of 15</b><span>Fake trip messages refused: 15 of 15.</span></a></li>
-    <li class="reveal"><a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/security/2026-12-12-attack-full.txt"><b>23 of 24</b><span>Attacks from a hijacked panel refused: 23 of 24. The last is harmless.</span></a></li>
+    <li class="reveal"><a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/security/2026-12-12-attack-full.txt"><b>23 of 24</b><span>Attacks from a hijacked panel refused: 23 of 24. The last is harmless. Run on the QEMU secure image; the AWS image does not boot in secure mode.</span></a></li>
     <li class="reveal"><a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-13-mms.txt"><b>IEC 61850</b><span>Any IEC 61850 client can read it like a real substation relay.</span></a></li>
   </ul>
 </section>
@@ -199,7 +200,7 @@
     <li class="reveal"><a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/port/2026-12-13-examples-x86_64.txt"><b>43 of 47</b><span>Upstream examples pass on QNX 8.0. Default build: 38 of 39.</span></a></li>
     <li class="reveal"><a href="https://github.com/jenzylove/gridtrip/blob/main/deploy/port-interop.sh"><b>4 of 4</b><span>Linux clients talk to the QNX servers across the network.</span></a></li>
     <li class="reveal"><a href="https://github.com/jenzylove/gridtrip/tree/main/port/patches"><b>6 patches</b><span>Each one small and self contained, in <code>git apply</code> form.</span></a></li>
-    <li class="reveal"><a href="https://github.com/mz-automation/libiec61850/issues/634"><b>Upstream</b><span>Fixes reported to libiec61850 in issue #634.</span></a></li>
+    <li class="reveal"><a href="https://github.com/mz-automation/libiec61850/issues/634"><b>Upstream</b><span>An issue with the fixes filed at libiec61850 (#634), and a pull request open at QNX&#8217;s ports repo (#380). Both await review.</span></a></li>
   </ul>
   <ul class="port-fix reveal">
     <li><b>Packet filter.</b> Four bugs in the BSD layer, on every BSD style system: GOOSE behind a VLAN tag was dropped, the address filter copied a pointer, non blocking mode was never set, the cloning filter device was never tried.</li>

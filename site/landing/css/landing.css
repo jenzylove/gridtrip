@@ -453,6 +453,7 @@ main > section { padding: clamp(56px, 6.5vw, 96px) var(--pad); max-width: calc(v
 
 /* ------------------------------------------------------------ hero claim */
 .hero-claim { font: 700 clamp(18px, 1.7vw, 25px)/1.3 var(--f-body); color: var(--ink); text-wrap: balance; }
+.hero-port { margin-bottom: 8px; }
 
 /* ------------------------------------------------------------ proof strip details */
 .pf-more { margin-top: 16px; }

@@ -896,7 +896,7 @@ def c_hw_landing():
     sb = jload(F_HW_STBY)["summary"]
     sc = jload(F_HW_SCEN)
     runs = hw_timed()
-    m = need(r"<b>([\d.]+) µs</b><span>A signed trip, from the sample to the breaker\. Median of (\d+)\. Worst ([\d.]+) µs, ([\d.]+)% of the 3&nbsp;ms budget")
+    m = need(r"<b>([\d.]+) µs</b><span>A signed trip, from the sample to the breaker\. Median of (\d+)\. Worst ([\d.]+) µs\. The whole path, on one machine, used ([\d.]+)% of the 3&nbsp;ms the standard gives the network alone")
     out += [("band: signed trip median us", float(m.group(1)), sg["total_us"]["p50"]),
             ("band: trips", float(m.group(2)), float(sg["trips_timed"])),
             ("band: worst us", float(m.group(3)), sg["total_us"]["max"]),
