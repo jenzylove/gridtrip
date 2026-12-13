@@ -22,3 +22,4 @@
 [2026-12-13T12:28:28Z] run 10: false takeovers under load, H20 H50 K20 K1000, 300 s each
 [2026-12-13T12:49:39Z] exit 0
 [2026-12-13T12:49:40Z] run 7: port matrix, full build, aarch64le, ena0
+[2026-12-13T13:03:28Z] exit 0

@@ -1,0 +1,5 @@
+Using libIEC61850 version 1.6.2
+Connection opened
+Connection closed
+Connection opened
+Connection closed

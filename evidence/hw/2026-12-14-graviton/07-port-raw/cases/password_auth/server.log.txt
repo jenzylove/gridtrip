@@ -1,0 +1,6 @@
+ACSE Authenticator:
+  client ap-title: 1.2.1200.15.3
+  client ae-qualifier: 1
+ACSE Authenticator:
+  client ap-title: 1.1.1.999
+  client ae-qualifier: 12

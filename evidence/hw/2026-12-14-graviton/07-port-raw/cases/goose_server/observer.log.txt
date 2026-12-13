@@ -1,0 +1,1081 @@
+Set interface id: ena0
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: analog
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbAnalogValues
+  dataSet: simpleIOGenericIO/LLN0$AnalogValues
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 2 sqNum: 1
+  timeToLive: 1500
+  timestamp: 7944.860
+  message is valid
+  AllData: {{{0.100000},0000000000000,19700101021224.860Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z}}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: events
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbEvents
+  dataSet: simpleIOGenericIO/LLN0$Events3
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 4 sqNum: 1
+  timeToLive: 3000
+  timestamp: 7944.860
+  message is valid
+  AllData: {false,0000000000000,false,0000000000000,false,0000000000000,true,0000000000000}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: analog
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbAnalogValues
+  dataSet: simpleIOGenericIO/LLN0$AnalogValues
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 3 sqNum: 0
+  timeToLive: 1500
+  timestamp: 7945.861
+  message is valid
+  AllData: {{{0.200000},0000000000000,19700101021225.861Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z}}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: events
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbEvents
+  dataSet: simpleIOGenericIO/LLN0$Events3
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 5 sqNum: 0
+  timeToLive: 3000
+  timestamp: 7945.861
+  message is valid
+  AllData: {false,0000000000000,false,0000000000000,false,0000000000000,true,0100000000000}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: events
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbEvents
+  dataSet: simpleIOGenericIO/LLN0$Events3
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 6 sqNum: 0
+  timeToLive: 3000
+  timestamp: 7945.861
+  message is valid
+  AllData: {false,0000000000000,false,0000000000000,false,0000000000000,false,0100000000000}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: analog
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbAnalogValues
+  dataSet: simpleIOGenericIO/LLN0$AnalogValues
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 3 sqNum: 1
+  timeToLive: 1500
+  timestamp: 7945.861
+  message is valid
+  AllData: {{{0.200000},0000000000000,19700101021225.861Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z}}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: events
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbEvents
+  dataSet: simpleIOGenericIO/LLN0$Events3
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 6 sqNum: 1
+  timeToLive: 3000
+  timestamp: 7945.861
+  message is valid
+  AllData: {false,0000000000000,false,0000000000000,false,0000000000000,false,0100000000000}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: analog
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbAnalogValues
+  dataSet: simpleIOGenericIO/LLN0$AnalogValues
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 3 sqNum: 2
+  timeToLive: 1500
+  timestamp: 7945.861
+  message is valid
+  AllData: {{{0.200000},0000000000000,19700101021225.861Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z}}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: analog
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbAnalogValues
+  dataSet: simpleIOGenericIO/LLN0$AnalogValues
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 4 sqNum: 0
+  timeToLive: 1500
+  timestamp: 7946.862
+  message is valid
+  AllData: {{{0.300000},0000000000000,19700101021226.862Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z}}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: events
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbEvents
+  dataSet: simpleIOGenericIO/LLN0$Events3
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 7 sqNum: 0
+  timeToLive: 3000
+  timestamp: 7946.862
+  message is valid
+  AllData: {false,0000000000000,false,0000000000000,false,0000000000000,false,0000000000000}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: events
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbEvents
+  dataSet: simpleIOGenericIO/LLN0$Events3
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 8 sqNum: 0
+  timeToLive: 3000
+  timestamp: 7946.862
+  message is valid
+  AllData: {false,0000000000000,false,0000000000000,false,0000000000000,true,0000000000000}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: analog
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbAnalogValues
+  dataSet: simpleIOGenericIO/LLN0$AnalogValues
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 4 sqNum: 1
+  timeToLive: 1500
+  timestamp: 7946.862
+  message is valid
+  AllData: {{{0.300000},0000000000000,19700101021226.862Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z}}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: events
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbEvents
+  dataSet: simpleIOGenericIO/LLN0$Events3
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 8 sqNum: 1
+  timeToLive: 3000
+  timestamp: 7946.862
+  message is valid
+  AllData: {false,0000000000000,false,0000000000000,false,0000000000000,true,0000000000000}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: analog
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbAnalogValues
+  dataSet: simpleIOGenericIO/LLN0$AnalogValues
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 5 sqNum: 0
+  timeToLive: 1500
+  timestamp: 7947.863
+  message is valid
+  AllData: {{{0.400000},0000000000000,19700101021227.863Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z}}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: events
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbEvents
+  dataSet: simpleIOGenericIO/LLN0$Events3
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 9 sqNum: 0
+  timeToLive: 3000
+  timestamp: 7947.863
+  message is valid
+  AllData: {false,0000000000000,false,0000000000000,false,0000000000000,true,0100000000000}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: events
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbEvents
+  dataSet: simpleIOGenericIO/LLN0$Events3
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 10 sqNum: 0
+  timeToLive: 3000
+  timestamp: 7947.863
+  message is valid
+  AllData: {false,0000000000000,false,0000000000000,false,0000000000000,false,0100000000000}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: analog
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbAnalogValues
+  dataSet: simpleIOGenericIO/LLN0$AnalogValues
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 5 sqNum: 1
+  timeToLive: 1500
+  timestamp: 7947.863
+  message is valid
+  AllData: {{{0.400000},0000000000000,19700101021227.863Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z}}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: analog
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbAnalogValues
+  dataSet: simpleIOGenericIO/LLN0$AnalogValues
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 5 sqNum: 2
+  timeToLive: 1500
+  timestamp: 7947.863
+  message is valid
+  AllData: {{{0.400000},0000000000000,19700101021227.863Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z}}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: analog
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbAnalogValues
+  dataSet: simpleIOGenericIO/LLN0$AnalogValues
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 6 sqNum: 0
+  timeToLive: 1500
+  timestamp: 7948.864
+  message is valid
+  AllData: {{{0.500000},0000000000000,19700101021228.864Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z}}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: analog
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbAnalogValues
+  dataSet: simpleIOGenericIO/LLN0$AnalogValues
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 6 sqNum: 1
+  timeToLive: 1500
+  timestamp: 7948.864
+  message is valid
+  AllData: {{{0.500000},0000000000000,19700101021228.864Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z}}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: analog
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbAnalogValues
+  dataSet: simpleIOGenericIO/LLN0$AnalogValues
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 6 sqNum: 2
+  timeToLive: 1500
+  timestamp: 7948.864
+  message is valid
+  AllData: {{{0.500000},0000000000000,19700101021228.864Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z}}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: analog
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbAnalogValues
+  dataSet: simpleIOGenericIO/LLN0$AnalogValues
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 7 sqNum: 0
+  timeToLive: 1500
+  timestamp: 7949.865
+  message is valid
+  AllData: {{{0.600000},0000000000000,19700101021229.865Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z}}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: analog
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbAnalogValues
+  dataSet: simpleIOGenericIO/LLN0$AnalogValues
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 7 sqNum: 1
+  timeToLive: 1500
+  timestamp: 7949.865
+  message is valid
+  AllData: {{{0.600000},0000000000000,19700101021229.865Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z}}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: analog
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbAnalogValues
+  dataSet: simpleIOGenericIO/LLN0$AnalogValues
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 7 sqNum: 2
+  timeToLive: 1500
+  timestamp: 7949.865
+  message is valid
+  AllData: {{{0.600000},0000000000000,19700101021229.865Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z}}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: analog
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbAnalogValues
+  dataSet: simpleIOGenericIO/LLN0$AnalogValues
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 8 sqNum: 0
+  timeToLive: 1500
+  timestamp: 7950.866
+  message is valid
+  AllData: {{{0.700000},0000000000000,19700101021230.866Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z}}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: analog
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbAnalogValues
+  dataSet: simpleIOGenericIO/LLN0$AnalogValues
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 8 sqNum: 1
+  timeToLive: 1500
+  timestamp: 7950.866
+  message is valid
+  AllData: {{{0.700000},0000000000000,19700101021230.866Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z}}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: analog
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbAnalogValues
+  dataSet: simpleIOGenericIO/LLN0$AnalogValues
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 8 sqNum: 2
+  timeToLive: 1500
+  timestamp: 7950.866
+  message is valid
+  AllData: {{{0.700000},0000000000000,19700101021230.866Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z}}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: analog
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbAnalogValues
+  dataSet: simpleIOGenericIO/LLN0$AnalogValues
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 9 sqNum: 0
+  timeToLive: 1500
+  timestamp: 7951.867
+  message is valid
+  AllData: {{{0.800000},0000000000000,19700101021231.867Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z}}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: analog
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbAnalogValues
+  dataSet: simpleIOGenericIO/LLN0$AnalogValues
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 9 sqNum: 1
+  timeToLive: 1500
+  timestamp: 7951.867
+  message is valid
+  AllData: {{{0.800000},0000000000000,19700101021231.867Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z}}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: analog
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbAnalogValues
+  dataSet: simpleIOGenericIO/LLN0$AnalogValues
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 9 sqNum: 2
+  timeToLive: 1500
+  timestamp: 7951.867
+  message is valid
+  AllData: {{{0.800000},0000000000000,19700101021231.867Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z}}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: analog
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbAnalogValues
+  dataSet: simpleIOGenericIO/LLN0$AnalogValues
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 10 sqNum: 0
+  timeToLive: 1500
+  timestamp: 7952.868
+  message is valid
+  AllData: {{{0.900000},0000000000000,19700101021232.868Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z}}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: analog
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbAnalogValues
+  dataSet: simpleIOGenericIO/LLN0$AnalogValues
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 10 sqNum: 1
+  timeToLive: 1500
+  timestamp: 7952.868
+  message is valid
+  AllData: {{{0.900000},0000000000000,19700101021232.868Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z}}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: analog
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbAnalogValues
+  dataSet: simpleIOGenericIO/LLN0$AnalogValues
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 10 sqNum: 2
+  timeToLive: 1500
+  timestamp: 7952.868
+  message is valid
+  AllData: {{{0.900000},0000000000000,19700101021232.868Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z}}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: analog
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbAnalogValues
+  dataSet: simpleIOGenericIO/LLN0$AnalogValues
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 11 sqNum: 0
+  timeToLive: 1500
+  timestamp: 7953.869
+  message is valid
+  AllData: {{{1.000000},0000000000000,19700101021233.869Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z}}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: analog
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbAnalogValues
+  dataSet: simpleIOGenericIO/LLN0$AnalogValues
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 11 sqNum: 1
+  timeToLive: 1500
+  timestamp: 7953.869
+  message is valid
+  AllData: {{{1.000000},0000000000000,19700101021233.869Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z}}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: analog
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbAnalogValues
+  dataSet: simpleIOGenericIO/LLN0$AnalogValues
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 12 sqNum: 0
+  timeToLive: 1500
+  timestamp: 7954.870
+  message is valid
+  AllData: {{{1.100000},0000000000000,19700101021234.870Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z}}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: analog
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbAnalogValues
+  dataSet: simpleIOGenericIO/LLN0$AnalogValues
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 12 sqNum: 1
+  timeToLive: 1500
+  timestamp: 7954.870
+  message is valid
+  AllData: {{{1.100000},0000000000000,19700101021234.870Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z}}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: analog
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbAnalogValues
+  dataSet: simpleIOGenericIO/LLN0$AnalogValues
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 13 sqNum: 0
+  timeToLive: 1500
+  timestamp: 7955.871
+  message is valid
+  AllData: {{{1.200000},0000000000000,19700101021235.871Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z}}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: analog
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbAnalogValues
+  dataSet: simpleIOGenericIO/LLN0$AnalogValues
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 13 sqNum: 1
+  timeToLive: 1500
+  timestamp: 7955.871
+  message is valid
+  AllData: {{{1.200000},0000000000000,19700101021235.871Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z}}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: analog
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbAnalogValues
+  dataSet: simpleIOGenericIO/LLN0$AnalogValues
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 13 sqNum: 2
+  timeToLive: 1500
+  timestamp: 7955.871
+  message is valid
+  AllData: {{{1.200000},0000000000000,19700101021235.871Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z}}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: analog
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbAnalogValues
+  dataSet: simpleIOGenericIO/LLN0$AnalogValues
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 14 sqNum: 0
+  timeToLive: 1500
+  timestamp: 7956.872
+  message is valid
+  AllData: {{{1.300000},0000000000000,19700101021236.872Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z}}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: analog
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbAnalogValues
+  dataSet: simpleIOGenericIO/LLN0$AnalogValues
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 14 sqNum: 1
+  timeToLive: 1500
+  timestamp: 7956.872
+  message is valid
+  AllData: {{{1.300000},0000000000000,19700101021236.872Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z}}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: analog
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbAnalogValues
+  dataSet: simpleIOGenericIO/LLN0$AnalogValues
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 14 sqNum: 2
+  timeToLive: 1500
+  timestamp: 7956.872
+  message is valid
+  AllData: {{{1.300000},0000000000000,19700101021236.872Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z}}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: analog
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbAnalogValues
+  dataSet: simpleIOGenericIO/LLN0$AnalogValues
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 15 sqNum: 0
+  timeToLive: 1500
+  timestamp: 7957.873
+  message is valid
+  AllData: {{{1.400000},0000000000000,19700101021237.873Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z}}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: analog
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbAnalogValues
+  dataSet: simpleIOGenericIO/LLN0$AnalogValues
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 15 sqNum: 1
+  timeToLive: 1500
+  timestamp: 7957.873
+  message is valid
+  AllData: {{{1.400000},0000000000000,19700101021237.873Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z}}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: analog
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbAnalogValues
+  dataSet: simpleIOGenericIO/LLN0$AnalogValues
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 15 sqNum: 2
+  timeToLive: 1500
+  timestamp: 7957.873
+  message is valid
+  AllData: {{{1.400000},0000000000000,19700101021237.873Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z}}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: analog
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbAnalogValues
+  dataSet: simpleIOGenericIO/LLN0$AnalogValues
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 16 sqNum: 0
+  timeToLive: 1500
+  timestamp: 7958.874
+  message is valid
+  AllData: {{{1.500000},0000000000000,19700101021238.874Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z}}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: analog
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbAnalogValues
+  dataSet: simpleIOGenericIO/LLN0$AnalogValues
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 16 sqNum: 1
+  timeToLive: 1500
+  timestamp: 7958.874
+  message is valid
+  AllData: {{{1.500000},0000000000000,19700101021238.874Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z}}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: analog
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbAnalogValues
+  dataSet: simpleIOGenericIO/LLN0$AnalogValues
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 16 sqNum: 2
+  timeToLive: 1500
+  timestamp: 7958.874
+  message is valid
+  AllData: {{{1.500000},0000000000000,19700101021238.874Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z}}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: analog
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbAnalogValues
+  dataSet: simpleIOGenericIO/LLN0$AnalogValues
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 17 sqNum: 0
+  timeToLive: 1500
+  timestamp: 7959.875
+  message is valid
+  AllData: {{{1.600000},0000000000000,19700101021239.875Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z}}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: analog
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbAnalogValues
+  dataSet: simpleIOGenericIO/LLN0$AnalogValues
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 17 sqNum: 1
+  timeToLive: 1500
+  timestamp: 7959.875
+  message is valid
+  AllData: {{{1.600000},0000000000000,19700101021239.875Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z}}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: analog
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbAnalogValues
+  dataSet: simpleIOGenericIO/LLN0$AnalogValues
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 17 sqNum: 2
+  timeToLive: 1500
+  timestamp: 7959.875
+  message is valid
+  AllData: {{{1.600000},0000000000000,19700101021239.875Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z}}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: analog
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbAnalogValues
+  dataSet: simpleIOGenericIO/LLN0$AnalogValues
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 18 sqNum: 0
+  timeToLive: 1500
+  timestamp: 7960.876
+  message is valid
+  AllData: {{{1.700000},0000000000000,19700101021240.876Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z}}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: analog
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbAnalogValues
+  dataSet: simpleIOGenericIO/LLN0$AnalogValues
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 18 sqNum: 1
+  timeToLive: 1500
+  timestamp: 7960.876
+  message is valid
+  AllData: {{{1.700000},0000000000000,19700101021240.876Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z}}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: analog
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbAnalogValues
+  dataSet: simpleIOGenericIO/LLN0$AnalogValues
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 18 sqNum: 2
+  timeToLive: 1500
+  timestamp: 7960.876
+  message is valid
+  AllData: {{{1.700000},0000000000000,19700101021240.876Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z}}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: analog
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbAnalogValues
+  dataSet: simpleIOGenericIO/LLN0$AnalogValues
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 19 sqNum: 0
+  timeToLive: 1500
+  timestamp: 7961.877
+  message is valid
+  AllData: {{{1.800000},0000000000000,19700101021241.877Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z}}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: analog
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbAnalogValues
+  dataSet: simpleIOGenericIO/LLN0$AnalogValues
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 19 sqNum: 1
+  timeToLive: 1500
+  timestamp: 7961.877
+  message is valid
+  AllData: {{{1.800000},0000000000000,19700101021241.877Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z}}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: analog
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbAnalogValues
+  dataSet: simpleIOGenericIO/LLN0$AnalogValues
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 20 sqNum: 0
+  timeToLive: 1500
+  timestamp: 7962.878
+  message is valid
+  AllData: {{{1.900000},0000000000000,19700101021242.878Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z}}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: analog
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbAnalogValues
+  dataSet: simpleIOGenericIO/LLN0$AnalogValues
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 20 sqNum: 1
+  timeToLive: 1500
+  timestamp: 7962.878
+  message is valid
+  AllData: {{{1.900000},0000000000000,19700101021242.878Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z}}
+GOOSE event:
+  vlanTag: found
+    vlanId: 1
+    vlanPrio: 0
+  appId: 4096
+  srcMac: 0E:FF:D2:EA:27:97
+  dstMac: 01:0C:CD:01:00:01
+  goId: analog
+  goCbRef: simpleIOGenericIO/LLN0$GO$gcbAnalogValues
+  dataSet: simpleIOGenericIO/LLN0$AnalogValues
+  confRev: 2
+  ndsCom: false
+  simul: false
+  stNum: 20 sqNum: 2
+  timeToLive: 1500
+  timestamp: 7962.878
+  message is valid
+  AllData: {{{1.900000},0000000000000,19700101021242.878Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z},{{0.000000},0000000000000,19700101000000.000Z}}
