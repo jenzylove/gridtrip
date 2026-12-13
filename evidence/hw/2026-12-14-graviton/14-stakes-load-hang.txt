@@ -1,0 +1,141 @@
+GridTrip stakes under load, mode hang, 2026-12-13T15:54:15+00:00
+R2's active relay frozen with SIGSTOP (alive but hung) at a fault's inception, under a CPU load, per standby configuration. Plan: docs/notes/hardware.md, run 14.
+Measured on hardware (QNX OS 8.0.5, AWS Graviton3). Fault and breaker times are model time (the plant's sample clock); act to takeover is wall clock, CLOCK_MONOTONIC of the target.
+
+K1000 T: kernel death notice, hang check 1 s, timed fault beyond Q2: 10 of 10 started
+   cleared by {'Q1': 10}, homes dark {'2000': 10}, tripped by {'R1 and R2 standby': 10}
+   fault to clearing breaker open (model time): median 897.75 ms, 897.5 to 897.75
+   hang to takeover (wall clock, hardware): median 1000.06 ms, 999.72 to 1000.42; reason {'peer_silent': 10}
+   false takeovers in 100 s of loaded quiet time before the faults: 0
+   runs where the burst load was on the acted on relay's CPU: 10; runs with a hold: 0
+
+K1000 I: kernel death notice, hang check 1 s, instant fault beyond Q2: 10 of 10 started
+   cleared by {'Q1': 10}, homes dark {'2000': 10}, tripped by {'R1 and R2 standby': 10}
+   fault to clearing breaker open (model time): median 585.5 ms, 585.5 to 585.5
+   hang to takeover (wall clock, hardware): median 999.91 ms, 999.41 to 1000.21; reason {'peer_silent': 10}
+   false takeovers in 100 s of loaded quiet time before the faults: 0
+   runs where the burst load was on the acted on relay's CPU: 10; runs with a hold: 0
+
+K100 T: kernel death notice, hang check 100 ms, timed fault beyond Q2: 10 of 10 started
+   cleared by {'Q2': 10}, homes dark {'1000': 10}, tripped by {'R2 standby': 10}
+   fault to clearing breaker open (model time): median 300.5 ms, 300.5 to 300.5
+   hang to takeover (wall clock, hardware): median 99.88 ms, 92.25 to 100.41; reason {'peer_silent': 10}
+   false takeovers in 100 s of loaded quiet time before the faults: 0
+   runs where the burst load was on the acted on relay's CPU: 10; runs with a hold: 0
+
+K100 I: kernel death notice, hang check 100 ms, instant fault beyond Q2: 10 of 10 started
+   cleared by {'Q2': 10}, homes dark {'1000': 10}, tripped by {'R2 standby': 10}
+   fault to clearing breaker open (model time): median 128.88 ms, 97.0 to 136.0
+   hang to takeover (wall clock, hardware): median 99.78 ms, 74.13 to 100.25; reason {'peer_silent': 10}
+   false takeovers in 100 s of loaded quiet time before the faults: 0
+   runs where the burst load was on the acted on relay's CPU: 10; runs with a hold: 0
+
+H20 T: heartbeat only, 20 ms window, timed fault beyond Q2: 10 of 10 started
+   cleared by {'Q2': 10}, homes dark {'1000': 10}, tripped by {'R2 standby': 10}
+   fault to clearing breaker open (model time): median 300.5 ms, 300.5 to 300.5
+   hang to takeover (wall clock, hardware): median 19.89 ms, 19.51 to 20.22; reason {'none after the act': 3, 'peer_silent': 7}
+   false takeovers in 100 s of loaded quiet time before the faults: 528
+   runs where the burst load was on the acted on relay's CPU: 10; runs with a hold: 0
+
+H20 I: heartbeat only, 20 ms window, instant fault beyond Q2: 10 of 10 started
+   cleared by {'Q2': 10}, homes dark {'1000': 10}, tripped by {'R2 standby': 10}
+   fault to clearing breaker open (model time): median 54.75 ms, 54.75 to 55.25
+   hang to takeover (wall clock, hardware): median 19.89 ms, 16.86 to 20.47; reason {'peer_silent': 10}
+   false takeovers in 100 s of loaded quiet time before the faults: 524
+   runs where the burst load was on the acted on relay's CPU: 10; runs with a hold: 0
+
+H50 T: heartbeat only, 50 ms window, timed fault beyond Q2: 10 of 10 started
+   cleared by {'Q2': 10}, homes dark {'1000': 10}, tripped by {'R2 standby': 10}
+   fault to clearing breaker open (model time): median 300.5 ms, 300.5 to 300.5
+   hang to takeover (wall clock, hardware): median 49.93 ms, 47.62 to 50.41; reason {'peer_silent': 10}
+   false takeovers in 100 s of loaded quiet time before the faults: 0
+   runs where the burst load was on the acted on relay's CPU: 10; runs with a hold: 0
+
+H50 I: heartbeat only, 50 ms window, instant fault beyond Q2: 10 of 10 started
+   cleared by {'Q2': 10}, homes dark {'1000': 10}, tripped by {'R2 standby': 10}
+   fault to clearing breaker open (model time): median 80.0 ms, 54.75 to 88.5
+   hang to takeover (wall clock, hardware): median 49.65 ms, 33.32 to 50.39; reason {'peer_silent': 10}
+   false takeovers in 100 s of loaded quiet time before the faults: 0
+   runs where the burst load was on the acted on relay's CPU: 10; runs with a hold: 0
+
+Every run:
+  K1000 T  1  hang relay2, takeover peer_silent after 1000.05 ms, tripped by R1, R2 standby, Q1 open at 897.5 ms, 2000 homes dark, false takeovers before the fault 0
+  K1000 T  2  hang relay2-b, takeover peer_silent after 999.88 ms, tripped by R1, R2 standby, Q1 open at 897.75 ms, 2000 homes dark, false takeovers before the fault 0
+  K1000 T  3  hang relay2, takeover peer_silent after 999.94 ms, tripped by R1, R2 standby, Q1 open at 897.5 ms, 2000 homes dark, false takeovers before the fault 0
+  K1000 T  4  hang relay2-b, takeover peer_silent after 1000.17 ms, tripped by R1, R2 standby, Q1 open at 897.75 ms, 2000 homes dark, false takeovers before the fault 0
+  K1000 T  5  hang relay2, takeover peer_silent after 999.86 ms, tripped by R1, R2 standby, Q1 open at 897.75 ms, 2000 homes dark, false takeovers before the fault 0
+  K1000 T  6  hang relay2-b, takeover peer_silent after 1000.1 ms, tripped by R1, R2 standby, Q1 open at 897.75 ms, 2000 homes dark, false takeovers before the fault 0
+  K1000 T  7  hang relay2, takeover peer_silent after 1000.07 ms, tripped by R1, R2 standby, Q1 open at 897.5 ms, 2000 homes dark, false takeovers before the fault 0
+  K1000 T  8  hang relay2-b, takeover peer_silent after 999.72 ms, tripped by R1, R2 standby, Q1 open at 897.75 ms, 2000 homes dark, false takeovers before the fault 0
+  K1000 T  9  hang relay2, takeover peer_silent after 1000.42 ms, tripped by R1, R2 standby, Q1 open at 897.75 ms, 2000 homes dark, false takeovers before the fault 0
+  K1000 T 10  hang relay2-b, takeover peer_silent after 1000.21 ms, tripped by R1, R2 standby, Q1 open at 897.75 ms, 2000 homes dark, false takeovers before the fault 0
+  K1000 I  1  hang relay2, takeover peer_silent after 999.98 ms, tripped by R1, R2 standby, Q1 open at 585.5 ms, 2000 homes dark, false takeovers before the fault 0
+  K1000 I  2  hang relay2-b, takeover peer_silent after 1000.05 ms, tripped by R1, R2 standby, Q1 open at 585.5 ms, 2000 homes dark, false takeovers before the fault 0
+  K1000 I  3  hang relay2, takeover peer_silent after 999.41 ms, tripped by R1, R2 standby, Q1 open at 585.5 ms, 2000 homes dark, false takeovers before the fault 0
+  K1000 I  4  hang relay2-b, takeover peer_silent after 999.85 ms, tripped by R1, R2 standby, Q1 open at 585.5 ms, 2000 homes dark, false takeovers before the fault 0
+  K1000 I  5  hang relay2, takeover peer_silent after 999.64 ms, tripped by R1, R2 standby, Q1 open at 585.5 ms, 2000 homes dark, false takeovers before the fault 0
+  K1000 I  6  hang relay2-b, takeover peer_silent after 999.59 ms, tripped by R1, R2 standby, Q1 open at 585.5 ms, 2000 homes dark, false takeovers before the fault 0
+  K1000 I  7  hang relay2, takeover peer_silent after 1000.21 ms, tripped by R1, R2 standby, Q1 open at 585.5 ms, 2000 homes dark, false takeovers before the fault 0
+  K1000 I  8  hang relay2-b, takeover peer_silent after 1000.0 ms, tripped by R1, R2 standby, Q1 open at 585.5 ms, 2000 homes dark, false takeovers before the fault 0
+  K1000 I  9  hang relay2, takeover peer_silent after 1000.06 ms, tripped by R1, R2 standby, Q1 open at 585.5 ms, 2000 homes dark, false takeovers before the fault 0
+  K1000 I 10  hang relay2-b, takeover peer_silent after 999.73 ms, tripped by R1, R2 standby, Q1 open at 585.5 ms, 2000 homes dark, false takeovers before the fault 0
+  K100  T  1  hang relay2, takeover peer_silent after 100.41 ms, tripped by R2 standby, Q2 open at 300.5 ms, 1000 homes dark, false takeovers before the fault 0
+  K100  T  2  hang relay2-b, takeover peer_silent after 99.95 ms, tripped by R2 standby, Q2 open at 300.5 ms, 1000 homes dark, false takeovers before the fault 0
+  K100  T  3  hang relay2, takeover peer_silent after 100.09 ms, tripped by R2 standby, Q2 open at 300.5 ms, 1000 homes dark, false takeovers before the fault 0
+  K100  T  4  hang relay2-b, takeover peer_silent after 100.4 ms, tripped by R2 standby, Q2 open at 300.5 ms, 1000 homes dark, false takeovers before the fault 0
+  K100  T  5  hang relay2, takeover peer_silent after 99.52 ms, tripped by R2 standby, Q2 open at 300.5 ms, 1000 homes dark, false takeovers before the fault 0
+  K100  T  6  hang relay2-b, takeover peer_silent after 100.06 ms, tripped by R2 standby, Q2 open at 300.5 ms, 1000 homes dark, false takeovers before the fault 0
+  K100  T  7  hang relay2, takeover peer_silent after 99.81 ms, tripped by R2 standby, Q2 open at 300.5 ms, 1000 homes dark, false takeovers before the fault 0
+  K100  T  8  hang relay2-b, takeover peer_silent after 92.25 ms, tripped by R2 standby, Q2 open at 300.5 ms, 1000 homes dark, false takeovers before the fault 0
+  K100  T  9  hang relay2, takeover peer_silent after 99.63 ms, tripped by R2 standby, Q2 open at 300.5 ms, 1000 homes dark, false takeovers before the fault 0
+  K100  T 10  hang relay2-b, takeover peer_silent after 99.7 ms, tripped by R2 standby, Q2 open at 300.5 ms, 1000 homes dark, false takeovers before the fault 0
+  K100  I  1  hang relay2, takeover peer_silent after 74.13 ms, tripped by R2 standby, Q2 open at 97.0 ms, 1000 homes dark, false takeovers before the fault 0
+  K100  I  2  hang relay2-b, takeover peer_silent after 100.08 ms, tripped by R2 standby, Q2 open at 125.0 ms, 1000 homes dark, false takeovers before the fault 0
+  K100  I  3  hang relay2, takeover peer_silent after 99.57 ms, tripped by R2 standby, Q2 open at 129.0 ms, 1000 homes dark, false takeovers before the fault 0
+  K100  I  4  hang relay2-b, takeover peer_silent after 100.15 ms, tripped by R2 standby, Q2 open at 135.0 ms, 1000 homes dark, false takeovers before the fault 0
+  K100  I  5  hang relay2, takeover peer_silent after 100.22 ms, tripped by R2 standby, Q2 open at 131.75 ms, 1000 homes dark, false takeovers before the fault 0
+  K100  I  6  hang relay2-b, takeover peer_silent after 99.63 ms, tripped by R2 standby, Q2 open at 128.0 ms, 1000 homes dark, false takeovers before the fault 0
+  K100  I  7  hang relay2, takeover peer_silent after 99.7 ms, tripped by R2 standby, Q2 open at 134.75 ms, 1000 homes dark, false takeovers before the fault 0
+  K100  I  8  hang relay2-b, takeover peer_silent after 99.6 ms, tripped by R2 standby, Q2 open at 128.75 ms, 1000 homes dark, false takeovers before the fault 0
+  K100  I  9  hang relay2, takeover peer_silent after 99.86 ms, tripped by R2 standby, Q2 open at 125.0 ms, 1000 homes dark, false takeovers before the fault 0
+  K100  I 10  hang relay2-b, takeover peer_silent after 100.25 ms, tripped by R2 standby, Q2 open at 136.0 ms, 1000 homes dark, false takeovers before the fault 0
+  H20   T  1  hang relay2, takeover none after None ms, tripped by R2 standby, Q2 open at 300.5 ms, 1000 homes dark, false takeovers before the fault 50
+  H20   T  2  hang relay2, takeover peer_silent after 19.91 ms, tripped by R2 standby, Q2 open at 300.5 ms, 1000 homes dark, false takeovers before the fault 54
+  H20   T  3  hang relay2-b, takeover peer_silent after 19.51 ms, tripped by R2 standby, Q2 open at 300.5 ms, 1000 homes dark, false takeovers before the fault 52
+  H20   T  4  hang relay2, takeover peer_silent after 20.22 ms, tripped by R2 standby, Q2 open at 300.5 ms, 1000 homes dark, false takeovers before the fault 56
+  H20   T  5  hang relay2-b, takeover peer_silent after 19.91 ms, tripped by R2 standby, Q2 open at 300.5 ms, 1000 homes dark, false takeovers before the fault 56
+  H20   T  6  hang relay2, takeover peer_silent after 19.89 ms, tripped by R2 standby, Q2 open at 300.5 ms, 1000 homes dark, false takeovers before the fault 52
+  H20   T  7  hang relay2-b, takeover peer_silent after 19.56 ms, tripped by R2 standby, Q2 open at 300.5 ms, 1000 homes dark, false takeovers before the fault 54
+  H20   T  8  hang relay2, takeover peer_silent after 19.83 ms, tripped by R2 standby, Q2 open at 300.5 ms, 1000 homes dark, false takeovers before the fault 46
+  H20   T  9  hang relay2-b, takeover none after None ms, tripped by R2 standby, Q2 open at 300.5 ms, 1000 homes dark, false takeovers before the fault 60
+  H20   T 10  hang relay2, takeover none after None ms, tripped by R2 standby, Q2 open at 300.5 ms, 1000 homes dark, false takeovers before the fault 48
+  H20   I  1  hang relay2-b, takeover peer_silent after 19.93 ms, tripped by R2 standby, Q2 open at 54.75 ms, 1000 homes dark, false takeovers before the fault 56
+  H20   I  2  hang relay2, takeover peer_silent after 19.88 ms, tripped by R2 standby, Q2 open at 54.75 ms, 1000 homes dark, false takeovers before the fault 52
+  H20   I  3  hang relay2-b, takeover peer_silent after 20.2 ms, tripped by R2 standby, Q2 open at 54.75 ms, 1000 homes dark, false takeovers before the fault 52
+  H20   I  4  hang relay2, takeover peer_silent after 19.63 ms, tripped by R2 standby, Q2 open at 54.75 ms, 1000 homes dark, false takeovers before the fault 50
+  H20   I  5  hang relay2-b, takeover peer_silent after 20.47 ms, tripped by R2 standby, Q2 open at 55.25 ms, 1000 homes dark, false takeovers before the fault 48
+  H20   I  6  hang relay2, takeover peer_silent after 19.95 ms, tripped by R2 standby, Q2 open at 54.75 ms, 1000 homes dark, false takeovers before the fault 56
+  H20   I  7  hang relay2-b, takeover peer_silent after 19.91 ms, tripped by R2 standby, Q2 open at 54.75 ms, 1000 homes dark, false takeovers before the fault 56
+  H20   I  8  hang relay2, takeover peer_silent after 19.73 ms, tripped by R2 standby, Q2 open at 54.75 ms, 1000 homes dark, false takeovers before the fault 50
+  H20   I  9  hang relay2-b, takeover peer_silent after 19.72 ms, tripped by R2 standby, Q2 open at 54.75 ms, 1000 homes dark, false takeovers before the fault 50
+  H20   I 10  hang relay2, takeover peer_silent after 16.86 ms, tripped by R2 standby, Q2 open at 54.75 ms, 1000 homes dark, false takeovers before the fault 54
+  H50   T  1  hang relay2, takeover peer_silent after 50.11 ms, tripped by R2 standby, Q2 open at 300.5 ms, 1000 homes dark, false takeovers before the fault 0
+  H50   T  2  hang relay2-b, takeover peer_silent after 49.66 ms, tripped by R2 standby, Q2 open at 300.5 ms, 1000 homes dark, false takeovers before the fault 0
+  H50   T  3  hang relay2, takeover peer_silent after 49.75 ms, tripped by R2 standby, Q2 open at 300.5 ms, 1000 homes dark, false takeovers before the fault 0
+  H50   T  4  hang relay2-b, takeover peer_silent after 47.62 ms, tripped by R2 standby, Q2 open at 300.5 ms, 1000 homes dark, false takeovers before the fault 0
+  H50   T  5  hang relay2, takeover peer_silent after 49.58 ms, tripped by R2 standby, Q2 open at 300.5 ms, 1000 homes dark, false takeovers before the fault 0
+  H50   T  6  hang relay2-b, takeover peer_silent after 50.19 ms, tripped by R2 standby, Q2 open at 300.5 ms, 1000 homes dark, false takeovers before the fault 0
+  H50   T  7  hang relay2, takeover peer_silent after 49.56 ms, tripped by R2 standby, Q2 open at 300.5 ms, 1000 homes dark, false takeovers before the fault 0
+  H50   T  8  hang relay2-b, takeover peer_silent after 50.41 ms, tripped by R2 standby, Q2 open at 300.5 ms, 1000 homes dark, false takeovers before the fault 0
+  H50   T  9  hang relay2, takeover peer_silent after 50.36 ms, tripped by R2 standby, Q2 open at 300.5 ms, 1000 homes dark, false takeovers before the fault 0
+  H50   T 10  hang relay2-b, takeover peer_silent after 50.3 ms, tripped by R2 standby, Q2 open at 300.5 ms, 1000 homes dark, false takeovers before the fault 0
+  H50   I  1  hang relay2, takeover peer_silent after 50.25 ms, tripped by R2 standby, Q2 open at 71.0 ms, 1000 homes dark, false takeovers before the fault 0
+  H50   I  2  hang relay2-b, takeover peer_silent after 33.32 ms, tripped by R2 standby, Q2 open at 54.75 ms, 1000 homes dark, false takeovers before the fault 0
+  H50   I  3  hang relay2, takeover peer_silent after 49.6 ms, tripped by R2 standby, Q2 open at 71.75 ms, 1000 homes dark, false takeovers before the fault 0
+  H50   I  4  hang relay2-b, takeover peer_silent after 49.31 ms, tripped by R2 standby, Q2 open at 79.75 ms, 1000 homes dark, false takeovers before the fault 0
+  H50   I  5  hang relay2, takeover peer_silent after 49.63 ms, tripped by R2 standby, Q2 open at 80.25 ms, 1000 homes dark, false takeovers before the fault 0
+  H50   I  6  hang relay2-b, takeover peer_silent after 50.33 ms, tripped by R2 standby, Q2 open at 84.0 ms, 1000 homes dark, false takeovers before the fault 0
+  H50   I  7  hang relay2, takeover peer_silent after 49.67 ms, tripped by R2 standby, Q2 open at 73.25 ms, 1000 homes dark, false takeovers before the fault 0
+  H50   I  8  hang relay2-b, takeover peer_silent after 50.39 ms, tripped by R2 standby, Q2 open at 88.5 ms, 1000 homes dark, false takeovers before the fault 0
+  H50   I  9  hang relay2, takeover peer_silent after 49.24 ms, tripped by R2 standby, Q2 open at 87.0 ms, 1000 homes dark, false takeovers before the fault 0
+  H50   I 10  hang relay2-b, takeover peer_silent after 49.93 ms, tripped by R2 standby, Q2 open at 86.0 ms, 1000 homes dark, false takeovers before the fault 0

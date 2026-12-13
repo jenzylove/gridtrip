@@ -1,0 +1,8495 @@
+{
+ "generated": "2026-12-13T15:19:54+00:00",
+ "mode": "kill",
+ "target": {
+  "uname": "QNX localhost 8.0.0 2026/06/05-16:21:14EDT AWS_Graviton3_c7g.xlarge aarch64le"
+ },
+ "what": "R2's active relay killed with SIGKILL at a fault's inception, under a CPU load, per standby configuration. Plan: docs/notes/hardware.md, run 13.",
+ "timing_note": "Measured on hardware (QNX OS 8.0.5, AWS Graviton3). Fault and breaker times are model time (the plant's sample clock); act to takeover is wall clock, CLOCK_MONOTONIC of the target.",
+ "configs": {
+  "K1000": {
+   "what": "kernel death notice, hang check 1 s",
+   "GT_RELAY2_ARGS": "-H 8,1000",
+   "GT_PLANT_ARGS": "",
+   "GT_KEEP_DELAY_MS": "2000"
+  },
+  "K100": {
+   "what": "kernel death notice, hang check 100 ms",
+   "GT_RELAY2_ARGS": "-H 8,100",
+   "GT_PLANT_ARGS": "",
+   "GT_KEEP_DELAY_MS": "2000"
+  },
+  "H20": {
+   "what": "heartbeat only, 20 ms window",
+   "GT_RELAY2_ARGS": "-W0 -H 8,20",
+   "GT_PLANT_ARGS": "",
+   "GT_KEEP_DELAY_MS": "2000"
+  },
+  "H50": {
+   "what": "heartbeat only, 50 ms window",
+   "GT_RELAY2_ARGS": "-W0 -H 8,50",
+   "GT_PLANT_ARGS": "",
+   "GT_KEEP_DELAY_MS": "2000"
+  }
+ },
+ "runs": [
+  {
+   "config": "K1000",
+   "fault": "T",
+   "fault_cmd": "fault AG 0.75 0 0 perm",
+   "run": 1,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 1 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 1,
+   "active_at_load_start": "relay2",
+   "acted_on": "relay2",
+   "acted_on_pid": 2314261,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2-b",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 2314261,
+    "signal": "KILL",
+    "kill_mono_ns": 699215934800,
+    "kill_rc": 0,
+    "fault_mono_ns": 699215822507,
+    "fault_written_mono_ns": 699215895057,
+    "fault_written_to_kill_us": 39.7,
+    "detect_mono_ns": 699215992187,
+    "goose_mono_ns": 699216043175,
+    "kill_to_detect_us": 57.4,
+    "kill_to_goose_us": 108.4,
+    "reason": "peer_died"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_died",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 0.06,
+   "act_to_first_goose_ms": 0.11,
+   "trips": {
+    "R2 standby": {
+     "element": "51",
+     "phase": "A",
+     "i_a": 1058.8,
+     "operate_ms": 260.25,
+     "t_trip_ns": 28280250000,
+     "t_fault_ns": 28020000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 300.5
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 2768917,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 1000,
+     "death_notice": 1
+    },
+    "relay2-b": {
+     "pid": 2326552,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 123,
+     "hb_ms": 1000,
+     "death_notice": 1
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 300.5
+  },
+  {
+   "config": "K1000",
+   "fault": "T",
+   "fault_cmd": "fault AG 0.75 0 0 perm",
+   "run": 2,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 0 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 0,
+   "active_at_load_start": "relay2-b",
+   "acted_on": "relay2-b",
+   "acted_on_pid": 2326552,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 2326552,
+    "signal": "KILL",
+    "kill_mono_ns": 720063764181,
+    "kill_rc": 0,
+    "fault_mono_ns": 720063723116,
+    "fault_written_mono_ns": 720063754161,
+    "fault_written_to_kill_us": 10.0,
+    "detect_mono_ns": 720067033022,
+    "goose_mono_ns": 720067097605,
+    "kill_to_detect_us": 3268.8,
+    "kill_to_goose_us": 3333.4,
+    "reason": "peer_died"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_died",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 3.27,
+   "act_to_first_goose_ms": 3.33,
+   "trips": {
+    "R2 standby": {
+     "element": "51",
+     "phase": "A",
+     "i_a": 1058.7,
+     "operate_ms": 260.25,
+     "t_trip_ns": 19140250000,
+     "t_fault_ns": 18880000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 300.5
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 2768917,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 121,
+     "hb_ms": 1000,
+     "death_notice": 1
+    },
+    "relay2-b": {
+     "pid": 3264534,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 1000,
+     "death_notice": 1
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 300.5
+  },
+  {
+   "config": "K1000",
+   "fault": "T",
+   "fault_cmd": "fault AG 0.75 0 0 perm",
+   "run": 3,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 1 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 1,
+   "active_at_load_start": "relay2",
+   "acted_on": "relay2",
+   "acted_on_pid": 2768917,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2-b",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 2768917,
+    "signal": "KILL",
+    "kill_mono_ns": 741064076625,
+    "kill_rc": 0,
+    "fault_mono_ns": 741064036182,
+    "fault_written_mono_ns": 741064066941,
+    "fault_written_to_kill_us": 9.7,
+    "detect_mono_ns": 741064129520,
+    "goose_mono_ns": 741064206582,
+    "kill_to_detect_us": 52.9,
+    "kill_to_goose_us": 130.0,
+    "reason": "peer_died"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_died",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 0.05,
+   "act_to_first_goose_ms": 0.13,
+   "trips": {
+    "R2 standby": {
+     "element": "51",
+     "phase": "A",
+     "i_a": 1058.7,
+     "operate_ms": 260.25,
+     "t_trip_ns": 20140250000,
+     "t_fault_ns": 19880000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 300.5
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 3760149,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 1000,
+     "death_notice": 1
+    },
+    "relay2-b": {
+     "pid": 3264534,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 122,
+     "hb_ms": 1000,
+     "death_notice": 1
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 300.5
+  },
+  {
+   "config": "K1000",
+   "fault": "T",
+   "fault_cmd": "fault AG 0.75 0 0 perm",
+   "run": 4,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 0 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 0,
+   "active_at_load_start": "relay2-b",
+   "acted_on": "relay2-b",
+   "acted_on_pid": 3264534,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 3264534,
+    "signal": "KILL",
+    "kill_mono_ns": 762256426713,
+    "kill_rc": 0,
+    "fault_mono_ns": 762256391990,
+    "fault_written_mono_ns": 762256417292,
+    "fault_written_to_kill_us": 9.4,
+    "detect_mono_ns": 762256466829,
+    "goose_mono_ns": 762256519043,
+    "kill_to_detect_us": 40.1,
+    "kill_to_goose_us": 92.3,
+    "reason": "peer_died"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_died",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 0.04,
+   "act_to_first_goose_ms": 0.09,
+   "trips": {
+    "R2 standby": {
+     "element": "51",
+     "phase": "A",
+     "i_a": 1058.7,
+     "operate_ms": 260.25,
+     "t_trip_ns": 20320250000,
+     "t_fault_ns": 20060000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 300.5
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 3760149,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 122,
+     "hb_ms": 1000,
+     "death_notice": 1
+    },
+    "relay2-b": {
+     "pid": 4255766,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 1000,
+     "death_notice": 1
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 300.5
+  },
+  {
+   "config": "K1000",
+   "fault": "T",
+   "fault_cmd": "fault AG 0.75 0 0 perm",
+   "run": 5,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 1 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 1,
+   "active_at_load_start": "relay2",
+   "acted_on": "relay2",
+   "acted_on_pid": 3760149,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2-b",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 3760149,
+    "signal": "KILL",
+    "kill_mono_ns": 783216324325,
+    "kill_rc": 0,
+    "fault_mono_ns": 783216294503,
+    "fault_written_mono_ns": 783216318013,
+    "fault_written_to_kill_us": 6.3,
+    "detect_mono_ns": 783216362230,
+    "goose_mono_ns": 783216423048,
+    "kill_to_detect_us": 37.9,
+    "kill_to_goose_us": 98.7,
+    "reason": "peer_died"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_died",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 0.04,
+   "act_to_first_goose_ms": 0.1,
+   "trips": {
+    "R2 standby": {
+     "element": "51",
+     "phase": "A",
+     "i_a": 1058.7,
+     "operate_ms": 260.25,
+     "t_trip_ns": 19280250000,
+     "t_fault_ns": 19020000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 300.5
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 4751381,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 1000,
+     "death_notice": 1
+    },
+    "relay2-b": {
+     "pid": 4255766,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 121,
+     "hb_ms": 1000,
+     "death_notice": 1
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 300.5
+  },
+  {
+   "config": "K1000",
+   "fault": "T",
+   "fault_cmd": "fault AG 0.75 0 0 perm",
+   "run": 6,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 0 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 0,
+   "active_at_load_start": "relay2-b",
+   "acted_on": "relay2-b",
+   "acted_on_pid": 4255766,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 4255766,
+    "signal": "KILL",
+    "kill_mono_ns": 804784690271,
+    "kill_rc": 0,
+    "fault_mono_ns": 804784649675,
+    "fault_written_mono_ns": 804784682265,
+    "fault_written_to_kill_us": 8.0,
+    "detect_mono_ns": 804784747920,
+    "goose_mono_ns": 804784806576,
+    "kill_to_detect_us": 57.6,
+    "kill_to_goose_us": 116.3,
+    "reason": "peer_died"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_died",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 0.06,
+   "act_to_first_goose_ms": 0.12,
+   "trips": {
+    "R2 standby": {
+     "element": "51",
+     "phase": "A",
+     "i_a": 1058.7,
+     "operate_ms": 260.25,
+     "t_trip_ns": 19860250000,
+     "t_fault_ns": 19600000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 300.5
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 4751381,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 122,
+     "hb_ms": 1000,
+     "death_notice": 1
+    },
+    "relay2-b": {
+     "pid": 5279766,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 1000,
+     "death_notice": 1
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 300.5
+  },
+  {
+   "config": "K1000",
+   "fault": "T",
+   "fault_cmd": "fault AG 0.75 0 0 perm",
+   "run": 7,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 1 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 1,
+   "active_at_load_start": "relay2",
+   "acted_on": "relay2",
+   "acted_on_pid": 4751381,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2-b",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 4751381,
+    "signal": "KILL",
+    "kill_mono_ns": 830513464695,
+    "kill_rc": 0,
+    "fault_mono_ns": 830513433773,
+    "fault_written_mono_ns": 830513458330,
+    "fault_written_to_kill_us": 6.4,
+    "detect_mono_ns": 830513504467,
+    "goose_mono_ns": 830513552684,
+    "kill_to_detect_us": 39.8,
+    "kill_to_goose_us": 88.0,
+    "reason": "peer_died"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_died",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 0.04,
+   "act_to_first_goose_ms": 0.09,
+   "trips": {
+    "R2 standby": {
+     "element": "51",
+     "phase": "A",
+     "i_a": 1058.7,
+     "operate_ms": 260.25,
+     "t_trip_ns": 24580250000,
+     "t_fault_ns": 24320000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 300.5
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 5775381,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 1000,
+     "death_notice": 1
+    },
+    "relay2-b": {
+     "pid": 5279766,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 122,
+     "hb_ms": 1000,
+     "death_notice": 1
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 300.5
+  },
+  {
+   "config": "K1000",
+   "fault": "T",
+   "fault_cmd": "fault AG 0.75 0 0 perm",
+   "run": 8,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 0 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 0,
+   "active_at_load_start": "relay2-b",
+   "acted_on": "relay2-b",
+   "acted_on_pid": 5279766,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 5279766,
+    "signal": "KILL",
+    "kill_mono_ns": 859059519023,
+    "kill_rc": 0,
+    "fault_mono_ns": 859059488458,
+    "fault_written_mono_ns": 859059512811,
+    "fault_written_to_kill_us": 6.2,
+    "detect_mono_ns": 859059557570,
+    "goose_mono_ns": 859059621124,
+    "kill_to_detect_us": 38.5,
+    "kill_to_goose_us": 102.1,
+    "reason": "peer_died"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_died",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 0.04,
+   "act_to_first_goose_ms": 0.1,
+   "trips": {
+    "R2 standby": {
+     "element": "51",
+     "phase": "A",
+     "i_a": 1058.7,
+     "operate_ms": 260.25,
+     "t_trip_ns": 27120250000,
+     "t_fault_ns": 26860000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 300.5
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 5775381,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 122,
+     "hb_ms": 1000,
+     "death_notice": 1
+    },
+    "relay2-b": {
+     "pid": 6270998,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 1000,
+     "death_notice": 1
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 300.5
+  },
+  {
+   "config": "K1000",
+   "fault": "T",
+   "fault_cmd": "fault AG 0.75 0 0 perm",
+   "run": 9,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 1 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 1,
+   "active_at_load_start": "relay2",
+   "acted_on": "relay2",
+   "acted_on_pid": 5775381,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2-b",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 5775381,
+    "signal": "KILL",
+    "kill_mono_ns": 882865563005,
+    "kill_rc": 0,
+    "fault_mono_ns": 882865532499,
+    "fault_written_mono_ns": 882865556699,
+    "fault_written_to_kill_us": 6.3,
+    "detect_mono_ns": 882865601094,
+    "goose_mono_ns": 882865652372,
+    "kill_to_detect_us": 38.1,
+    "kill_to_goose_us": 89.4,
+    "reason": "peer_died"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_died",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 0.04,
+   "act_to_first_goose_ms": 0.09,
+   "trips": {
+    "R2 standby": {
+     "element": "51",
+     "phase": "A",
+     "i_a": 1058.8,
+     "operate_ms": 260.25,
+     "t_trip_ns": 22940250000,
+     "t_fault_ns": 22680000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 300.5
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 6766613,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 1000,
+     "death_notice": 1
+    },
+    "relay2-b": {
+     "pid": 6270998,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 122,
+     "hb_ms": 1000,
+     "death_notice": 1
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 300.5
+  },
+  {
+   "config": "K1000",
+   "fault": "T",
+   "fault_cmd": "fault AG 0.75 0 0 perm",
+   "run": 10,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 0 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 0,
+   "active_at_load_start": "relay2-b",
+   "acted_on": "relay2-b",
+   "acted_on_pid": 6270998,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 6270998,
+    "signal": "KILL",
+    "kill_mono_ns": 906578240515,
+    "kill_rc": 0,
+    "fault_mono_ns": 906578209847,
+    "fault_written_mono_ns": 906578234531,
+    "fault_written_to_kill_us": 6.0,
+    "detect_mono_ns": 906578279267,
+    "goose_mono_ns": 906578331282,
+    "kill_to_detect_us": 38.8,
+    "kill_to_goose_us": 90.8,
+    "reason": "peer_died"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_died",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 0.04,
+   "act_to_first_goose_ms": 0.09,
+   "trips": {
+    "R2 standby": {
+     "element": "51",
+     "phase": "A",
+     "i_a": 1058.7,
+     "operate_ms": 260.25,
+     "t_trip_ns": 22640250000,
+     "t_fault_ns": 22380000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 300.5
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 6766613,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 122,
+     "hb_ms": 1000,
+     "death_notice": 1
+    },
+    "relay2-b": {
+     "pid": 7262230,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 1000,
+     "death_notice": 1
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 300.5
+  },
+  {
+   "config": "K1000",
+   "fault": "I",
+   "fault_cmd": "fault 3PH 0.6 0 0 perm",
+   "run": 1,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 1 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 1,
+   "active_at_load_start": "relay2",
+   "acted_on": "relay2",
+   "acted_on_pid": 6766613,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2-b",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 6766613,
+    "signal": "KILL",
+    "kill_mono_ns": 930138298690,
+    "kill_rc": 0,
+    "fault_mono_ns": 930138255736,
+    "fault_written_mono_ns": 930138289794,
+    "fault_written_to_kill_us": 8.9,
+    "detect_mono_ns": 930138332580,
+    "goose_mono_ns": 930138386874,
+    "kill_to_detect_us": 33.9,
+    "kill_to_goose_us": 88.2,
+    "reason": "peer_died"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_died",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 0.03,
+   "act_to_first_goose_ms": 0.09,
+   "trips": {
+    "R2 standby": {
+     "element": "50",
+     "phase": "B",
+     "i_a": 1541.0,
+     "operate_ms": 14.5,
+     "t_trip_ns": 21954500000,
+     "t_fault_ns": 21940000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 54.75
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 7757845,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 1000,
+     "death_notice": 1
+    },
+    "relay2-b": {
+     "pid": 7262230,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 121,
+     "hb_ms": 1000,
+     "death_notice": 1
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 54.75
+  },
+  {
+   "config": "K1000",
+   "fault": "I",
+   "fault_cmd": "fault 3PH 0.6 0 0 perm",
+   "run": 2,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 0 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 0,
+   "active_at_load_start": "relay2-b",
+   "acted_on": "relay2-b",
+   "acted_on_pid": 7262230,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 7262230,
+    "signal": "KILL",
+    "kill_mono_ns": 953314437657,
+    "kill_rc": 0,
+    "fault_mono_ns": 953314345399,
+    "fault_written_mono_ns": 953314406693,
+    "fault_written_to_kill_us": 31.0,
+    "detect_mono_ns": 953314480760,
+    "goose_mono_ns": 953314524140,
+    "kill_to_detect_us": 43.1,
+    "kill_to_goose_us": 86.5,
+    "reason": "peer_died"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_died",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 0.04,
+   "act_to_first_goose_ms": 0.09,
+   "trips": {
+    "R2 standby": {
+     "element": "50",
+     "phase": "B",
+     "i_a": 1540.9,
+     "operate_ms": 14.5,
+     "t_trip_ns": 22134500000,
+     "t_fault_ns": 22120000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 54.75
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 7757845,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 122,
+     "hb_ms": 1000,
+     "death_notice": 1
+    },
+    "relay2-b": {
+     "pid": 8253462,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 1000,
+     "death_notice": 1
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 54.75
+  },
+  {
+   "config": "K1000",
+   "fault": "I",
+   "fault_cmd": "fault 3PH 0.6 0 0 perm",
+   "run": 3,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 1 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 1,
+   "active_at_load_start": "relay2",
+   "acted_on": "relay2",
+   "acted_on_pid": 7757845,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2-b",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 7757845,
+    "signal": "KILL",
+    "kill_mono_ns": 976450718424,
+    "kill_rc": 0,
+    "fault_mono_ns": 976450680806,
+    "fault_written_mono_ns": 976450709916,
+    "fault_written_to_kill_us": 8.5,
+    "detect_mono_ns": 976450746048,
+    "goose_mono_ns": 976450798942,
+    "kill_to_detect_us": 27.6,
+    "kill_to_goose_us": 80.5,
+    "reason": "peer_died"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_died",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 0.03,
+   "act_to_first_goose_ms": 0.08,
+   "trips": {
+    "R2 standby": {
+     "element": "50",
+     "phase": "B",
+     "i_a": 1540.9,
+     "operate_ms": 14.5,
+     "t_trip_ns": 21274500000,
+     "t_fault_ns": 21260000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 54.75
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 8749077,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 1000,
+     "death_notice": 1
+    },
+    "relay2-b": {
+     "pid": 8253462,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 120,
+     "hb_ms": 1000,
+     "death_notice": 1
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 54.75
+  },
+  {
+   "config": "K1000",
+   "fault": "I",
+   "fault_cmd": "fault 3PH 0.6 0 0 perm",
+   "run": 4,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 0 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 0,
+   "active_at_load_start": "relay2-b",
+   "acted_on": "relay2-b",
+   "acted_on_pid": 8253462,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 8253462,
+    "signal": "KILL",
+    "kill_mono_ns": 999162307865,
+    "kill_rc": 0,
+    "fault_mono_ns": 999162275108,
+    "fault_written_mono_ns": 999162300473,
+    "fault_written_to_kill_us": 7.4,
+    "detect_mono_ns": 999185031477,
+    "goose_mono_ns": 999185085581,
+    "kill_to_detect_us": 22723.6,
+    "kill_to_goose_us": 22777.7,
+    "reason": "peer_died"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_died",
+    "after_the_act": true,
+    "trip_in_first_goose": 1,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 22.72,
+   "act_to_first_goose_ms": 22.78,
+   "trips": {
+    "R2 standby": {
+     "element": "50",
+     "phase": "B",
+     "i_a": 1540.9,
+     "operate_ms": 14.5,
+     "t_trip_ns": 20974500000,
+     "t_fault_ns": 20960000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 62.75
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 8749077,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 122,
+     "hb_ms": 1000,
+     "death_notice": 1
+    },
+    "relay2-b": {
+     "pid": 9244694,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 1000,
+     "death_notice": 1
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 62.75
+  },
+  {
+   "config": "K1000",
+   "fault": "I",
+   "fault_cmd": "fault 3PH 0.6 0 0 perm",
+   "run": 5,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 1 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 1,
+   "active_at_load_start": "relay2",
+   "acted_on": "relay2",
+   "acted_on_pid": 8749077,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2-b",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 8749077,
+    "signal": "KILL",
+    "kill_mono_ns": 1033404292800,
+    "kill_rc": 0,
+    "fault_mono_ns": 1033404249774,
+    "fault_written_mono_ns": 1033404282662,
+    "fault_written_to_kill_us": 10.1,
+    "detect_mono_ns": 1033404327797,
+    "goose_mono_ns": 1033404395406,
+    "kill_to_detect_us": 35.0,
+    "kill_to_goose_us": 102.6,
+    "reason": "peer_died"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_died",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 0.04,
+   "act_to_first_goose_ms": 0.1,
+   "trips": {
+    "R2 standby": {
+     "element": "50",
+     "phase": "B",
+     "i_a": 1540.9,
+     "operate_ms": 14.5,
+     "t_trip_ns": 32234500000,
+     "t_fault_ns": 32220000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 54.75
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 9740309,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 1000,
+     "death_notice": 1
+    },
+    "relay2-b": {
+     "pid": 9244694,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 121,
+     "hb_ms": 1000,
+     "death_notice": 1
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 54.75
+  },
+  {
+   "config": "K1000",
+   "fault": "I",
+   "fault_cmd": "fault 3PH 0.6 0 0 perm",
+   "run": 6,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 0 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 0,
+   "active_at_load_start": "relay2-b",
+   "acted_on": "relay2-b",
+   "acted_on_pid": 9244694,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 9244694,
+    "signal": "KILL",
+    "kill_mono_ns": 1061077063097,
+    "kill_rc": 0,
+    "fault_mono_ns": 1061077029171,
+    "fault_written_mono_ns": 1061077056380,
+    "fault_written_to_kill_us": 6.7,
+    "detect_mono_ns": 1061077101077,
+    "goose_mono_ns": 1061077171788,
+    "kill_to_detect_us": 38.0,
+    "kill_to_goose_us": 108.7,
+    "reason": "peer_died"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_died",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 0.04,
+   "act_to_first_goose_ms": 0.11,
+   "trips": {
+    "R2 standby": {
+     "element": "50",
+     "phase": "B",
+     "i_a": 1540.9,
+     "operate_ms": 14.5,
+     "t_trip_ns": 25894500000,
+     "t_fault_ns": 25880000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 54.75
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 9740309,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 122,
+     "hb_ms": 1000,
+     "death_notice": 1
+    },
+    "relay2-b": {
+     "pid": 10235926,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 1000,
+     "death_notice": 1
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 54.75
+  },
+  {
+   "config": "K1000",
+   "fault": "I",
+   "fault_cmd": "fault 3PH 0.6 0 0 perm",
+   "run": 7,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 1 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 1,
+   "active_at_load_start": "relay2",
+   "acted_on": "relay2",
+   "acted_on_pid": 9740309,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2-b",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 9740309,
+    "signal": "KILL",
+    "kill_mono_ns": 1094271997562,
+    "kill_rc": 0,
+    "fault_mono_ns": 1094271965917,
+    "fault_written_mono_ns": 1094271991530,
+    "fault_written_to_kill_us": 6.0,
+    "detect_mono_ns": 1094272049692,
+    "goose_mono_ns": 1094272094848,
+    "kill_to_detect_us": 52.1,
+    "kill_to_goose_us": 97.3,
+    "reason": "peer_died"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_died",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 0.05,
+   "act_to_first_goose_ms": 0.1,
+   "trips": {
+    "R2 standby": {
+     "element": "50",
+     "phase": "B",
+     "i_a": 1541.0,
+     "operate_ms": 14.5,
+     "t_trip_ns": 32094500000,
+     "t_fault_ns": 32080000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 54.75
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 10731541,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 1000,
+     "death_notice": 1
+    },
+    "relay2-b": {
+     "pid": 10235926,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 121,
+     "hb_ms": 1000,
+     "death_notice": 1
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 54.75
+  },
+  {
+   "config": "K1000",
+   "fault": "I",
+   "fault_cmd": "fault 3PH 0.6 0 0 perm",
+   "run": 8,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 0 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 0,
+   "active_at_load_start": "relay2-b",
+   "acted_on": "relay2-b",
+   "acted_on_pid": 10235926,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 10235926,
+    "signal": "KILL",
+    "kill_mono_ns": 1120676178350,
+    "kill_rc": 0,
+    "fault_mono_ns": 1120676145943,
+    "fault_written_mono_ns": 1120676171905,
+    "fault_written_to_kill_us": 6.4,
+    "detect_mono_ns": 1120699028078,
+    "goose_mono_ns": 1120699081781,
+    "kill_to_detect_us": 22849.7,
+    "kill_to_goose_us": 22903.4,
+    "reason": "peer_died"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_died",
+    "after_the_act": true,
+    "trip_in_first_goose": 1,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 22.85,
+   "act_to_first_goose_ms": 22.9,
+   "trips": {
+    "R2 standby": {
+     "element": "50",
+     "phase": "B",
+     "i_a": 1540.9,
+     "operate_ms": 14.5,
+     "t_trip_ns": 24494500000,
+     "t_fault_ns": 24480000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 56.75
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 10731541,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 122,
+     "hb_ms": 1000,
+     "death_notice": 1
+    },
+    "relay2-b": {
+     "pid": 11227158,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 1000,
+     "death_notice": 1
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 56.75
+  },
+  {
+   "config": "K1000",
+   "fault": "I",
+   "fault_cmd": "fault 3PH 0.6 0 0 perm",
+   "run": 9,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 1 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 1,
+   "active_at_load_start": "relay2",
+   "acted_on": "relay2",
+   "acted_on_pid": 10731541,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2-b",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 10731541,
+    "signal": "KILL",
+    "kill_mono_ns": 1144277578109,
+    "kill_rc": 0,
+    "fault_mono_ns": 1144277534560,
+    "fault_written_mono_ns": 1144277568222,
+    "fault_written_to_kill_us": 9.9,
+    "detect_mono_ns": 1144277611861,
+    "goose_mono_ns": 1144277678428,
+    "kill_to_detect_us": 33.8,
+    "kill_to_goose_us": 100.3,
+    "reason": "peer_died"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_died",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 0.03,
+   "act_to_first_goose_ms": 0.1,
+   "trips": {
+    "R2 standby": {
+     "element": "50",
+     "phase": "B",
+     "i_a": 1541.0,
+     "operate_ms": 14.5,
+     "t_trip_ns": 22094500000,
+     "t_fault_ns": 22080000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 54.75
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 11722773,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 1000,
+     "death_notice": 1
+    },
+    "relay2-b": {
+     "pid": 11227158,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 121,
+     "hb_ms": 1000,
+     "death_notice": 1
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 54.75
+  },
+  {
+   "config": "K1000",
+   "fault": "I",
+   "fault_cmd": "fault 3PH 0.6 0 0 perm",
+   "run": 10,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 0 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 0,
+   "active_at_load_start": "relay2-b",
+   "acted_on": "relay2-b",
+   "acted_on_pid": 11227158,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 11227158,
+    "signal": "KILL",
+    "kill_mono_ns": 1169148973666,
+    "kill_rc": 0,
+    "fault_mono_ns": 1169148939156,
+    "fault_written_mono_ns": 1169148966230,
+    "fault_written_to_kill_us": 7.4,
+    "detect_mono_ns": 1169149023587,
+    "goose_mono_ns": 1169149077329,
+    "kill_to_detect_us": 49.9,
+    "kill_to_goose_us": 103.7,
+    "reason": "peer_died"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_died",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 0.05,
+   "act_to_first_goose_ms": 0.1,
+   "trips": {
+    "R2 standby": {
+     "element": "50",
+     "phase": "B",
+     "i_a": 1541.0,
+     "operate_ms": 14.5,
+     "t_trip_ns": 22974500000,
+     "t_fault_ns": 22960000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 54.75
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 11722773,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 121,
+     "hb_ms": 1000,
+     "death_notice": 1
+    },
+    "relay2-b": {
+     "pid": 12218390,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 1000,
+     "death_notice": 1
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 54.75
+  },
+  {
+   "config": "K100",
+   "fault": "T",
+   "fault_cmd": "fault AG 0.75 0 0 perm",
+   "run": 1,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 1 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 1,
+   "active_at_load_start": "relay2",
+   "acted_on": "relay2",
+   "acted_on_pid": 12529685,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2-b",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 12529685,
+    "signal": "KILL",
+    "kill_mono_ns": 1206953651743,
+    "kill_rc": 0,
+    "fault_mono_ns": 1206953621609,
+    "fault_written_mono_ns": 1206953645581,
+    "fault_written_to_kill_us": 6.2,
+    "detect_mono_ns": 1206953690961,
+    "goose_mono_ns": 1206953761416,
+    "kill_to_detect_us": 39.2,
+    "kill_to_goose_us": 109.7,
+    "reason": "peer_died"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_died",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 0.04,
+   "act_to_first_goose_ms": 0.11,
+   "trips": {
+    "R2 standby": {
+     "element": "51",
+     "phase": "A",
+     "i_a": 1058.7,
+     "operate_ms": 260.25,
+     "t_trip_ns": 30880250000,
+     "t_fault_ns": 30620000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 300.5
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 12967957,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 100,
+     "death_notice": 1
+    },
+    "relay2-b": {
+     "pid": 12541975,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 123,
+     "hb_ms": 100,
+     "death_notice": 1
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 300.5
+  },
+  {
+   "config": "K100",
+   "fault": "T",
+   "fault_cmd": "fault AG 0.75 0 0 perm",
+   "run": 2,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 0 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 0,
+   "active_at_load_start": "relay2-b",
+   "acted_on": "relay2-b",
+   "acted_on_pid": 12541975,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 12541975,
+    "signal": "KILL",
+    "kill_mono_ns": 1246312359700,
+    "kill_rc": 0,
+    "fault_mono_ns": 1246312318032,
+    "fault_written_mono_ns": 1246312349419,
+    "fault_written_to_kill_us": 10.3,
+    "detect_mono_ns": 1246324033227,
+    "goose_mono_ns": 1246324085048,
+    "kill_to_detect_us": 11673.5,
+    "kill_to_goose_us": 11725.3,
+    "reason": "peer_died"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_died",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 11.67,
+   "act_to_first_goose_ms": 11.73,
+   "trips": {
+    "R2 standby": {
+     "element": "51",
+     "phase": "A",
+     "i_a": 1058.7,
+     "operate_ms": 260.25,
+     "t_trip_ns": 38240250000,
+     "t_fault_ns": 37980000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 300.5
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 12967957,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 121,
+     "hb_ms": 100,
+     "death_notice": 1
+    },
+    "relay2-b": {
+     "pid": 13479959,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 100,
+     "death_notice": 1
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 300.5
+  },
+  {
+   "config": "K100",
+   "fault": "T",
+   "fault_cmd": "fault AG 0.75 0 0 perm",
+   "run": 3,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 1 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 1,
+   "active_at_load_start": "relay2",
+   "acted_on": "relay2",
+   "acted_on_pid": 12967957,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2-b",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 12967957,
+    "signal": "KILL",
+    "kill_mono_ns": 1272983187276,
+    "kill_rc": 0,
+    "fault_mono_ns": 1272983131813,
+    "fault_written_mono_ns": 1272983161730,
+    "fault_written_to_kill_us": 25.5,
+    "detect_mono_ns": 1272983263814,
+    "goose_mono_ns": 1272983309662,
+    "kill_to_detect_us": 76.5,
+    "kill_to_goose_us": 122.4,
+    "reason": "peer_died"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_died",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 0.08,
+   "act_to_first_goose_ms": 0.12,
+   "trips": {
+    "R2 standby": {
+     "element": "51",
+     "phase": "A",
+     "i_a": 1058.8,
+     "operate_ms": 260.25,
+     "t_trip_ns": 24900250000,
+     "t_fault_ns": 24640000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 300.5
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 13975573,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 100,
+     "death_notice": 1
+    },
+    "relay2-b": {
+     "pid": 13479959,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 121,
+     "hb_ms": 100,
+     "death_notice": 1
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 300.5
+  },
+  {
+   "config": "K100",
+   "fault": "T",
+   "fault_cmd": "fault AG 0.75 0 0 perm",
+   "run": 4,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 0 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 0,
+   "active_at_load_start": "relay2-b",
+   "acted_on": "relay2-b",
+   "acted_on_pid": 13479959,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 13479959,
+    "signal": "KILL",
+    "kill_mono_ns": 1302154616300,
+    "kill_rc": 0,
+    "fault_mono_ns": 1302154584070,
+    "fault_written_mono_ns": 1302154608351,
+    "fault_written_to_kill_us": 7.9,
+    "detect_mono_ns": 1302154659342,
+    "goose_mono_ns": 1302154743928,
+    "kill_to_detect_us": 43.0,
+    "kill_to_goose_us": 127.6,
+    "reason": "peer_died"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_died",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 0.04,
+   "act_to_first_goose_ms": 0.13,
+   "trips": {
+    "R2 standby": {
+     "element": "51",
+     "phase": "A",
+     "i_a": 1058.7,
+     "operate_ms": 260.25,
+     "t_trip_ns": 28080250000,
+     "t_fault_ns": 27820000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 300.5
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 13975573,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 121,
+     "hb_ms": 100,
+     "death_notice": 1
+    },
+    "relay2-b": {
+     "pid": 14471191,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 100,
+     "death_notice": 1
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 300.5
+  },
+  {
+   "config": "K100",
+   "fault": "T",
+   "fault_cmd": "fault AG 0.75 0 0 perm",
+   "run": 5,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 1 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 1,
+   "active_at_load_start": "relay2",
+   "acted_on": "relay2",
+   "acted_on_pid": 13975573,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2-b",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 13975573,
+    "signal": "KILL",
+    "kill_mono_ns": 1325245666470,
+    "kill_rc": 0,
+    "fault_mono_ns": 1325245628448,
+    "fault_written_mono_ns": 1325245658403,
+    "fault_written_to_kill_us": 8.1,
+    "detect_mono_ns": 1325245763417,
+    "goose_mono_ns": 1325245829788,
+    "kill_to_detect_us": 96.9,
+    "kill_to_goose_us": 163.3,
+    "reason": "peer_died"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_died",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 0.1,
+   "act_to_first_goose_ms": 0.16,
+   "trips": {
+    "R2 standby": {
+     "element": "51",
+     "phase": "A",
+     "i_a": 1058.7,
+     "operate_ms": 260.25,
+     "t_trip_ns": 22160250000,
+     "t_fault_ns": 21900000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 300.5
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 14966805,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 100,
+     "death_notice": 1
+    },
+    "relay2-b": {
+     "pid": 14471191,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 121,
+     "hb_ms": 100,
+     "death_notice": 1
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 300.5
+  },
+  {
+   "config": "K100",
+   "fault": "T",
+   "fault_cmd": "fault AG 0.75 0 0 perm",
+   "run": 6,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 0 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 0,
+   "active_at_load_start": "relay2-b",
+   "acted_on": "relay2-b",
+   "acted_on_pid": 14471191,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 14471191,
+    "signal": "KILL",
+    "kill_mono_ns": 1346664816975,
+    "kill_rc": 0,
+    "fault_mono_ns": 1346664778125,
+    "fault_written_mono_ns": 1346664808870,
+    "fault_written_to_kill_us": 8.1,
+    "detect_mono_ns": 1346664854371,
+    "goose_mono_ns": 1346664918150,
+    "kill_to_detect_us": 37.4,
+    "kill_to_goose_us": 101.2,
+    "reason": "peer_died"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_died",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 0.04,
+   "act_to_first_goose_ms": 0.1,
+   "trips": {
+    "R2 standby": {
+     "element": "51",
+     "phase": "A",
+     "i_a": 1058.7,
+     "operate_ms": 260.25,
+     "t_trip_ns": 20580250000,
+     "t_fault_ns": 20320000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 300.5
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 14966805,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 122,
+     "hb_ms": 100,
+     "death_notice": 1
+    },
+    "relay2-b": {
+     "pid": 15462423,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 100,
+     "death_notice": 1
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 300.5
+  },
+  {
+   "config": "K100",
+   "fault": "T",
+   "fault_cmd": "fault AG 0.75 0 0 perm",
+   "run": 7,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 1 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 1,
+   "active_at_load_start": "relay2",
+   "acted_on": "relay2",
+   "acted_on_pid": 14966805,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2-b",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 14966805,
+    "signal": "KILL",
+    "kill_mono_ns": 1368869614072,
+    "kill_rc": 0,
+    "fault_mono_ns": 1368869570995,
+    "fault_written_mono_ns": 1368869603768,
+    "fault_written_to_kill_us": 10.3,
+    "detect_mono_ns": 1368869659974,
+    "goose_mono_ns": 1368869734114,
+    "kill_to_detect_us": 45.9,
+    "kill_to_goose_us": 120.0,
+    "reason": "peer_died"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_died",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 0.05,
+   "act_to_first_goose_ms": 0.12,
+   "trips": {
+    "R2 standby": {
+     "element": "51",
+     "phase": "A",
+     "i_a": 1058.7,
+     "operate_ms": 260.25,
+     "t_trip_ns": 20780250000,
+     "t_fault_ns": 20520000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 300.5
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 15958037,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 100,
+     "death_notice": 1
+    },
+    "relay2-b": {
+     "pid": 15462423,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 120,
+     "hb_ms": 100,
+     "death_notice": 1
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 300.5
+  },
+  {
+   "config": "K100",
+   "fault": "T",
+   "fault_cmd": "fault AG 0.75 0 0 perm",
+   "run": 8,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 0 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 0,
+   "active_at_load_start": "relay2-b",
+   "acted_on": "relay2-b",
+   "acted_on_pid": 15462423,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 15462423,
+    "signal": "KILL",
+    "kill_mono_ns": 1391041612187,
+    "kill_rc": 0,
+    "fault_mono_ns": 1391041573245,
+    "fault_written_mono_ns": 1391041603298,
+    "fault_written_to_kill_us": 8.9,
+    "detect_mono_ns": 1391041665522,
+    "goose_mono_ns": 1391041743970,
+    "kill_to_detect_us": 53.3,
+    "kill_to_goose_us": 131.8,
+    "reason": "peer_died"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_died",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 0.05,
+   "act_to_first_goose_ms": 0.13,
+   "trips": {
+    "R2 standby": {
+     "element": "51",
+     "phase": "A",
+     "i_a": 1058.7,
+     "operate_ms": 260.25,
+     "t_trip_ns": 20960250000,
+     "t_fault_ns": 20700000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 300.5
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 15958037,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 121,
+     "hb_ms": 100,
+     "death_notice": 1
+    },
+    "relay2-b": {
+     "pid": 16453655,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 100,
+     "death_notice": 1
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 300.5
+  },
+  {
+   "config": "K100",
+   "fault": "T",
+   "fault_cmd": "fault AG 0.75 0 0 perm",
+   "run": 9,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 1 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 1,
+   "active_at_load_start": "relay2",
+   "acted_on": "relay2",
+   "acted_on_pid": 15958037,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2-b",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 15958037,
+    "signal": "KILL",
+    "kill_mono_ns": 1413078923703,
+    "kill_rc": 0,
+    "fault_mono_ns": 1413078874983,
+    "fault_written_mono_ns": 1413078905585,
+    "fault_written_to_kill_us": 18.1,
+    "detect_mono_ns": 1413078958114,
+    "goose_mono_ns": 1413079032461,
+    "kill_to_detect_us": 34.4,
+    "kill_to_goose_us": 108.8,
+    "reason": "peer_died"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_died",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 0.03,
+   "act_to_first_goose_ms": 0.11,
+   "trips": {
+    "R2 standby": {
+     "element": "51",
+     "phase": "A",
+     "i_a": 1058.7,
+     "operate_ms": 260.25,
+     "t_trip_ns": 21000250000,
+     "t_fault_ns": 20740000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 300.5
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 16949269,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 100,
+     "death_notice": 1
+    },
+    "relay2-b": {
+     "pid": 16453655,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 121,
+     "hb_ms": 100,
+     "death_notice": 1
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 300.5
+  },
+  {
+   "config": "K100",
+   "fault": "T",
+   "fault_cmd": "fault AG 0.75 0 0 perm",
+   "run": 10,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 0 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 0,
+   "active_at_load_start": "relay2-b",
+   "acted_on": "relay2-b",
+   "acted_on_pid": 16453655,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 16453655,
+    "signal": "KILL",
+    "kill_mono_ns": 1434362081483,
+    "kill_rc": 0,
+    "fault_mono_ns": 1434362039129,
+    "fault_written_mono_ns": 1434362072311,
+    "fault_written_to_kill_us": 9.2,
+    "detect_mono_ns": 1434362120092,
+    "goose_mono_ns": 1434362173245,
+    "kill_to_detect_us": 38.6,
+    "kill_to_goose_us": 91.8,
+    "reason": "peer_died"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_died",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 0.04,
+   "act_to_first_goose_ms": 0.09,
+   "trips": {
+    "R2 standby": {
+     "element": "51",
+     "phase": "A",
+     "i_a": 1058.7,
+     "operate_ms": 260.25,
+     "t_trip_ns": 20280250000,
+     "t_fault_ns": 20020000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 300.5
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 16949269,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 121,
+     "hb_ms": 100,
+     "death_notice": 1
+    },
+    "relay2-b": {
+     "pid": 17444887,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 100,
+     "death_notice": 1
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 300.5
+  },
+  {
+   "config": "K100",
+   "fault": "I",
+   "fault_cmd": "fault 3PH 0.6 0 0 perm",
+   "run": 1,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 1 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 1,
+   "active_at_load_start": "relay2",
+   "acted_on": "relay2",
+   "acted_on_pid": 16949269,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2-b",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 16949269,
+    "signal": "KILL",
+    "kill_mono_ns": 1457682355642,
+    "kill_rc": 0,
+    "fault_mono_ns": 1457682311664,
+    "fault_written_mono_ns": 1457682345550,
+    "fault_written_to_kill_us": 10.1,
+    "detect_mono_ns": 1457682393424,
+    "goose_mono_ns": 1457682443012,
+    "kill_to_detect_us": 37.8,
+    "kill_to_goose_us": 87.4,
+    "reason": "peer_died"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_died",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 0.04,
+   "act_to_first_goose_ms": 0.09,
+   "trips": {
+    "R2 standby": {
+     "element": "50",
+     "phase": "B",
+     "i_a": 1540.9,
+     "operate_ms": 14.5,
+     "t_trip_ns": 21354500000,
+     "t_fault_ns": 21340000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 54.75
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 17940501,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 100,
+     "death_notice": 1
+    },
+    "relay2-b": {
+     "pid": 17444887,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 121,
+     "hb_ms": 100,
+     "death_notice": 1
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 54.75
+  },
+  {
+   "config": "K100",
+   "fault": "I",
+   "fault_cmd": "fault 3PH 0.6 0 0 perm",
+   "run": 2,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 0 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 0,
+   "active_at_load_start": "relay2-b",
+   "acted_on": "relay2-b",
+   "acted_on_pid": 17444887,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 17444887,
+    "signal": "KILL",
+    "kill_mono_ns": 1480942548728,
+    "kill_rc": 0,
+    "fault_mono_ns": 1480942506237,
+    "fault_written_mono_ns": 1480942539067,
+    "fault_written_to_kill_us": 9.7,
+    "detect_mono_ns": 1480942595260,
+    "goose_mono_ns": 1480942647892,
+    "kill_to_detect_us": 46.5,
+    "kill_to_goose_us": 99.2,
+    "reason": "peer_died"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_died",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 0.05,
+   "act_to_first_goose_ms": 0.1,
+   "trips": {
+    "R2 standby": {
+     "element": "50",
+     "phase": "B",
+     "i_a": 1541.1,
+     "operate_ms": 14.5,
+     "t_trip_ns": 21614500000,
+     "t_fault_ns": 21600000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 54.75
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 17940501,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 121,
+     "hb_ms": 100,
+     "death_notice": 1
+    },
+    "relay2-b": {
+     "pid": 18436119,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 100,
+     "death_notice": 1
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 54.75
+  },
+  {
+   "config": "K100",
+   "fault": "I",
+   "fault_cmd": "fault 3PH 0.6 0 0 perm",
+   "run": 3,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 1 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 1,
+   "active_at_load_start": "relay2",
+   "acted_on": "relay2",
+   "acted_on_pid": 17940501,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2-b",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 17940501,
+    "signal": "KILL",
+    "kill_mono_ns": 1502370302852,
+    "kill_rc": 0,
+    "fault_mono_ns": 1502370255651,
+    "fault_written_mono_ns": 1502370291972,
+    "fault_written_to_kill_us": 10.9,
+    "detect_mono_ns": 1502370333397,
+    "goose_mono_ns": 1502370386403,
+    "kill_to_detect_us": 30.5,
+    "kill_to_goose_us": 83.6,
+    "reason": "peer_died"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_died",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 0.03,
+   "act_to_first_goose_ms": 0.08,
+   "trips": {
+    "R2 standby": {
+     "element": "50",
+     "phase": "B",
+     "i_a": 1540.9,
+     "operate_ms": 14.5,
+     "t_trip_ns": 20034500000,
+     "t_fault_ns": 20020000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 54.75
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 18931733,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 100,
+     "death_notice": 1
+    },
+    "relay2-b": {
+     "pid": 18436119,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 121,
+     "hb_ms": 100,
+     "death_notice": 1
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 54.75
+  },
+  {
+   "config": "K100",
+   "fault": "I",
+   "fault_cmd": "fault 3PH 0.6 0 0 perm",
+   "run": 4,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 0 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 0,
+   "active_at_load_start": "relay2-b",
+   "acted_on": "relay2-b",
+   "acted_on_pid": 18436119,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 18436119,
+    "signal": "KILL",
+    "kill_mono_ns": 1524191342102,
+    "kill_rc": 0,
+    "fault_mono_ns": 1524191300433,
+    "fault_written_mono_ns": 1524191333823,
+    "fault_written_to_kill_us": 8.3,
+    "detect_mono_ns": 1524191386283,
+    "goose_mono_ns": 1524191446065,
+    "kill_to_detect_us": 44.2,
+    "kill_to_goose_us": 104.0,
+    "reason": "peer_died"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_died",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 0.04,
+   "act_to_first_goose_ms": 0.1,
+   "trips": {
+    "R2 standby": {
+     "element": "50",
+     "phase": "B",
+     "i_a": 1540.9,
+     "operate_ms": 14.5,
+     "t_trip_ns": 19854500000,
+     "t_fault_ns": 19840000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 54.75
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 18931733,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 121,
+     "hb_ms": 100,
+     "death_notice": 1
+    },
+    "relay2-b": {
+     "pid": 19427351,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 100,
+     "death_notice": 1
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 54.75
+  },
+  {
+   "config": "K100",
+   "fault": "I",
+   "fault_cmd": "fault 3PH 0.6 0 0 perm",
+   "run": 5,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 1 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 1,
+   "active_at_load_start": "relay2",
+   "acted_on": "relay2",
+   "acted_on_pid": 18931733,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2-b",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 18931733,
+    "signal": "KILL",
+    "kill_mono_ns": 1546203434322,
+    "kill_rc": 0,
+    "fault_mono_ns": 1546203392549,
+    "fault_written_mono_ns": 1546203424550,
+    "fault_written_to_kill_us": 9.8,
+    "detect_mono_ns": 1546203471893,
+    "goose_mono_ns": 1546203517129,
+    "kill_to_detect_us": 37.6,
+    "kill_to_goose_us": 82.8,
+    "reason": "peer_died"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_died",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 0.04,
+   "act_to_first_goose_ms": 0.08,
+   "trips": {
+    "R2 standby": {
+     "element": "50",
+     "phase": "B",
+     "i_a": 1540.9,
+     "operate_ms": 14.5,
+     "t_trip_ns": 20874500000,
+     "t_fault_ns": 20860000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 54.75
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 19922965,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 100,
+     "death_notice": 1
+    },
+    "relay2-b": {
+     "pid": 19427351,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 121,
+     "hb_ms": 100,
+     "death_notice": 1
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 54.75
+  },
+  {
+   "config": "K100",
+   "fault": "I",
+   "fault_cmd": "fault 3PH 0.6 0 0 perm",
+   "run": 6,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 0 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 0,
+   "active_at_load_start": "relay2-b",
+   "acted_on": "relay2-b",
+   "acted_on_pid": 19427351,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 19427351,
+    "signal": "KILL",
+    "kill_mono_ns": 1570273601557,
+    "kill_rc": 0,
+    "fault_mono_ns": 1570273481113,
+    "fault_written_mono_ns": 1570273533256,
+    "fault_written_to_kill_us": 68.3,
+    "detect_mono_ns": 1570275039389,
+    "goose_mono_ns": 1570275092595,
+    "kill_to_detect_us": 1437.8,
+    "kill_to_goose_us": 1491.0,
+    "reason": "peer_died"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_died",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 1.44,
+   "act_to_first_goose_ms": 1.49,
+   "trips": {
+    "R2 standby": {
+     "element": "50",
+     "phase": "B",
+     "i_a": 1541.0,
+     "operate_ms": 14.5,
+     "t_trip_ns": 22954500000,
+     "t_fault_ns": 22940000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 54.75
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 19922965,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 122,
+     "hb_ms": 100,
+     "death_notice": 1
+    },
+    "relay2-b": {
+     "pid": 20418583,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 100,
+     "death_notice": 1
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 54.75
+  },
+  {
+   "config": "K100",
+   "fault": "I",
+   "fault_cmd": "fault 3PH 0.6 0 0 perm",
+   "run": 7,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 1 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 1,
+   "active_at_load_start": "relay2",
+   "acted_on": "relay2",
+   "acted_on_pid": 19922965,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2-b",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 19922965,
+    "signal": "KILL",
+    "kill_mono_ns": 1593109935666,
+    "kill_rc": 0,
+    "fault_mono_ns": 1593109893488,
+    "fault_written_mono_ns": 1593109925912,
+    "fault_written_to_kill_us": 9.8,
+    "detect_mono_ns": 1593109966135,
+    "goose_mono_ns": 1593110030854,
+    "kill_to_detect_us": 30.5,
+    "kill_to_goose_us": 95.2,
+    "reason": "peer_died"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_died",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 0.03,
+   "act_to_first_goose_ms": 0.1,
+   "trips": {
+    "R2 standby": {
+     "element": "50",
+     "phase": "B",
+     "i_a": 1540.9,
+     "operate_ms": 14.5,
+     "t_trip_ns": 21774500000,
+     "t_fault_ns": 21760000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 54.75
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 20914197,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 100,
+     "death_notice": 1
+    },
+    "relay2-b": {
+     "pid": 20418583,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 121,
+     "hb_ms": 100,
+     "death_notice": 1
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 54.75
+  },
+  {
+   "config": "K100",
+   "fault": "I",
+   "fault_cmd": "fault 3PH 0.6 0 0 perm",
+   "run": 8,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 0 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 0,
+   "active_at_load_start": "relay2-b",
+   "acted_on": "relay2-b",
+   "acted_on_pid": 20418583,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 20418583,
+    "signal": "KILL",
+    "kill_mono_ns": 1615179990128,
+    "kill_rc": 0,
+    "fault_mono_ns": 1615179947729,
+    "fault_written_mono_ns": 1615179980262,
+    "fault_written_to_kill_us": 9.9,
+    "detect_mono_ns": 1615180042484,
+    "goose_mono_ns": 1615180118270,
+    "kill_to_detect_us": 52.4,
+    "kill_to_goose_us": 128.1,
+    "reason": "peer_died"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_died",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 0.05,
+   "act_to_first_goose_ms": 0.13,
+   "trips": {
+    "R2 standby": {
+     "element": "50",
+     "phase": "B",
+     "i_a": 1541.0,
+     "operate_ms": 14.5,
+     "t_trip_ns": 20854500000,
+     "t_fault_ns": 20840000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 54.75
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 20914197,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 122,
+     "hb_ms": 100,
+     "death_notice": 1
+    },
+    "relay2-b": {
+     "pid": 21409815,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 100,
+     "death_notice": 1
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 54.75
+  },
+  {
+   "config": "K100",
+   "fault": "I",
+   "fault_cmd": "fault 3PH 0.6 0 0 perm",
+   "run": 9,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 1 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 1,
+   "active_at_load_start": "relay2",
+   "acted_on": "relay2",
+   "acted_on_pid": 20914197,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2-b",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 20914197,
+    "signal": "KILL",
+    "kill_mono_ns": 1637432280213,
+    "kill_rc": 0,
+    "fault_mono_ns": 1637432219422,
+    "fault_written_mono_ns": 1637432252166,
+    "fault_written_to_kill_us": 28.0,
+    "detect_mono_ns": 1637432331591,
+    "goose_mono_ns": 1637432388983,
+    "kill_to_detect_us": 51.4,
+    "kill_to_goose_us": 108.8,
+    "reason": "peer_died"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_died",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 0.05,
+   "act_to_first_goose_ms": 0.11,
+   "trips": {
+    "R2 standby": {
+     "element": "50",
+     "phase": "B",
+     "i_a": 1540.9,
+     "operate_ms": 14.5,
+     "t_trip_ns": 21094500000,
+     "t_fault_ns": 21080000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 54.75
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 21905429,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 100,
+     "death_notice": 1
+    },
+    "relay2-b": {
+     "pid": 21409815,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 120,
+     "hb_ms": 100,
+     "death_notice": 1
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 54.75
+  },
+  {
+   "config": "K100",
+   "fault": "I",
+   "fault_cmd": "fault 3PH 0.6 0 0 perm",
+   "run": 10,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 0 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 0,
+   "active_at_load_start": "relay2-b",
+   "acted_on": "relay2-b",
+   "acted_on_pid": 21409815,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 21409815,
+    "signal": "KILL",
+    "kill_mono_ns": 1659361520907,
+    "kill_rc": 0,
+    "fault_mono_ns": 1659361480099,
+    "fault_written_mono_ns": 1659361513388,
+    "fault_written_to_kill_us": 7.5,
+    "detect_mono_ns": 1659361628009,
+    "goose_mono_ns": 1659361683119,
+    "kill_to_detect_us": 107.1,
+    "kill_to_goose_us": 162.2,
+    "reason": "peer_died"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_died",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 0.11,
+   "act_to_first_goose_ms": 0.16,
+   "trips": {
+    "R2 standby": {
+     "element": "50",
+     "phase": "B",
+     "i_a": 1540.9,
+     "operate_ms": 14.5,
+     "t_trip_ns": 20034500000,
+     "t_fault_ns": 20020000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 54.75
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 21905429,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 122,
+     "hb_ms": 100,
+     "death_notice": 1
+    },
+    "relay2-b": {
+     "pid": 22401047,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 100,
+     "death_notice": 1
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 54.75
+  },
+  {
+   "config": "H20",
+   "fault": "T",
+   "fault_cmd": "fault AG 0.75 0 0 perm",
+   "run": 1,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 1 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 1,
+   "active_at_load_start": "relay2",
+   "acted_on": "relay2-b",
+   "acted_on_pid": 22749207,
+   "load_on_acted_relays_cpu": false,
+   "standby": "relay2",
+   "false_takeovers_quiet": 3,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 22749207,
+    "signal": "KILL",
+    "kill_mono_ns": 1696893054971,
+    "kill_rc": 0,
+    "fault_mono_ns": 1696893021285,
+    "fault_written_mono_ns": 1696893045329,
+    "fault_written_to_kill_us": 9.6,
+    "detect_mono_ns": 1696912637934,
+    "goose_mono_ns": 1696912681612,
+    "kill_to_detect_us": 19583.0,
+    "kill_to_goose_us": 19626.6,
+    "reason": "peer_silent"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_silent",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "active",
+    "standby_takeovers_delta": 2
+   },
+   "act_to_takeover_ms": 19.58,
+   "act_to_first_goose_ms": 19.63,
+   "trips": {
+    "R2 standby": {
+     "element": "51",
+     "phase": "A",
+     "i_a": 1058.7,
+     "operate_ms": 260.25,
+     "t_trip_ns": 28540250000,
+     "t_fault_ns": 28280000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 300.5
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 22736917,
+     "role": "active",
+     "takeovers": 7,
+     "stepdowns": 6,
+     "lag_max": 81,
+     "hb_ms": 20,
+     "death_notice": 0
+    },
+    "relay2-b": {
+     "pid": 23191575,
+     "role": "standby",
+     "takeovers": 3,
+     "stepdowns": 3,
+     "lag_max": 81,
+     "hb_ms": 20,
+     "death_notice": 0
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 300.5
+  },
+  {
+   "config": "H20",
+   "fault": "T",
+   "fault_cmd": "fault AG 0.75 0 0 perm",
+   "run": 2,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 1 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 1,
+   "active_at_load_start": "relay2",
+   "acted_on": "relay2-b",
+   "acted_on_pid": 23191575,
+   "load_on_acted_relays_cpu": false,
+   "standby": "relay2",
+   "false_takeovers_quiet": 5,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 23191575,
+    "signal": "KILL",
+    "kill_mono_ns": 1722065574237,
+    "kill_rc": 0,
+    "fault_mono_ns": 1722065533771,
+    "fault_written_mono_ns": 1722065565479,
+    "fault_written_to_kill_us": 8.8,
+    "detect_mono_ns": 1722085626919,
+    "goose_mono_ns": 1722085677051,
+    "kill_to_detect_us": 20052.7,
+    "kill_to_goose_us": 20102.8,
+    "reason": "peer_silent"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_silent",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "standby",
+    "standby_takeovers_delta": 2
+   },
+   "act_to_takeover_ms": 20.05,
+   "act_to_first_goose_ms": 20.1,
+   "trips": {
+    "R2 standby": {
+     "element": "51",
+     "phase": "A",
+     "i_a": 1058.7,
+     "operate_ms": 260.25,
+     "t_trip_ns": 53700250000,
+     "t_fault_ns": 53440000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 300.5
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 22736917,
+     "role": "standby",
+     "takeovers": 17,
+     "stepdowns": 17,
+     "lag_max": 81,
+     "hb_ms": 20,
+     "death_notice": 0
+    },
+    "relay2-b": {
+     "pid": 23687191,
+     "role": "active",
+     "takeovers": 2,
+     "stepdowns": 1,
+     "lag_max": 80,
+     "hb_ms": 20,
+     "death_notice": 0
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 300.5
+  },
+  {
+   "config": "H20",
+   "fault": "T",
+   "fault_cmd": "fault AG 0.75 0 0 perm",
+   "run": 3,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 0 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 0,
+   "active_at_load_start": "relay2-b",
+   "acted_on": "relay2",
+   "acted_on_pid": 22736917,
+   "load_on_acted_relays_cpu": false,
+   "standby": "relay2-b",
+   "false_takeovers_quiet": 43,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 22736917,
+    "signal": "KILL",
+    "kill_mono_ns": 1745625518386,
+    "kill_rc": 0,
+    "fault_mono_ns": 1745625489910,
+    "fault_written_mono_ns": 1745625512211,
+    "fault_written_to_kill_us": 6.2,
+    "detect_mono_ns": 1748024207408,
+    "goose_mono_ns": 1748024259971,
+    "kill_to_detect_us": 2398689.0,
+    "kill_to_goose_us": 2398741.6,
+    "reason": "peer_silent"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_silent",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "active",
+    "standby_takeovers_delta": 7
+   },
+   "act_to_takeover_ms": 2398.69,
+   "act_to_first_goose_ms": 2398.74,
+   "trips": {
+    "R2 standby": {
+     "element": "51",
+     "phase": "A",
+     "i_a": 1058.6,
+     "operate_ms": 260.25,
+     "t_trip_ns": 22260250000,
+     "t_fault_ns": 22000000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 300.5
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 24158229,
+     "role": "standby",
+     "takeovers": 9,
+     "stepdowns": 9,
+     "lag_max": 81,
+     "hb_ms": 20,
+     "death_notice": 0
+    },
+    "relay2-b": {
+     "pid": 23687191,
+     "role": "active",
+     "takeovers": 34,
+     "stepdowns": 33,
+     "lag_max": 80,
+     "hb_ms": 20,
+     "death_notice": 0
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 300.5
+  },
+  {
+   "config": "H20",
+   "fault": "T",
+   "fault_cmd": "fault AG 0.75 0 0 perm",
+   "run": 4,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 0 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 0,
+   "active_at_load_start": "relay2-b",
+   "acted_on": "relay2-b",
+   "acted_on_pid": 23687191,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2",
+   "false_takeovers_quiet": 43,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 23687191,
+    "signal": "KILL",
+    "kill_mono_ns": 1771217506729,
+    "kill_rc": 0,
+    "fault_mono_ns": 1771217471068,
+    "fault_written_mono_ns": 1771217500438,
+    "fault_written_to_kill_us": 6.3,
+    "detect_mono_ns": 1771237157540,
+    "goose_mono_ns": 1771237203695,
+    "kill_to_detect_us": 19650.8,
+    "kill_to_goose_us": 19697.0,
+    "reason": "peer_silent"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_silent",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "standby",
+    "standby_takeovers_delta": 2
+   },
+   "act_to_takeover_ms": 19.65,
+   "act_to_first_goose_ms": 19.7,
+   "trips": {
+    "R2 standby": {
+     "element": "51",
+     "phase": "A",
+     "i_a": 1058.7,
+     "operate_ms": 260.25,
+     "t_trip_ns": 24860250000,
+     "t_fault_ns": 24600000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 300.5
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 24158229,
+     "role": "standby",
+     "takeovers": 36,
+     "stepdowns": 36,
+     "lag_max": 81,
+     "hb_ms": 20,
+     "death_notice": 0
+    },
+    "relay2-b": {
+     "pid": 24678423,
+     "role": "active",
+     "takeovers": 2,
+     "stepdowns": 1,
+     "lag_max": 4,
+     "hb_ms": 20,
+     "death_notice": 0
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 300.5
+  },
+  {
+   "config": "H20",
+   "fault": "T",
+   "fault_cmd": "fault AG 0.75 0 0 perm",
+   "run": 5,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 1 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 1,
+   "active_at_load_start": "relay2",
+   "acted_on": "relay2-b",
+   "acted_on_pid": 24678423,
+   "load_on_acted_relays_cpu": false,
+   "standby": "relay2",
+   "false_takeovers_quiet": 1,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 24678423,
+    "signal": "KILL",
+    "kill_mono_ns": 1795809712799,
+    "kill_rc": 0,
+    "fault_mono_ns": 1795809675549,
+    "fault_written_mono_ns": 1795809703623,
+    "fault_written_to_kill_us": 9.2,
+    "detect_mono_ns": 1795829645377,
+    "goose_mono_ns": 1795829683328,
+    "kill_to_detect_us": 19932.6,
+    "kill_to_goose_us": 19970.5,
+    "reason": "peer_silent"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_silent",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "standby",
+    "standby_takeovers_delta": 2
+   },
+   "act_to_takeover_ms": 19.93,
+   "act_to_first_goose_ms": 19.97,
+   "trips": {
+    "R2 standby": {
+     "element": "51",
+     "phase": "A",
+     "i_a": 1058.7,
+     "operate_ms": 260.25,
+     "t_trip_ns": 49440250000,
+     "t_fault_ns": 49180000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 300.5
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 24158229,
+     "role": "standby",
+     "takeovers": 43,
+     "stepdowns": 43,
+     "lag_max": 81,
+     "hb_ms": 20,
+     "death_notice": 0
+    },
+    "relay2-b": {
+     "pid": 25174039,
+     "role": "active",
+     "takeovers": 2,
+     "stepdowns": 1,
+     "lag_max": 80,
+     "hb_ms": 20,
+     "death_notice": 0
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 300.5
+  },
+  {
+   "config": "H20",
+   "fault": "T",
+   "fault_cmd": "fault AG 0.75 0 0 perm",
+   "run": 6,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 0 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 0,
+   "active_at_load_start": "relay2-b",
+   "acted_on": "relay2-b",
+   "acted_on_pid": 25174039,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2",
+   "false_takeovers_quiet": 46,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 25174039,
+    "signal": "KILL",
+    "kill_mono_ns": 1820182953800,
+    "kill_rc": 0,
+    "fault_mono_ns": 1820182922923,
+    "fault_written_mono_ns": 1820182947377,
+    "fault_written_to_kill_us": 6.4,
+    "detect_mono_ns": 1820203127804,
+    "goose_mono_ns": 1820203172748,
+    "kill_to_detect_us": 20174.0,
+    "kill_to_goose_us": 20218.9,
+    "reason": "peer_silent"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_silent",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "standby",
+    "standby_takeovers_delta": 4
+   },
+   "act_to_takeover_ms": 20.17,
+   "act_to_first_goose_ms": 20.22,
+   "trips": {
+    "R2 standby": {
+     "element": "51",
+     "phase": "A",
+     "i_a": 1058.7,
+     "operate_ms": 260.25,
+     "t_trip_ns": 73820250000,
+     "t_fault_ns": 73560000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 300.5
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 24158229,
+     "role": "standby",
+     "takeovers": 72,
+     "stepdowns": 72,
+     "lag_max": 81,
+     "hb_ms": 20,
+     "death_notice": 0
+    },
+    "relay2-b": {
+     "pid": 25788439,
+     "role": "active",
+     "takeovers": 4,
+     "stepdowns": 3,
+     "lag_max": 4,
+     "hb_ms": 20,
+     "death_notice": 0
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 300.5
+  },
+  {
+   "config": "H20",
+   "fault": "T",
+   "fault_cmd": "fault AG 0.75 0 0 perm",
+   "run": 7,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 0 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 0,
+   "active_at_load_start": "relay2-b",
+   "acted_on": "relay2-b",
+   "acted_on_pid": 25788439,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2",
+   "false_takeovers_quiet": 42,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 25788439,
+    "signal": "KILL",
+    "kill_mono_ns": 1843421319670,
+    "kill_rc": 0,
+    "fault_mono_ns": 1843421290106,
+    "fault_written_mono_ns": 1843421313128,
+    "fault_written_to_kill_us": 6.5,
+    "detect_mono_ns": 1843429124528,
+    "goose_mono_ns": 1843429169747,
+    "kill_to_detect_us": 7804.9,
+    "kill_to_goose_us": 7850.1,
+    "reason": "peer_silent"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_silent",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "standby",
+    "standby_takeovers_delta": 10
+   },
+   "act_to_takeover_ms": 7.8,
+   "act_to_first_goose_ms": 7.85,
+   "trips": {
+    "R2 standby": {
+     "element": "51",
+     "phase": "A",
+     "i_a": 1058.7,
+     "operate_ms": 260.25,
+     "t_trip_ns": 97060250000,
+     "t_fault_ns": 96800000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 300.5
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 24158229,
+     "role": "standby",
+     "takeovers": 110,
+     "stepdowns": 110,
+     "lag_max": 81,
+     "hb_ms": 20,
+     "death_notice": 0
+    },
+    "relay2-b": {
+     "pid": 26267671,
+     "role": "active",
+     "takeovers": 12,
+     "stepdowns": 11,
+     "lag_max": 4,
+     "hb_ms": 20,
+     "death_notice": 0
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 300.5
+  },
+  {
+   "config": "H20",
+   "fault": "T",
+   "fault_cmd": "fault AG 0.75 0 0 perm",
+   "run": 8,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 0 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 0,
+   "active_at_load_start": "relay2-b",
+   "acted_on": "relay2-b",
+   "acted_on_pid": 26267671,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2",
+   "false_takeovers_quiet": 45,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 26267671,
+    "signal": "KILL",
+    "kill_mono_ns": 1877605659521,
+    "kill_rc": 0,
+    "fault_mono_ns": 1877605630809,
+    "fault_written_mono_ns": 1877605654568,
+    "fault_written_to_kill_us": 5.0,
+    "detect_mono_ns": 1880159379608,
+    "goose_mono_ns": 1880159452246,
+    "kill_to_detect_us": 2553720.1,
+    "kill_to_goose_us": 2553792.7,
+    "reason": "peer_silent"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_silent",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "standby",
+    "standby_takeovers_delta": 9
+   },
+   "act_to_takeover_ms": 2553.72,
+   "act_to_first_goose_ms": 2553.79,
+   "trips": {
+    "R2 standby": {
+     "element": "51",
+     "phase": "A",
+     "i_a": 1058.7,
+     "operate_ms": 260.25,
+     "t_trip_ns": 131240250000,
+     "t_fault_ns": 130980000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 300.5
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 24158229,
+     "role": "standby",
+     "takeovers": 152,
+     "stepdowns": 152,
+     "lag_max": 81,
+     "hb_ms": 20,
+     "death_notice": 0
+    },
+    "relay2-b": {
+     "pid": 26755095,
+     "role": "active",
+     "takeovers": 9,
+     "stepdowns": 8,
+     "lag_max": 4,
+     "hb_ms": 20,
+     "death_notice": 0
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 300.5
+  },
+  {
+   "config": "H20",
+   "fault": "T",
+   "fault_cmd": "fault AG 0.75 0 0 perm",
+   "run": 9,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 0 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 0,
+   "active_at_load_start": "relay2-b",
+   "acted_on": "relay2-b",
+   "acted_on_pid": 26755095,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2",
+   "false_takeovers_quiet": 46,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 26755095,
+    "signal": "KILL",
+    "kill_mono_ns": 1904239030563,
+    "kill_rc": 0,
+    "fault_mono_ns": 1904238973004,
+    "fault_written_mono_ns": 1904239019236,
+    "fault_written_to_kill_us": 11.3,
+    "detect_mono_ns": 1904258892067,
+    "goose_mono_ns": 1904258934802,
+    "kill_to_detect_us": 19861.5,
+    "kill_to_goose_us": 19904.2,
+    "reason": "peer_silent"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_silent",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "standby",
+    "standby_takeovers_delta": 6
+   },
+   "act_to_takeover_ms": 19.86,
+   "act_to_first_goose_ms": 19.9,
+   "trips": {
+    "R2 standby": {
+     "element": "51",
+     "phase": "A",
+     "i_a": 1058.8,
+     "operate_ms": 260.25,
+     "t_trip_ns": 157880250000,
+     "t_fault_ns": 157620000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 300.5
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 24158229,
+     "role": "standby",
+     "takeovers": 186,
+     "stepdowns": 186,
+     "lag_max": 81,
+     "hb_ms": 20,
+     "death_notice": 0
+    },
+    "relay2-b": {
+     "pid": 27275287,
+     "role": "active",
+     "takeovers": 5,
+     "stepdowns": 4,
+     "lag_max": 4,
+     "hb_ms": 20,
+     "death_notice": 0
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 300.5
+  },
+  {
+   "config": "H20",
+   "fault": "T",
+   "fault_cmd": "fault AG 0.75 0 0 perm",
+   "run": 10,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 0 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 0,
+   "active_at_load_start": "relay2-b",
+   "acted_on": "relay2-b",
+   "acted_on_pid": 27275287,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2",
+   "false_takeovers_quiet": 48,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 27275287,
+    "signal": "KILL",
+    "kill_mono_ns": 1928414646608,
+    "kill_rc": 0,
+    "fault_mono_ns": 1928414573997,
+    "fault_written_mono_ns": 1928414622140,
+    "fault_written_to_kill_us": 24.5,
+    "detect_mono_ns": 1928434871319,
+    "goose_mono_ns": 1928434910237,
+    "kill_to_detect_us": 20224.7,
+    "kill_to_goose_us": 20263.6,
+    "reason": "peer_silent"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_silent",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "standby",
+    "standby_takeovers_delta": 6
+   },
+   "act_to_takeover_ms": 20.22,
+   "act_to_first_goose_ms": 20.26,
+   "trips": {
+    "R2 standby": {
+     "element": "51",
+     "phase": "A",
+     "i_a": 1058.7,
+     "operate_ms": 260.25,
+     "t_trip_ns": 182060250000,
+     "t_fault_ns": 181800000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 300.5
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 24158229,
+     "role": "standby",
+     "takeovers": 222,
+     "stepdowns": 222,
+     "lag_max": 81,
+     "hb_ms": 20,
+     "death_notice": 0
+    },
+    "relay2-b": {
+     "pid": 27770903,
+     "role": "active",
+     "takeovers": 6,
+     "stepdowns": 5,
+     "lag_max": 4,
+     "hb_ms": 20,
+     "death_notice": 0
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 300.5
+  },
+  {
+   "config": "H20",
+   "fault": "I",
+   "fault_cmd": "fault 3PH 0.6 0 0 perm",
+   "run": 1,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 0 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 0,
+   "active_at_load_start": "relay2-b",
+   "acted_on": "relay2",
+   "acted_on_pid": 24158229,
+   "load_on_acted_relays_cpu": false,
+   "standby": "relay2-b",
+   "false_takeovers_quiet": 45,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 24158229,
+    "signal": "KILL",
+    "kill_mono_ns": 1960377773430,
+    "kill_rc": 0,
+    "fault_mono_ns": 1960377729850,
+    "fault_written_mono_ns": 1960377762717,
+    "fault_written_to_kill_us": 10.7,
+    "detect_mono_ns": 1962418224575,
+    "goose_mono_ns": 1962418281039,
+    "kill_to_detect_us": 2040451.1,
+    "kill_to_goose_us": 2040507.6,
+    "reason": "peer_silent"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_silent",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "standby",
+    "standby_takeovers_delta": 12
+   },
+   "act_to_takeover_ms": 2040.45,
+   "act_to_first_goose_ms": 2040.51,
+   "trips": {
+    "R2 standby": {
+     "element": "50",
+     "phase": "B",
+     "i_a": 1541.0,
+     "operate_ms": 14.5,
+     "t_trip_ns": 30774500000,
+     "t_fault_ns": 30760000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 66.0
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 28241941,
+     "role": "standby",
+     "takeovers": 10,
+     "stepdowns": 10,
+     "lag_max": 81,
+     "hb_ms": 20,
+     "death_notice": 0
+    },
+    "relay2-b": {
+     "pid": 27770903,
+     "role": "active",
+     "takeovers": 46,
+     "stepdowns": 45,
+     "lag_max": 4,
+     "hb_ms": 20,
+     "death_notice": 0
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 66.0
+  },
+  {
+   "config": "H20",
+   "fault": "I",
+   "fault_cmd": "fault 3PH 0.6 0 0 perm",
+   "run": 2,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 0 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 0,
+   "active_at_load_start": "relay2-b",
+   "acted_on": "relay2-b",
+   "acted_on_pid": 27770903,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2",
+   "false_takeovers_quiet": 56,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 27770903,
+    "signal": "KILL",
+    "kill_mono_ns": 1993978255564,
+    "kill_rc": 0,
+    "fault_mono_ns": 1993978217617,
+    "fault_written_mono_ns": 1993978246344,
+    "fault_written_to_kill_us": 9.2,
+    "detect_mono_ns": 1993998385733,
+    "goose_mono_ns": 1993998457161,
+    "kill_to_detect_us": 20130.2,
+    "kill_to_goose_us": 20201.6,
+    "reason": "peer_silent"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_silent",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "standby",
+    "standby_takeovers_delta": 6
+   },
+   "act_to_takeover_ms": 20.13,
+   "act_to_first_goose_ms": 20.2,
+   "trips": {
+    "R2 standby": {
+     "element": "50",
+     "phase": "B",
+     "i_a": 1540.9,
+     "operate_ms": 14.5,
+     "t_trip_ns": 32374500000,
+     "t_fault_ns": 32360000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 54.75
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 28241941,
+     "role": "standby",
+     "takeovers": 54,
+     "stepdowns": 54,
+     "lag_max": 81,
+     "hb_ms": 20,
+     "death_notice": 0
+    },
+    "relay2-b": {
+     "pid": 28762135,
+     "role": "active",
+     "takeovers": 4,
+     "stepdowns": 3,
+     "lag_max": 4,
+     "hb_ms": 20,
+     "death_notice": 0
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 54.75
+  },
+  {
+   "config": "H20",
+   "fault": "I",
+   "fault_cmd": "fault 3PH 0.6 0 0 perm",
+   "run": 3,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 0 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 0,
+   "active_at_load_start": "relay2-b",
+   "acted_on": "relay2-b",
+   "acted_on_pid": 28762135,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2",
+   "false_takeovers_quiet": 47,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 28762135,
+    "signal": "KILL",
+    "kill_mono_ns": 2026611779493,
+    "kill_rc": 0,
+    "fault_mono_ns": 2026611750005,
+    "fault_written_mono_ns": 2026611772809,
+    "fault_written_to_kill_us": 6.7,
+    "detect_mono_ns": 2026632138075,
+    "goose_mono_ns": 2026632184244,
+    "kill_to_detect_us": 20358.6,
+    "kill_to_goose_us": 20404.8,
+    "reason": "peer_silent"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_silent",
+    "after_the_act": true,
+    "trip_in_first_goose": 1,
+    "role_after": "active",
+    "standby_takeovers_delta": 11
+   },
+   "act_to_takeover_ms": 20.36,
+   "act_to_first_goose_ms": 20.4,
+   "trips": {
+    "R2 standby": {
+     "element": "50",
+     "phase": "B",
+     "i_a": 1540.9,
+     "operate_ms": 14.5,
+     "t_trip_ns": 64994500000,
+     "t_fault_ns": 64980000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 60.0
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 28241941,
+     "role": "standby",
+     "takeovers": 98,
+     "stepdowns": 98,
+     "lag_max": 81,
+     "hb_ms": 20,
+     "death_notice": 0
+    },
+    "relay2-b": {
+     "pid": 29257751,
+     "role": "active",
+     "takeovers": 2,
+     "stepdowns": 1,
+     "lag_max": 4,
+     "hb_ms": 20,
+     "death_notice": 0
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 60.0
+  },
+  {
+   "config": "H20",
+   "fault": "I",
+   "fault_cmd": "fault 3PH 0.6 0 0 perm",
+   "run": 4,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 0 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 0,
+   "active_at_load_start": "relay2-b",
+   "acted_on": "relay2-b",
+   "acted_on_pid": 29257751,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2",
+   "false_takeovers_quiet": 38,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 29257751,
+    "signal": "KILL",
+    "kill_mono_ns": 2049743989321,
+    "kill_rc": 0,
+    "fault_mono_ns": 2049743949429,
+    "fault_written_mono_ns": 2049743981129,
+    "fault_written_to_kill_us": 8.2,
+    "detect_mono_ns": 2052319108500,
+    "goose_mono_ns": 2052319155017,
+    "kill_to_detect_us": 2575119.2,
+    "kill_to_goose_us": 2575165.7,
+    "reason": "peer_silent"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_silent",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "standby",
+    "standby_takeovers_delta": 9
+   },
+   "act_to_takeover_ms": 2575.12,
+   "act_to_first_goose_ms": 2575.17,
+   "trips": {
+    "R2 standby": {
+     "element": "50",
+     "phase": "B",
+     "i_a": 1540.9,
+     "operate_ms": 14.5,
+     "t_trip_ns": 88134500000,
+     "t_fault_ns": 88120000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 54.75
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 28241941,
+     "role": "standby",
+     "takeovers": 130,
+     "stepdowns": 130,
+     "lag_max": 81,
+     "hb_ms": 20,
+     "death_notice": 0
+    },
+    "relay2-b": {
+     "pid": 29728791,
+     "role": "active",
+     "takeovers": 9,
+     "stepdowns": 8,
+     "lag_max": 4,
+     "hb_ms": 20,
+     "death_notice": 0
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 54.75
+  },
+  {
+   "config": "H20",
+   "fault": "I",
+   "fault_cmd": "fault 3PH 0.6 0 0 perm",
+   "run": 5,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 0 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 0,
+   "active_at_load_start": "relay2-b",
+   "acted_on": "relay2-b",
+   "acted_on_pid": 29728791,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2",
+   "false_takeovers_quiet": 50,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 29728791,
+    "signal": "KILL",
+    "kill_mono_ns": 2074723774019,
+    "kill_rc": 0,
+    "fault_mono_ns": 2074723735829,
+    "fault_written_mono_ns": 2074723767189,
+    "fault_written_to_kill_us": 6.8,
+    "detect_mono_ns": 2074743877759,
+    "goose_mono_ns": 2074743923507,
+    "kill_to_detect_us": 20103.7,
+    "kill_to_goose_us": 20149.5,
+    "reason": "peer_silent"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_silent",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "active",
+    "standby_takeovers_delta": 4
+   },
+   "act_to_takeover_ms": 20.1,
+   "act_to_first_goose_ms": 20.15,
+   "trips": {
+    "R2 standby": {
+     "element": "50",
+     "phase": "B",
+     "i_a": 1541.0,
+     "operate_ms": 14.5,
+     "t_trip_ns": 113114500000,
+     "t_fault_ns": 113100000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 54.75
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 28241941,
+     "role": "active",
+     "takeovers": 163,
+     "stepdowns": 162,
+     "lag_max": 81,
+     "hb_ms": 20,
+     "death_notice": 0
+    },
+    "relay2-b": {
+     "pid": 30248983,
+     "role": "standby",
+     "takeovers": 2,
+     "stepdowns": 2,
+     "lag_max": 4,
+     "hb_ms": 20,
+     "death_notice": 0
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 54.75
+  },
+  {
+   "config": "H20",
+   "fault": "I",
+   "fault_cmd": "fault 3PH 0.6 0 0 perm",
+   "run": 6,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 0 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 0,
+   "active_at_load_start": "relay2-b",
+   "acted_on": "relay2",
+   "acted_on_pid": 28241941,
+   "load_on_acted_relays_cpu": false,
+   "standby": "relay2-b",
+   "false_takeovers_quiet": 51,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 28241941,
+    "signal": "KILL",
+    "kill_mono_ns": 2100074798759,
+    "kill_rc": 0,
+    "fault_mono_ns": 2100074768469,
+    "fault_written_mono_ns": 2100074792793,
+    "fault_written_to_kill_us": 6.0,
+    "detect_mono_ns": 2100107045829,
+    "goose_mono_ns": 2100107142193,
+    "kill_to_detect_us": 32247.1,
+    "kill_to_goose_us": 32343.4,
+    "reason": "peer_silent"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_silent",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "active",
+    "standby_takeovers_delta": 3
+   },
+   "act_to_takeover_ms": 32.25,
+   "act_to_first_goose_ms": 32.34,
+   "trips": {
+    "R2 standby": {
+     "element": "50",
+     "phase": "B",
+     "i_a": 1540.9,
+     "operate_ms": 14.5,
+     "t_trip_ns": 23474500000,
+     "t_fault_ns": 23460000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 55.25
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 30744597,
+     "role": "standby",
+     "takeovers": 2,
+     "stepdowns": 2,
+     "lag_max": 92,
+     "hb_ms": 20,
+     "death_notice": 0
+    },
+    "relay2-b": {
+     "pid": 30248983,
+     "role": "active",
+     "takeovers": 36,
+     "stepdowns": 35,
+     "lag_max": 10,
+     "hb_ms": 20,
+     "death_notice": 0
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 55.25
+  },
+  {
+   "config": "H20",
+   "fault": "I",
+   "fault_cmd": "fault 3PH 0.6 0 0 perm",
+   "run": 7,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 0 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 0,
+   "active_at_load_start": "relay2-b",
+   "acted_on": "relay2-b",
+   "acted_on_pid": 30248983,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2",
+   "false_takeovers_quiet": 44,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 30248983,
+    "signal": "KILL",
+    "kill_mono_ns": 2123837170512,
+    "kill_rc": 0,
+    "fault_mono_ns": 2123837129043,
+    "fault_written_mono_ns": 2123837161990,
+    "fault_written_to_kill_us": 8.5,
+    "detect_mono_ns": 2123856904111,
+    "goose_mono_ns": 2123856948826,
+    "kill_to_detect_us": 19733.6,
+    "kill_to_goose_us": 19778.3,
+    "reason": "peer_silent"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_silent",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "standby",
+    "standby_takeovers_delta": 3
+   },
+   "act_to_takeover_ms": 19.73,
+   "act_to_first_goose_ms": 19.78,
+   "trips": {
+    "R2 standby": {
+     "element": "50",
+     "phase": "B",
+     "i_a": 1540.9,
+     "operate_ms": 14.5,
+     "t_trip_ns": 22234500000,
+     "t_fault_ns": 22220000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 54.75
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 30744597,
+     "role": "standby",
+     "takeovers": 31,
+     "stepdowns": 31,
+     "lag_max": 92,
+     "hb_ms": 20,
+     "death_notice": 0
+    },
+    "relay2-b": {
+     "pid": 31240215,
+     "role": "active",
+     "takeovers": 3,
+     "stepdowns": 2,
+     "lag_max": 4,
+     "hb_ms": 20,
+     "death_notice": 0
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 54.75
+  },
+  {
+   "config": "H20",
+   "fault": "I",
+   "fault_cmd": "fault 3PH 0.6 0 0 perm",
+   "run": 8,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 0 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 0,
+   "active_at_load_start": "relay2-b",
+   "acted_on": "relay2",
+   "acted_on_pid": 30744597,
+   "load_on_acted_relays_cpu": false,
+   "standby": "relay2-b",
+   "false_takeovers_quiet": 55,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 30744597,
+    "signal": "KILL",
+    "kill_mono_ns": 2148701544163,
+    "kill_rc": 0,
+    "fault_mono_ns": 2148701516200,
+    "fault_written_mono_ns": 2148701538002,
+    "fault_written_to_kill_us": 6.2,
+    "detect_mono_ns": 2151153211739,
+    "goose_mono_ns": 2151153281725,
+    "kill_to_detect_us": 2451667.6,
+    "kill_to_goose_us": 2451737.6,
+    "reason": "peer_silent"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_silent",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "active",
+    "standby_takeovers_delta": 8
+   },
+   "act_to_takeover_ms": 2451.67,
+   "act_to_first_goose_ms": 2451.74,
+   "trips": {
+    "R2 standby": {
+     "element": "50",
+     "phase": "B",
+     "i_a": 1541.0,
+     "operate_ms": 14.5,
+     "t_trip_ns": 23094500000,
+     "t_fault_ns": 23080000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 54.75
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 31711253,
+     "role": "standby",
+     "takeovers": 7,
+     "stepdowns": 7,
+     "lag_max": 81,
+     "hb_ms": 20,
+     "death_notice": 0
+    },
+    "relay2-b": {
+     "pid": 31240215,
+     "role": "active",
+     "takeovers": 43,
+     "stepdowns": 42,
+     "lag_max": 4,
+     "hb_ms": 20,
+     "death_notice": 0
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 54.75
+  },
+  {
+   "config": "H20",
+   "fault": "I",
+   "fault_cmd": "fault 3PH 0.6 0 0 perm",
+   "run": 9,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 0 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 0,
+   "active_at_load_start": "relay2-b",
+   "acted_on": "relay2",
+   "acted_on_pid": 31711253,
+   "load_on_acted_relays_cpu": false,
+   "standby": "relay2-b",
+   "false_takeovers_quiet": 51,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 31711253,
+    "signal": "KILL",
+    "kill_mono_ns": 2181593587751,
+    "kill_rc": 0,
+    "fault_mono_ns": 2181593550791,
+    "fault_written_mono_ns": 2181593581345,
+    "fault_written_to_kill_us": 6.4,
+    "detect_mono_ns": 2183912277441,
+    "goose_mono_ns": 2183912329516,
+    "kill_to_detect_us": 2318689.7,
+    "kill_to_goose_us": 2318741.8,
+    "reason": "peer_silent"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_silent",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "active",
+    "standby_takeovers_delta": 20
+   },
+   "act_to_takeover_ms": 2318.69,
+   "act_to_first_goose_ms": 2318.74,
+   "trips": {
+    "R2 standby": {
+     "element": "50",
+     "phase": "B",
+     "i_a": 1540.9,
+     "operate_ms": 14.5,
+     "t_trip_ns": 55994500000,
+     "t_fault_ns": 55980000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 54.75
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 32206869,
+     "role": "standby",
+     "takeovers": 9,
+     "stepdowns": 9,
+     "lag_max": 81,
+     "hb_ms": 20,
+     "death_notice": 0
+    },
+    "relay2-b": {
+     "pid": 31240215,
+     "role": "active",
+     "takeovers": 94,
+     "stepdowns": 93,
+     "lag_max": 4,
+     "hb_ms": 20,
+     "death_notice": 0
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 54.75
+  },
+  {
+   "config": "H20",
+   "fault": "I",
+   "fault_cmd": "fault 3PH 0.6 0 0 perm",
+   "run": 10,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 0 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 0,
+   "active_at_load_start": "relay2-b",
+   "acted_on": "relay2-b",
+   "acted_on_pid": 31240215,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2",
+   "false_takeovers_quiet": 48,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 31240215,
+    "signal": "KILL",
+    "kill_mono_ns": 2213563257808,
+    "kill_rc": 0,
+    "fault_mono_ns": 2213563216152,
+    "fault_written_mono_ns": 2213563247895,
+    "fault_written_to_kill_us": 9.9,
+    "detect_mono_ns": 2213582880246,
+    "goose_mono_ns": 2213582931577,
+    "kill_to_detect_us": 19622.4,
+    "kill_to_goose_us": 19673.8,
+    "reason": "peer_silent"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_silent",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "standby",
+    "standby_takeovers_delta": 3
+   },
+   "act_to_takeover_ms": 19.62,
+   "act_to_first_goose_ms": 19.67,
+   "trips": {
+    "R2 standby": {
+     "element": "50",
+     "phase": "B",
+     "i_a": 1540.9,
+     "operate_ms": 14.5,
+     "t_trip_ns": 30954500000,
+     "t_fault_ns": 30940000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 54.75
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 32206869,
+     "role": "standby",
+     "takeovers": 46,
+     "stepdowns": 46,
+     "lag_max": 81,
+     "hb_ms": 20,
+     "death_notice": 0
+    },
+    "relay2-b": {
+     "pid": 32727063,
+     "role": "active",
+     "takeovers": 2,
+     "stepdowns": 1,
+     "lag_max": 4,
+     "hb_ms": 20,
+     "death_notice": 0
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 54.75
+  },
+  {
+   "config": "H50",
+   "fault": "T",
+   "fault_cmd": "fault AG 0.75 0 0 perm",
+   "run": 1,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 1 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 1,
+   "active_at_load_start": "relay2",
+   "acted_on": "relay2",
+   "acted_on_pid": 33062933,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2-b",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 33062933,
+    "signal": "KILL",
+    "kill_mono_ns": 2248391254504,
+    "kill_rc": 0,
+    "fault_mono_ns": 2248391209770,
+    "fault_written_mono_ns": 2248391246084,
+    "fault_written_to_kill_us": 8.4,
+    "detect_mono_ns": 2248440678517,
+    "goose_mono_ns": 2248440749797,
+    "kill_to_detect_us": 49424.0,
+    "kill_to_goose_us": 49495.3,
+    "reason": "peer_silent"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_silent",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 49.42,
+   "act_to_first_goose_ms": 49.5,
+   "trips": {
+    "R2 standby": {
+     "element": "51",
+     "phase": "A",
+     "i_a": 1058.8,
+     "operate_ms": 260.25,
+     "t_trip_ns": 28360250000,
+     "t_fault_ns": 28100000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 300.5
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 33517589,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 50,
+     "death_notice": 0
+    },
+    "relay2-b": {
+     "pid": 33075223,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 200,
+     "hb_ms": 50,
+     "death_notice": 0
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 300.5
+  },
+  {
+   "config": "H50",
+   "fault": "T",
+   "fault_cmd": "fault AG 0.75 0 0 perm",
+   "run": 2,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 0 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 0,
+   "active_at_load_start": "relay2-b",
+   "acted_on": "relay2-b",
+   "acted_on_pid": 33075223,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 33075223,
+    "signal": "KILL",
+    "kill_mono_ns": 2276018849985,
+    "kill_rc": 0,
+    "fault_mono_ns": 2276018808989,
+    "fault_written_mono_ns": 2276018839901,
+    "fault_written_to_kill_us": 10.1,
+    "detect_mono_ns": 2276050159116,
+    "goose_mono_ns": 2276050205783,
+    "kill_to_detect_us": 31309.1,
+    "kill_to_goose_us": 31355.8,
+    "reason": "peer_silent"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_silent",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 31.31,
+   "act_to_first_goose_ms": 31.36,
+   "trips": {
+    "R2 standby": {
+     "element": "51",
+     "phase": "A",
+     "i_a": 1058.8,
+     "operate_ms": 260.25,
+     "t_trip_ns": 25980250000,
+     "t_fault_ns": 25720000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 300.5
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 33517589,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 201,
+     "hb_ms": 50,
+     "death_notice": 0
+    },
+    "relay2-b": {
+     "pid": 34013207,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 50,
+     "death_notice": 0
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 300.5
+  },
+  {
+   "config": "H50",
+   "fault": "T",
+   "fault_cmd": "fault AG 0.75 0 0 perm",
+   "run": 3,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 1 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 1,
+   "active_at_load_start": "relay2",
+   "acted_on": "relay2",
+   "acted_on_pid": 33517589,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2-b",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 33517589,
+    "signal": "KILL",
+    "kill_mono_ns": 2298623561692,
+    "kill_rc": 0,
+    "fault_mono_ns": 2298623521721,
+    "fault_written_mono_ns": 2298623552910,
+    "fault_written_to_kill_us": 8.8,
+    "detect_mono_ns": 2298672927610,
+    "goose_mono_ns": 2298672992631,
+    "kill_to_detect_us": 49365.9,
+    "kill_to_goose_us": 49430.9,
+    "reason": "peer_silent"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_silent",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 49.37,
+   "act_to_first_goose_ms": 49.43,
+   "trips": {
+    "R2 standby": {
+     "element": "51",
+     "phase": "A",
+     "i_a": 1058.6,
+     "operate_ms": 260.25,
+     "t_trip_ns": 21600250000,
+     "t_fault_ns": 21340000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 300.5
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 34508821,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 50,
+     "death_notice": 0
+    },
+    "relay2-b": {
+     "pid": 34013207,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 200,
+     "hb_ms": 50,
+     "death_notice": 0
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 300.5
+  },
+  {
+   "config": "H50",
+   "fault": "T",
+   "fault_cmd": "fault AG 0.75 0 0 perm",
+   "run": 4,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 0 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 0,
+   "active_at_load_start": "relay2-b",
+   "acted_on": "relay2-b",
+   "acted_on_pid": 34013207,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 34013207,
+    "signal": "KILL",
+    "kill_mono_ns": 2320102830110,
+    "kill_rc": 0,
+    "fault_mono_ns": 2320102788108,
+    "fault_written_mono_ns": 2320102820139,
+    "fault_written_to_kill_us": 10.0,
+    "detect_mono_ns": 2320153160286,
+    "goose_mono_ns": 2320153203182,
+    "kill_to_detect_us": 50330.2,
+    "kill_to_goose_us": 50373.1,
+    "reason": "peer_silent"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_silent",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 50.33,
+   "act_to_first_goose_ms": 50.37,
+   "trips": {
+    "R2 standby": {
+     "element": "51",
+     "phase": "A",
+     "i_a": 1058.8,
+     "operate_ms": 260.25,
+     "t_trip_ns": 20080250000,
+     "t_fault_ns": 19820000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 300.5
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 34508821,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 201,
+     "hb_ms": 50,
+     "death_notice": 0
+    },
+    "relay2-b": {
+     "pid": 35004439,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 50,
+     "death_notice": 0
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 300.5
+  },
+  {
+   "config": "H50",
+   "fault": "T",
+   "fault_cmd": "fault AG 0.75 0 0 perm",
+   "run": 5,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 1 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 1,
+   "active_at_load_start": "relay2",
+   "acted_on": "relay2",
+   "acted_on_pid": 34508821,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2-b",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 34508821,
+    "signal": "KILL",
+    "kill_mono_ns": 2342752309051,
+    "kill_rc": 0,
+    "fault_mono_ns": 2342752266123,
+    "fault_written_mono_ns": 2342752298832,
+    "fault_written_to_kill_us": 10.2,
+    "detect_mono_ns": 2342801894638,
+    "goose_mono_ns": 2342801949338,
+    "kill_to_detect_us": 49585.6,
+    "kill_to_goose_us": 49640.3,
+    "reason": "peer_silent"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_silent",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 49.59,
+   "act_to_first_goose_ms": 49.64,
+   "trips": {
+    "R2 standby": {
+     "element": "51",
+     "phase": "A",
+     "i_a": 1058.8,
+     "operate_ms": 260.25,
+     "t_trip_ns": 21720250000,
+     "t_fault_ns": 21460000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 300.5
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 35500053,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 50,
+     "death_notice": 0
+    },
+    "relay2-b": {
+     "pid": 35004439,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 200,
+     "hb_ms": 50,
+     "death_notice": 0
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 300.5
+  },
+  {
+   "config": "H50",
+   "fault": "T",
+   "fault_cmd": "fault AG 0.75 0 0 perm",
+   "run": 6,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 0 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 0,
+   "active_at_load_start": "relay2-b",
+   "acted_on": "relay2-b",
+   "acted_on_pid": 35004439,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 35004439,
+    "signal": "KILL",
+    "kill_mono_ns": 2366788283766,
+    "kill_rc": 0,
+    "fault_mono_ns": 2366788252762,
+    "fault_written_mono_ns": 2366788277721,
+    "fault_written_to_kill_us": 6.0,
+    "detect_mono_ns": 2366837659686,
+    "goose_mono_ns": 2366837704081,
+    "kill_to_detect_us": 49375.9,
+    "kill_to_goose_us": 49420.3,
+    "reason": "peer_silent"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_silent",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 49.38,
+   "act_to_first_goose_ms": 49.42,
+   "trips": {
+    "R2 standby": {
+     "element": "51",
+     "phase": "A",
+     "i_a": 1058.7,
+     "operate_ms": 260.25,
+     "t_trip_ns": 22760250000,
+     "t_fault_ns": 22500000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 300.5
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 35500053,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 200,
+     "hb_ms": 50,
+     "death_notice": 0
+    },
+    "relay2-b": {
+     "pid": 35995671,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 50,
+     "death_notice": 0
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 300.5
+  },
+  {
+   "config": "H50",
+   "fault": "T",
+   "fault_cmd": "fault AG 0.75 0 0 perm",
+   "run": 7,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 1 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 1,
+   "active_at_load_start": "relay2",
+   "acted_on": "relay2",
+   "acted_on_pid": 35500053,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2-b",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 35500053,
+    "signal": "KILL",
+    "kill_mono_ns": 2388588586169,
+    "kill_rc": 0,
+    "fault_mono_ns": 2388588544630,
+    "fault_written_mono_ns": 2388588577237,
+    "fault_written_to_kill_us": 8.9,
+    "detect_mono_ns": 2388637891765,
+    "goose_mono_ns": 2388637949604,
+    "kill_to_detect_us": 49305.6,
+    "kill_to_goose_us": 49363.4,
+    "reason": "peer_silent"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_silent",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 49.31,
+   "act_to_first_goose_ms": 49.36,
+   "trips": {
+    "R2 standby": {
+     "element": "51",
+     "phase": "A",
+     "i_a": 1058.7,
+     "operate_ms": 260.25,
+     "t_trip_ns": 20560250000,
+     "t_fault_ns": 20300000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 300.5
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 36491285,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 50,
+     "death_notice": 0
+    },
+    "relay2-b": {
+     "pid": 35995671,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 200,
+     "hb_ms": 50,
+     "death_notice": 0
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 300.5
+  },
+  {
+   "config": "H50",
+   "fault": "T",
+   "fault_cmd": "fault AG 0.75 0 0 perm",
+   "run": 8,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 0 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 0,
+   "active_at_load_start": "relay2-b",
+   "acted_on": "relay2-b",
+   "acted_on_pid": 35995671,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 35995671,
+    "signal": "KILL",
+    "kill_mono_ns": 2409760530693,
+    "kill_rc": 0,
+    "fault_mono_ns": 2409760489864,
+    "fault_written_mono_ns": 2409760520758,
+    "fault_written_to_kill_us": 9.9,
+    "detect_mono_ns": 2409810146513,
+    "goose_mono_ns": 2409810243299,
+    "kill_to_detect_us": 49615.8,
+    "kill_to_goose_us": 49712.6,
+    "reason": "peer_silent"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_silent",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 49.62,
+   "act_to_first_goose_ms": 49.71,
+   "trips": {
+    "R2 standby": {
+     "element": "51",
+     "phase": "A",
+     "i_a": 1058.8,
+     "operate_ms": 260.25,
+     "t_trip_ns": 19720250000,
+     "t_fault_ns": 19460000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 300.5
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 36491285,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 201,
+     "hb_ms": 50,
+     "death_notice": 0
+    },
+    "relay2-b": {
+     "pid": 36986903,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 50,
+     "death_notice": 0
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 300.5
+  },
+  {
+   "config": "H50",
+   "fault": "T",
+   "fault_cmd": "fault AG 0.75 0 0 perm",
+   "run": 9,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 1 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 1,
+   "active_at_load_start": "relay2",
+   "acted_on": "relay2",
+   "acted_on_pid": 36491285,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2-b",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 36491285,
+    "signal": "KILL",
+    "kill_mono_ns": 2430637215375,
+    "kill_rc": 0,
+    "fault_mono_ns": 2430637159253,
+    "fault_written_mono_ns": 2430637205258,
+    "fault_written_to_kill_us": 10.1,
+    "detect_mono_ns": 2430687163048,
+    "goose_mono_ns": 2430687228990,
+    "kill_to_detect_us": 49947.7,
+    "kill_to_goose_us": 50013.6,
+    "reason": "peer_silent"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_silent",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 49.95,
+   "act_to_first_goose_ms": 50.01,
+   "trips": {
+    "R2 standby": {
+     "element": "51",
+     "phase": "A",
+     "i_a": 1058.7,
+     "operate_ms": 260.25,
+     "t_trip_ns": 19600250000,
+     "t_fault_ns": 19340000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 300.5
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 37482517,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 50,
+     "death_notice": 0
+    },
+    "relay2-b": {
+     "pid": 36986903,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 200,
+     "hb_ms": 50,
+     "death_notice": 0
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 300.5
+  },
+  {
+   "config": "H50",
+   "fault": "T",
+   "fault_cmd": "fault AG 0.75 0 0 perm",
+   "run": 10,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 0 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 0,
+   "active_at_load_start": "relay2-b",
+   "acted_on": "relay2-b",
+   "acted_on_pid": 36986903,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 36986903,
+    "signal": "KILL",
+    "kill_mono_ns": 2451783499550,
+    "kill_rc": 0,
+    "fault_mono_ns": 2451783470369,
+    "fault_written_mono_ns": 2451783493807,
+    "fault_written_to_kill_us": 5.7,
+    "detect_mono_ns": 2451832922751,
+    "goose_mono_ns": 2451832970550,
+    "kill_to_detect_us": 49423.2,
+    "kill_to_goose_us": 49471.0,
+    "reason": "peer_silent"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_silent",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 49.42,
+   "act_to_first_goose_ms": 49.47,
+   "trips": {
+    "R2 standby": {
+     "element": "51",
+     "phase": "A",
+     "i_a": 1058.7,
+     "operate_ms": 260.25,
+     "t_trip_ns": 19760250000,
+     "t_fault_ns": 19500000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 300.5
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 37482517,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 200,
+     "hb_ms": 50,
+     "death_notice": 0
+    },
+    "relay2-b": {
+     "pid": 37978135,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 50,
+     "death_notice": 0
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 300.5
+  },
+  {
+   "config": "H50",
+   "fault": "I",
+   "fault_cmd": "fault 3PH 0.6 0 0 perm",
+   "run": 1,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 1 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 1,
+   "active_at_load_start": "relay2",
+   "acted_on": "relay2",
+   "acted_on_pid": 37482517,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2-b",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 37482517,
+    "signal": "KILL",
+    "kill_mono_ns": 2474846576532,
+    "kill_rc": 0,
+    "fault_mono_ns": 2474846533007,
+    "fault_written_mono_ns": 2474846566572,
+    "fault_written_to_kill_us": 10.0,
+    "detect_mono_ns": 2474895908730,
+    "goose_mono_ns": 2474895964071,
+    "kill_to_detect_us": 49332.2,
+    "kill_to_goose_us": 49387.5,
+    "reason": "peer_silent"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_silent",
+    "after_the_act": true,
+    "trip_in_first_goose": 1,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 49.33,
+   "act_to_first_goose_ms": 49.39,
+   "trips": {
+    "R2 standby": {
+     "element": "50",
+     "phase": "B",
+     "i_a": 1541.0,
+     "operate_ms": 14.5,
+     "t_trip_ns": 21574500000,
+     "t_fault_ns": 21560000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 74.75
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 38473749,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 50,
+     "death_notice": 0
+    },
+    "relay2-b": {
+     "pid": 37978135,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 200,
+     "hb_ms": 50,
+     "death_notice": 0
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 74.75
+  },
+  {
+   "config": "H50",
+   "fault": "I",
+   "fault_cmd": "fault 3PH 0.6 0 0 perm",
+   "run": 2,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 0 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 0,
+   "active_at_load_start": "relay2-b",
+   "acted_on": "relay2-b",
+   "acted_on_pid": 37978135,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 37978135,
+    "signal": "KILL",
+    "kill_mono_ns": 2502818778460,
+    "kill_rc": 0,
+    "fault_mono_ns": 2502818737690,
+    "fault_written_mono_ns": 2502818771210,
+    "fault_written_to_kill_us": 7.3,
+    "detect_mono_ns": 2502868910269,
+    "goose_mono_ns": 2502868955173,
+    "kill_to_detect_us": 50131.8,
+    "kill_to_goose_us": 50176.7,
+    "reason": "peer_silent"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_silent",
+    "after_the_act": true,
+    "trip_in_first_goose": 1,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 50.13,
+   "act_to_first_goose_ms": 50.18,
+   "trips": {
+    "R2 standby": {
+     "element": "50",
+     "phase": "B",
+     "i_a": 1540.9,
+     "operate_ms": 14.5,
+     "t_trip_ns": 26534500000,
+     "t_fault_ns": 26520000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 87.75
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 38473749,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 200,
+     "hb_ms": 50,
+     "death_notice": 0
+    },
+    "relay2-b": {
+     "pid": 38969367,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 50,
+     "death_notice": 0
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 87.75
+  },
+  {
+   "config": "H50",
+   "fault": "I",
+   "fault_cmd": "fault 3PH 0.6 0 0 perm",
+   "run": 3,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 1 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 1,
+   "active_at_load_start": "relay2",
+   "acted_on": "relay2",
+   "acted_on_pid": 38473749,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2-b",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 38473749,
+    "signal": "KILL",
+    "kill_mono_ns": 2523434042033,
+    "kill_rc": 0,
+    "fault_mono_ns": 2523433998400,
+    "fault_written_mono_ns": 2523434031689,
+    "fault_written_to_kill_us": 10.3,
+    "detect_mono_ns": 2523484159208,
+    "goose_mono_ns": 2523484225680,
+    "kill_to_detect_us": 50117.2,
+    "kill_to_goose_us": 50183.6,
+    "reason": "peer_silent"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_silent",
+    "after_the_act": true,
+    "trip_in_first_goose": 1,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 50.12,
+   "act_to_first_goose_ms": 50.18,
+   "trips": {
+    "R2 standby": {
+     "element": "50",
+     "phase": "B",
+     "i_a": 1540.9,
+     "operate_ms": 14.5,
+     "t_trip_ns": 19154500000,
+     "t_fault_ns": 19140000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 83.0
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 39464981,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 50,
+     "death_notice": 0
+    },
+    "relay2-b": {
+     "pid": 38969367,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 200,
+     "hb_ms": 50,
+     "death_notice": 0
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 83.0
+  },
+  {
+   "config": "H50",
+   "fault": "I",
+   "fault_cmd": "fault 3PH 0.6 0 0 perm",
+   "run": 4,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 0 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 0,
+   "active_at_load_start": "relay2-b",
+   "acted_on": "relay2-b",
+   "acted_on_pid": 38969367,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 38969367,
+    "signal": "KILL",
+    "kill_mono_ns": 2547586030178,
+    "kill_rc": 0,
+    "fault_mono_ns": 2547585965259,
+    "fault_written_mono_ns": 2547586017668,
+    "fault_written_to_kill_us": 12.5,
+    "detect_mono_ns": 2547635897307,
+    "goose_mono_ns": 2547635946710,
+    "kill_to_detect_us": 49867.1,
+    "kill_to_goose_us": 49916.5,
+    "reason": "peer_silent"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_silent",
+    "after_the_act": true,
+    "trip_in_first_goose": 1,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 49.87,
+   "act_to_first_goose_ms": 49.92,
+   "trips": {
+    "R2 standby": {
+     "element": "50",
+     "phase": "B",
+     "i_a": 1541.0,
+     "operate_ms": 14.5,
+     "t_trip_ns": 22314500000,
+     "t_fault_ns": 22300000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 74.75
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 39464981,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 200,
+     "hb_ms": 50,
+     "death_notice": 0
+    },
+    "relay2-b": {
+     "pid": 39960599,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 50,
+     "death_notice": 0
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 74.75
+  },
+  {
+   "config": "H50",
+   "fault": "I",
+   "fault_cmd": "fault 3PH 0.6 0 0 perm",
+   "run": 5,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 1 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 1,
+   "active_at_load_start": "relay2",
+   "acted_on": "relay2",
+   "acted_on_pid": 39464981,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2-b",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 39464981,
+    "signal": "KILL",
+    "kill_mono_ns": 2570725981147,
+    "kill_rc": 0,
+    "fault_mono_ns": 2570725941655,
+    "fault_written_mono_ns": 2570725974411,
+    "fault_written_to_kill_us": 6.7,
+    "detect_mono_ns": 2570747926695,
+    "goose_mono_ns": 2570747988951,
+    "kill_to_detect_us": 21945.5,
+    "kill_to_goose_us": 22007.8,
+    "reason": "peer_silent"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_silent",
+    "after_the_act": true,
+    "trip_in_first_goose": 0,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 21.95,
+   "act_to_first_goose_ms": 22.01,
+   "trips": {
+    "R2 standby": {
+     "element": "50",
+     "phase": "B",
+     "i_a": 1540.9,
+     "operate_ms": 14.5,
+     "t_trip_ns": 21454500000,
+     "t_fault_ns": 21440000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 54.75
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 40456213,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 50,
+     "death_notice": 0
+    },
+    "relay2-b": {
+     "pid": 39960599,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 200,
+     "hb_ms": 50,
+     "death_notice": 0
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 54.75
+  },
+  {
+   "config": "H50",
+   "fault": "I",
+   "fault_cmd": "fault 3PH 0.6 0 0 perm",
+   "run": 6,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 0 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 0,
+   "active_at_load_start": "relay2-b",
+   "acted_on": "relay2-b",
+   "acted_on_pid": 39960599,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 39960599,
+    "signal": "KILL",
+    "kill_mono_ns": 2603078828424,
+    "kill_rc": 0,
+    "fault_mono_ns": 2603078784336,
+    "fault_written_mono_ns": 2603078818179,
+    "fault_written_to_kill_us": 10.2,
+    "detect_mono_ns": 2603129151048,
+    "goose_mono_ns": 2603129197689,
+    "kill_to_detect_us": 50322.6,
+    "kill_to_goose_us": 50369.3,
+    "reason": "peer_silent"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_silent",
+    "after_the_act": true,
+    "trip_in_first_goose": 1,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 50.32,
+   "act_to_first_goose_ms": 50.37,
+   "trips": {
+    "R2 standby": {
+     "element": "50",
+     "phase": "B",
+     "i_a": 1540.9,
+     "operate_ms": 14.5,
+     "t_trip_ns": 30794500000,
+     "t_fault_ns": 30780000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 88.0
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 40456213,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 201,
+     "hb_ms": 50,
+     "death_notice": 0
+    },
+    "relay2-b": {
+     "pid": 40951831,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 50,
+     "death_notice": 0
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 88.0
+  },
+  {
+   "config": "H50",
+   "fault": "I",
+   "fault_cmd": "fault 3PH 0.6 0 0 perm",
+   "run": 7,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 1 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 1,
+   "active_at_load_start": "relay2",
+   "acted_on": "relay2",
+   "acted_on_pid": 40456213,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2-b",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 40456213,
+    "signal": "KILL",
+    "kill_mono_ns": 2633704715137,
+    "kill_rc": 0,
+    "fault_mono_ns": 2633704661348,
+    "fault_written_mono_ns": 2633704705757,
+    "fault_written_to_kill_us": 9.4,
+    "detect_mono_ns": 2633755180567,
+    "goose_mono_ns": 2633755234970,
+    "kill_to_detect_us": 50465.4,
+    "kill_to_goose_us": 50519.8,
+    "reason": "peer_silent"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_silent",
+    "after_the_act": true,
+    "trip_in_first_goose": 1,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 50.47,
+   "act_to_first_goose_ms": 50.52,
+   "trips": {
+    "R2 standby": {
+     "element": "50",
+     "phase": "B",
+     "i_a": 1540.9,
+     "operate_ms": 14.5,
+     "t_trip_ns": 29434500000,
+     "t_fault_ns": 29420000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 74.0
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 41447445,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 50,
+     "death_notice": 0
+    },
+    "relay2-b": {
+     "pid": 40951831,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 201,
+     "hb_ms": 50,
+     "death_notice": 0
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 74.0
+  },
+  {
+   "config": "H50",
+   "fault": "I",
+   "fault_cmd": "fault 3PH 0.6 0 0 perm",
+   "run": 8,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 0 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 0,
+   "active_at_load_start": "relay2-b",
+   "acted_on": "relay2-b",
+   "acted_on_pid": 40951831,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 40951831,
+    "signal": "KILL",
+    "kill_mono_ns": 2662512178229,
+    "kill_rc": 0,
+    "fault_mono_ns": 2662512144853,
+    "fault_written_mono_ns": 2662512171148,
+    "fault_written_to_kill_us": 7.1,
+    "detect_mono_ns": 2662562241175,
+    "goose_mono_ns": 2662562282550,
+    "kill_to_detect_us": 50062.9,
+    "kill_to_goose_us": 50104.3,
+    "reason": "peer_silent"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_silent",
+    "after_the_act": true,
+    "trip_in_first_goose": 1,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 50.06,
+   "act_to_first_goose_ms": 50.1,
+   "trips": {
+    "R2 standby": {
+     "element": "50",
+     "phase": "B",
+     "i_a": 1540.9,
+     "operate_ms": 14.5,
+     "t_trip_ns": 27234500000,
+     "t_fault_ns": 27220000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 81.0
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 41447445,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 201,
+     "hb_ms": 50,
+     "death_notice": 0
+    },
+    "relay2-b": {
+     "pid": 41943063,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 50,
+     "death_notice": 0
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 81.0
+  },
+  {
+   "config": "H50",
+   "fault": "I",
+   "fault_cmd": "fault 3PH 0.6 0 0 perm",
+   "run": 9,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 1 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 1,
+   "active_at_load_start": "relay2",
+   "acted_on": "relay2",
+   "acted_on_pid": 41447445,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2-b",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 41447445,
+    "signal": "KILL",
+    "kill_mono_ns": 2687548947270,
+    "kill_rc": 0,
+    "fault_mono_ns": 2687548907240,
+    "fault_written_mono_ns": 2687548932323,
+    "fault_written_to_kill_us": 14.9,
+    "detect_mono_ns": 2687599021749,
+    "goose_mono_ns": 2687599079951,
+    "kill_to_detect_us": 50074.5,
+    "kill_to_goose_us": 50132.7,
+    "reason": "peer_silent"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_silent",
+    "after_the_act": true,
+    "trip_in_first_goose": 1,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 50.07,
+   "act_to_first_goose_ms": 50.13,
+   "trips": {
+    "R2 standby": {
+     "element": "50",
+     "phase": "B",
+     "i_a": 1540.9,
+     "operate_ms": 14.5,
+     "t_trip_ns": 23274500000,
+     "t_fault_ns": 23260000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 77.75
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 42438677,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 50,
+     "death_notice": 0
+    },
+    "relay2-b": {
+     "pid": 41943063,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 200,
+     "hb_ms": 50,
+     "death_notice": 0
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 77.75
+  },
+  {
+   "config": "H50",
+   "fault": "I",
+   "fault_cmd": "fault 3PH 0.6 0 0 perm",
+   "run": 10,
+   "started": true,
+   "mode": "kill",
+   "loads": [
+    "/data/gridtrip/bin/gt-load -p 63 -c 0 -b 2,5,10,20,30 -P 100 -t 120",
+    "/data/gridtrip/bin/gt-load -p 61 -c 0 -b 50 -P 100 -t 120"
+   ],
+   "load_cpu_63": 0,
+   "active_at_load_start": "relay2-b",
+   "acted_on": "relay2-b",
+   "acted_on_pid": 41943063,
+   "load_on_acted_relays_cpu": true,
+   "standby": "relay2",
+   "false_takeovers_quiet": 0,
+   "quiet_window_s": 10,
+   "failover": {
+    "pid": 41943063,
+    "signal": "KILL",
+    "kill_mono_ns": 2709885853458,
+    "kill_rc": 0,
+    "fault_mono_ns": 2709885812291,
+    "fault_written_mono_ns": 2709885843531,
+    "fault_written_to_kill_us": 9.9,
+    "detect_mono_ns": 2709935723554,
+    "goose_mono_ns": 2709935776795,
+    "kill_to_detect_us": 49870.1,
+    "kill_to_goose_us": 49923.3,
+    "reason": "peer_silent"
+   },
+   "clearing_seen": true,
+   "takeover": {
+    "reason": "peer_silent",
+    "after_the_act": true,
+    "trip_in_first_goose": 1,
+    "role_after": "active",
+    "standby_takeovers_delta": 1
+   },
+   "act_to_takeover_ms": 49.87,
+   "act_to_first_goose_ms": 49.92,
+   "trips": {
+    "R2 standby": {
+     "element": "50",
+     "phase": "B",
+     "i_a": 1540.8,
+     "operate_ms": 14.5,
+     "t_trip_ns": 20614500000,
+     "t_fault_ns": 20600000000
+    }
+   },
+   "tripped_by": [
+    "R2 standby"
+   ],
+   "breakers": {
+    "q1_open": false,
+    "q2_open": true,
+    "source_open": false
+   },
+   "homes": {
+    "dark": 1000,
+    "before_q2_dark_from_fault_ms": null,
+    "beyond_q2_dark_from_fault_ms": 74.5
+   },
+   "holds": {
+    "R1": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    },
+    "R2 standby": {
+     "holds": 0,
+     "held_ms": 0.0,
+     "lost": 0
+    }
+   },
+   "load_output": [],
+   "after_cleanup": {
+    "relay2": {
+     "pid": 42438677,
+     "role": "active",
+     "takeovers": 1,
+     "stepdowns": 0,
+     "lag_max": 200,
+     "hb_ms": 50,
+     "death_notice": 0
+    },
+    "relay2-b": {
+     "pid": 42934295,
+     "role": "standby",
+     "takeovers": 0,
+     "stepdowns": 0,
+     "lag_max": 4,
+     "hb_ms": 50,
+     "death_notice": 0
+    }
+   },
+   "clearing_breaker": "Q2",
+   "fault_to_clearing_open_ms": 74.5
+  }
+ ],
+ "summary": {
+  "K1000 T": {
+   "config": "K1000",
+   "what": "kernel death notice, hang check 1 s",
+   "fault": "timed fault beyond Q2",
+   "runs": 10,
+   "started": 10,
+   "false_takeovers_quiet": 0,
+   "quiet_seconds": 100,
+   "clearing_breaker": {
+    "Q2": 10
+   },
+   "homes_dark": {
+    "1000": 10
+   },
+   "tripped_by": {
+    "R2 standby": 10
+   },
+   "takeover_reason": {
+    "peer_died": 10
+   },
+   "fault_to_clearing_open_ms": {
+    "n": 10,
+    "min": 300.5,
+    "max": 300.5,
+    "mean": 300.5,
+    "median": 300.5
+   },
+   "act_to_takeover_ms": {
+    "n": 10,
+    "min": 0.04,
+    "max": 3.27,
+    "mean": 0.37,
+    "median": 0.04
+   },
+   "load_on_acted_relays_cpu": 10,
+   "runs_with_a_hold": 0
+  },
+  "K1000 I": {
+   "config": "K1000",
+   "what": "kernel death notice, hang check 1 s",
+   "fault": "instant fault beyond Q2",
+   "runs": 10,
+   "started": 10,
+   "false_takeovers_quiet": 0,
+   "quiet_seconds": 100,
+   "clearing_breaker": {
+    "Q2": 10
+   },
+   "homes_dark": {
+    "1000": 10
+   },
+   "tripped_by": {
+    "R2 standby": 10
+   },
+   "takeover_reason": {
+    "peer_died": 10
+   },
+   "fault_to_clearing_open_ms": {
+    "n": 10,
+    "min": 54.75,
+    "max": 62.75,
+    "mean": 55.75,
+    "median": 54.75
+   },
+   "act_to_takeover_ms": {
+    "n": 10,
+    "min": 0.03,
+    "max": 22.85,
+    "mean": 4.59,
+    "median": 0.04
+   },
+   "load_on_acted_relays_cpu": 10,
+   "runs_with_a_hold": 0
+  },
+  "K100 T": {
+   "config": "K100",
+   "what": "kernel death notice, hang check 100 ms",
+   "fault": "timed fault beyond Q2",
+   "runs": 10,
+   "started": 10,
+   "false_takeovers_quiet": 0,
+   "quiet_seconds": 100,
+   "clearing_breaker": {
+    "Q2": 10
+   },
+   "homes_dark": {
+    "1000": 10
+   },
+   "tripped_by": {
+    "R2 standby": 10
+   },
+   "takeover_reason": {
+    "peer_died": 10
+   },
+   "fault_to_clearing_open_ms": {
+    "n": 10,
+    "min": 300.5,
+    "max": 300.5,
+    "mean": 300.5,
+    "median": 300.5
+   },
+   "act_to_takeover_ms": {
+    "n": 10,
+    "min": 0.03,
+    "max": 11.67,
+    "mean": 1.21,
+    "median": 0.04
+   },
+   "load_on_acted_relays_cpu": 10,
+   "runs_with_a_hold": 0
+  },
+  "K100 I": {
+   "config": "K100",
+   "what": "kernel death notice, hang check 100 ms",
+   "fault": "instant fault beyond Q2",
+   "runs": 10,
+   "started": 10,
+   "false_takeovers_quiet": 0,
+   "quiet_seconds": 100,
+   "clearing_breaker": {
+    "Q2": 10
+   },
+   "homes_dark": {
+    "1000": 10
+   },
+   "tripped_by": {
+    "R2 standby": 10
+   },
+   "takeover_reason": {
+    "peer_died": 10
+   },
+   "fault_to_clearing_open_ms": {
+    "n": 10,
+    "min": 54.75,
+    "max": 54.75,
+    "mean": 54.75,
+    "median": 54.75
+   },
+   "act_to_takeover_ms": {
+    "n": 10,
+    "min": 0.03,
+    "max": 1.44,
+    "mean": 0.19,
+    "median": 0.04
+   },
+   "load_on_acted_relays_cpu": 10,
+   "runs_with_a_hold": 0
+  },
+  "H20 T": {
+   "config": "H20",
+   "what": "heartbeat only, 20 ms window",
+   "fault": "timed fault beyond Q2",
+   "runs": 10,
+   "started": 10,
+   "false_takeovers_quiet": 322,
+   "quiet_seconds": 100,
+   "clearing_breaker": {
+    "Q2": 10
+   },
+   "homes_dark": {
+    "1000": 10
+   },
+   "tripped_by": {
+    "R2 standby": 10
+   },
+   "takeover_reason": {
+    "peer_silent": 10
+   },
+   "fault_to_clearing_open_ms": {
+    "n": 10,
+    "min": 300.5,
+    "max": 300.5,
+    "mean": 300.5,
+    "median": 300.5
+   },
+   "act_to_takeover_ms": {
+    "n": 10,
+    "min": 7.8,
+    "max": 2553.72,
+    "mean": 509.97,
+    "median": 19.99
+   },
+   "load_on_acted_relays_cpu": 6,
+   "runs_with_a_hold": 0
+  },
+  "H20 I": {
+   "config": "H20",
+   "what": "heartbeat only, 20 ms window",
+   "fault": "instant fault beyond Q2",
+   "runs": 10,
+   "started": 10,
+   "false_takeovers_quiet": 485,
+   "quiet_seconds": 100,
+   "clearing_breaker": {
+    "Q2": 10
+   },
+   "homes_dark": {
+    "1000": 10
+   },
+   "tripped_by": {
+    "R2 standby": 10
+   },
+   "takeover_reason": {
+    "peer_silent": 10
+   },
+   "fault_to_clearing_open_ms": {
+    "n": 10,
+    "min": 54.75,
+    "max": 66.0,
+    "mean": 56.45,
+    "median": 54.75
+   },
+   "act_to_takeover_ms": {
+    "n": 10,
+    "min": 19.62,
+    "max": 2575.12,
+    "mean": 951.81,
+    "median": 26.3
+   },
+   "load_on_acted_relays_cpu": 6,
+   "runs_with_a_hold": 0
+  },
+  "H50 T": {
+   "config": "H50",
+   "what": "heartbeat only, 50 ms window",
+   "fault": "timed fault beyond Q2",
+   "runs": 10,
+   "started": 10,
+   "false_takeovers_quiet": 0,
+   "quiet_seconds": 100,
+   "clearing_breaker": {
+    "Q2": 10
+   },
+   "homes_dark": {
+    "1000": 10
+   },
+   "tripped_by": {
+    "R2 standby": 10
+   },
+   "takeover_reason": {
+    "peer_silent": 10
+   },
+   "fault_to_clearing_open_ms": {
+    "n": 10,
+    "min": 300.5,
+    "max": 300.5,
+    "mean": 300.5,
+    "median": 300.5
+   },
+   "act_to_takeover_ms": {
+    "n": 10,
+    "min": 31.31,
+    "max": 50.33,
+    "mean": 47.77,
+    "median": 49.42
+   },
+   "load_on_acted_relays_cpu": 10,
+   "runs_with_a_hold": 0
+  },
+  "H50 I": {
+   "config": "H50",
+   "what": "heartbeat only, 50 ms window",
+   "fault": "instant fault beyond Q2",
+   "runs": 10,
+   "started": 10,
+   "false_takeovers_quiet": 0,
+   "quiet_seconds": 100,
+   "clearing_breaker": {
+    "Q2": 10
+   },
+   "homes_dark": {
+    "1000": 10
+   },
+   "tripped_by": {
+    "R2 standby": 10
+   },
+   "takeover_reason": {
+    "peer_silent": 10
+   },
+   "fault_to_clearing_open_ms": {
+    "n": 10,
+    "min": 54.75,
+    "max": 88.0,
+    "mean": 77.03,
+    "median": 76.25
+   },
+   "act_to_takeover_ms": {
+    "n": 10,
+    "min": 21.95,
+    "max": 50.47,
+    "mean": 47.22,
+    "median": 50.06
+   },
+   "load_on_acted_relays_cpu": 10,
+   "runs_with_a_hold": 0
+  }
+ }
+}

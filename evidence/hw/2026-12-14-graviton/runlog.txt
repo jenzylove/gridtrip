@@ -33,3 +33,8 @@ Thu Jan  1 02:24:48 GMT 1970
 [2026-12-13T15:11:33Z] clock set with 'toybox date -u -s "2026-12-13 15:11:33"' from the host's UTC; target now: Sun Dec 13 15:11:33 GMT 2026
 [2026-12-13T15:17:46Z] runner check for runs 13 and 14 (not counted): live_stakes_load.py K1000, timed fault, 1 run kill, 1 run hang, output in ~/gt-hw/smoke
 [2026-12-13T15:19:17Z] runner check done
+[2026-12-13T15:19:52Z] run 13: stakes under load, relay killed, K1000 K100 H20 H50, timed and instant, 10 runs each
+[2026-12-13T15:54:06Z] exit 0
+[2026-12-13T15:54:06Z] run 14: hang (SIGSTOP) under load, K1000 K100 H20 H50, timed and instant, 10 runs each
+[2026-12-13T16:25:36Z] exit 0
+[2026-12-13T16:26:09Z] run 15: load placement, bursts at priority 50 on the relay's CPU and at 63 on CPU 0, H20 K100 K1000, 300 s each
