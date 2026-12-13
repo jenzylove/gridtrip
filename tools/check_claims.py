@@ -409,6 +409,32 @@ def c_stakes_landing():
     return out
 
 
+# ------------------------------------------------------------ port matrix
+F_PORT = "evidence/port/2026-12-13-examples-x86_64.json"
+
+
+def c_port():
+    d = jload(F_PORT)
+    out = []
+    for key, label in (("full", "all upstream examples"), ("default", "default build")):
+        b = d["builds"][key]
+        res = b["results"]
+        passed = sum(1 for r in res if r["pass"] and r["rules"] > 0 and r["rules_held"] == r["rules"])
+        out.append(("%s: examples passing" % label, b["examples_pass"], passed))
+        out.append(("%s: examples built" % label, b["examples_built"], len(res)))
+    full, default = d["builds"]["full"], d["builds"]["default"]
+    out += [("README: examples passing (all)", claimed(README, r"\*\*(\d+) of \d+\*\* libiec61850 examples pass on QNX 8\.0"), full["examples_pass"]),
+            ("README: examples built (all)", claimed(README, r"\*\*\d+ of (\d+)\*\* libiec61850 examples pass on QNX 8\.0"), full["examples_built"]),
+            ("README: default build passing", claimed(README, r"default build: (\d+) of \d+"), default["examples_pass"]),
+            ("README: default build built", claimed(README, r"default build: \d+ of (\d+)"), default["examples_built"])]
+    it = d["interop"]
+    out += [("README: interop pairs passing", claimed(README, r"(\d+) of \d+ Linux client to QNX server pairs"), it["pairs_pass"]),
+            ("README: interop pairs", claimed(README, r"\d+ of (\d+) Linux client to QNX server pairs"), it["pairs"]),
+            ("interop pairs passing recomputed from rules", it["pairs_pass"],
+             sum(1 for r in it["results"] if r["rules_held"] == r["rules"]))]
+    return out
+
+
 def main():
     claim("standby: killed runs operate 403.75 ms, 10 of 10", F_STANDBY, c_standby_kill)
     claim("standby: the 10 no kill runs operate at the same time", F_STANDBY, c_standby_baseline)
@@ -428,6 +454,7 @@ def main():
     claim("scenario suite: 194 of 207, 0 wrong", F_HOST, c_suite)
     claim("unit tests: 1,355 checks", F_HOST, c_checks)
     claim("MMS: a standard IEC 61850 client browsed the relay and got the trip report", F_MMS, c_mms)
+    claim("port: libiec61850 examples passing on QNX, and the interop pairs", F_PORT, c_port)
     bad = RESULTS.count(False)
     print("\n%d claims checked, %d ok, %d mismatch" % (len(RESULTS), RESULTS.count(True), bad))
     if bad:

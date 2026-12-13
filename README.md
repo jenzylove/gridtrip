@@ -13,7 +13,7 @@
   <a href="https://gridtrip.vercel.app"><img src="https://img.shields.io/badge/live-gridtrip.vercel.app-ff4b3e" alt="Live site"></a>
 </p>
 
-GridTrip is an open source protection relay for the power grid, running on QNX 8.0. A protection relay is the box in every substation that watches a power line and opens the breaker (the big switch) when the line shorts. GridTrip also ports the open IEC 61850 stack, libiec61850, to QNX 8.0, with five patches that include fixes for the library's BSD network layer.
+GridTrip is an open source protection relay for the power grid, running on QNX 8.0. A protection relay is the box in every substation that watches a power line and opens the breaker (the big switch) when the line shorts. GridTrip also ports the open IEC 61850 stack, libiec61850, to QNX 8.0, with six patches that include fixes for the library's BSD network layer, and runs the stack's own examples on QNX: **43 of 47** pass.
 
 ![GridTrip landing: a recorded fault on QNX, tripped in 10.25 ms](docs/img/hero.png)
 
@@ -174,7 +174,7 @@ The relay tripped by 50 in 10.25 ms of model time, as in every other run; the tr
 
 **Category: Open-Source Contribution & Ports.** Upstream: [mz-automation/libiec61850](https://github.com/mz-automation/libiec61850) by MZ Automation (GPL-3.0), the open source IEC 61850 stack. It runs on Linux, Windows and BSD; GridTrip adds a QNX 8.0 target.
 
-[port/build.sh](port/build.sh) fetches libiec61850 at tag `v1.6.2.1`, applies five patches and cross builds it for QNX 8.0. Upstream code is fetched at build time, never copied into this repo and never forked.
+[port/build.sh](port/build.sh) fetches libiec61850 at tag `v1.6.2.1`, applies six patches and cross builds it for QNX 8.0. Upstream code is fetched at build time, never copied into this repo and never forked.
 
 | Patch | What it fixes |
 |---|---|
@@ -183,8 +183,25 @@ The relay tripped by 50 in 10.25 ms of model time, as in every other run; the tr
 | [0003](port/patches/0003-filesystem-QNX-directory-type-via-dirent-extra.patch) | QNX `struct dirent` has no `d_type`. Directory listing now asks for a stat record per entry with `dircntl(D_FLAG_STAT)`. |
 | [0004](port/patches/0004-ethernet-bsd-cloning-bpf-device-VLAN-aware-filter-fixes.patch) | Four bugs in the BSD Ethernet layer, found on QNX, that affect every BSD style system: tries the cloning `/dev/bpf` device first; sets non blocking mode with `fcntl` instead of passing a pointer as the flags; accepts GOOSE and SV behind an 802.1Q VLAN tag (Linux strips the tag first, so the bug never showed there); builds the address filter from the address bytes in network order instead of the bytes of a pointer. |
 | [0005](port/patches/0005-ethernet-bsd-larger-BPF-buffer-and-drop-counters.patch) | Asks BPF for a 512 KiB capture buffer (`BIOCSBLEN`) so 4000 frames a second survive a short stall, and exposes the drop counters (`BIOCGSTATS`). |
+| [0006](port/patches/0006-examples-never-pass-NULL-to-printf-s.patch) | Found by the coverage run below: four example servers died with SIGSEGV on their first client request. Each printed a string the stack hands it as NULL (a whole RCB read, a file directory request, a whole logical node read); glibc prints `(null)`, the QNX C library faults. The examples now print `-`. No library change. |
 
-**Output:** `libiec61850.so.1.6.2`, the static library, and 39 example programs, GOOSE and Sampled Values publishers and subscribers among them, for x86_64 and aarch64le (459 of 459 build steps each, [spike 1](docs/spikes/01-libiec61850-qnx-build.md)). Raw Ethernet GOOSE and SV were proven in both directions between QNX and a Linux host ([spike 2](docs/spikes/02-raw-ethernet-goose-sv-on-qnx.md)).
+**Output:** `libiec61850.so.1.6.2`, the static library, and 39 example programs for x86_64 and aarch64le (459 of 459 build steps each, [spike 1](docs/spikes/01-libiec61850-qnx-build.md)). `GT_FULL=1 port/build.sh` adds mbedtls 3.6.0 and sqlite the way upstream documents it and builds all 47 examples upstream CMake knows, TLS, R-GOOSE, R-SV, SNTP and the log service among them (705 of 705 steps on each architecture, [build](evidence/port/2026-12-13-build.txt)). Raw Ethernet GOOSE and SV were proven in both directions between QNX and a Linux host ([spike 2](docs/spikes/02-raw-ethernet-goose-sv-on-qnx.md)).
+
+**Coverage on QNX 8.0:** libiec61850 has no C unit test suite, so its 47 example programs are the test. [deploy/port-matrix.sh](deploy/port-matrix.sh) runs every one on QNX 8.0 x86_64 in QEMU beside a partner that exercises it, and judges it only by its own output against rules written in the script before the first run; it must also leave no core file. **43 of 47** libiec61850 examples pass on QNX 8.0 (default build: 38 of 39, the log client has no log server without sqlite). Across the bridge to the QNX network stack, not loopback, 4 of 4 Linux client to QNX server pairs pass ([deploy/port-interop.sh](deploy/port-interop.sh)). [Every rule and verdict](evidence/port/2026-12-13-examples-x86_64.txt), [raw logs](evidence/port/2026-12-13-raw).
+
+| Examples | Partner | Pass |
+|---|---|---|
+| 17 MMS servers (basic I/O, control, reporting, files, logging on sqlite, password and access control, setting groups, substitution, deadband, dynamic and config file models, threadless) | their client example over TCP 102, or `mms_utility` identify, browse and read | 17 of 17 |
+| 16 MMS clients and tools (`client_example1` to `5`, async, reporting, control, arrays, files, GoCB, SV client, log client, `mms_utility`, `file-tool`) | the matching server example | 16 of 16 |
+| 4 GOOSE over raw Ethernet (publisher, subscriber, observer, GOOSE server) | each other on `vtnet0` through BPF | 4 of 4 |
+| 3 Sampled Values over raw Ethernet (publisher, subscriber, IEC 61850-9-2 LE merging unit) | each other on `vtnet0` through BPF | 3 of 3 |
+| 2 MMS over TLS (server, client) | each other, shipped certificates, mutual authentication | 2 of 2 |
+| 4 routable GOOSE and SV over UDP (R-GOOSE, R-SV) | each other, unicast and multicast | 1 of 4 |
+| 1 SNTP client | QNX's own `ntpd` | 0 of 1 |
+
+Two clients, the SV client and the log client, ask for objects no shipped server has (`simpleIOGenericIO/LLN0.Volt`, `TestIEDGenericIO`), so their rule is only that the server answers the request. The four that fail, honestly: the SNTP client ignores every reply on every platform, because the socket layer reports the source as `host:port` and the client compares it with the bare address (an upstream bug, still on master; a [one line fix](evidence/port/proposed-sntp-source-address-check.diff) made it sync against QNX `ntpd`, [check](evidence/port/2026-12-13-sntp-fix-check.txt), not applied to the port). The R-GOOSE and R-SV subscribers start cleanly but accept no message; the R-GOOSE publisher passes its own rules (it sends without error), yet nothing received it. In the shipped R-GOOSE sources the subscriber filters on APPID 1000 while the publisher sends 0x4001; the R-SV cause was not found, and these are not claimed as QNX bugs.
+
+**Fuzzing:** upstream's seven fuzz targets ran against the patched source on the Linux host with libFuzzer and AddressSanitizer, 20 minutes each ([tools/port_fuzz.sh](tools/port_fuzz.sh)). One crash: a one byte heap overflow in the BER bit string encoder, already fixed on upstream master (d75cdd0) but not in the v1.6.2.1 tag; reproducer and cause in [the fuzz run](evidence/port/2026-12-13-fuzz.txt). Six targets ran clean; one of them (GOOSE) found no coverage past its first input, so it proves little.
 
 **Upstream status:** libiec61850 has pull requests switched off on GitHub, so the fixes were reported upstream as an issue with the patches inline: [mz-automation/libiec61850#634](https://github.com/mz-automation/libiec61850/issues/634). It also explains an open FreeBSD report from 2023 (#474) that the VLAN aware filter fixes. The patches are published here in `git apply` form, each one self contained. The port is also offered to QNX's official ports repo as [qnx-ports/build-files#380](https://github.com/qnx-ports/build-files/pull/380), and the codelab to [qnx/codelabs#139](https://github.com/qnx/codelabs/pull/139).
 
@@ -298,7 +315,7 @@ Full model, every attack row and who enforced it (kernel or resource manager): [
 |---|---|
 | [src/core](src/core) | Relay core in plain C11: phasors, the five protection elements, grid model, COMTRADE writer |
 | [src/qnx](src/qnx) | The QNX processes (`plant`, `relay`, `breaker`, `panel`), the attack tool, and shared QNX helpers in `common/` |
-| [port](port) | The libiec61850 port: `build.sh`, five patches, CMake toolchain files for QNX |
+| [port](port) | The libiec61850 port: `build.sh`, six patches, CMake toolchain files for QNX |
 | [deploy](deploy) | Build, install, start, stop, secure image and live scenario scripts |
 | [security](security) | The QNX security policy and the mkqnximage priority cap option |
 | [evidence](evidence) | Live QNX runs, attack runs, host test run, aarch64le build |
