@@ -1,0 +1,26 @@
+GridTrip host tests and scenario suite
+captured 2026-12-13 15:11 UTC on Linux x86_64, cmake version 3.28.3, cc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+commands: cmake -S . -B build/host -G Ninja && cmake --build build/host && ctest --test-dir build/host && build/host/gt_scenarios
+
+1/5 Test #1: test_comtrade ....................   Passed    0.01 sec
+2/5 Test #2: test_goose_auth ..................   Passed    0.02 sec
+3/5 Test #3: test_grid ........................   Passed    0.03 sec
+4/5 Test #4: test_phasor ......................   Passed    0.14 sec
+5/5 Test #5: test_relay .......................   Passed    1.48 sec
+100% tests passed, 0 tests failed out of 5
+
+test_comtrade: 138 checks, 0 failed
+test_goose_auth: 51 checks, 0 failed
+test_grid: 135 passed, 0 failed
+test_phasor: 16 checks, 0 failed
+test_relay: 1142 checks, 0 failed
+
+207 scenarios: 194 pass, 0 fail, 13 ambiguous (not judged)
+  NO_TRIP           9  pass 9
+  TRIP_50          35  pass 35
+  TRIP_51          44  pass 44
+  RECLOSE_OK       44  pass 44
+  LOCKOUT          38  pass 38
+  BF_UPSTREAM      15  pass 15
+  INRUSH_BLOCKED    9  pass 9
+  AMBIGUOUS        13

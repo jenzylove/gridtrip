@@ -30,7 +30,7 @@ F_HOLD1 = LIVE + "2026-12-08-qemu-hold-run1.json"
 F_HOLD2 = LIVE + "2026-12-08-qemu-hold-run2.json"
 F_AUTH = "evidence/security/2026-12-12-goose-auth.txt"
 F_ATTACK = "evidence/security/2026-12-12-attack-full.txt"
-F_HOST = "evidence/host/2026-12-12-host-tests.txt"
+F_HOST = "evidence/host/2026-12-13-host-tests.txt"
 F_CSUITE = "evidence/host/2026-12-12-coordination.jsonl"
 F_MMS = LIVE + "2026-12-13-mms.json"
 README = "README.md"
@@ -369,6 +369,7 @@ def c_suite():
 def c_checks():
     t = text(F_HOST)
     parts = {"relay": r"test_relay: (\d+) checks, 0 failed", "COMTRADE": r"test_comtrade: (\d+) checks, 0 failed",
+             "GOOSE authentication": r"test_goose_auth: (\d+) checks, 0 failed",
              "grid model": r"test_grid: (\d+) passed, 0 failed", "phasors": r"test_phasor: (\d+) checks, 0 failed"}
     got = {k: int(re.search(p, t).group(1)) for k, p in parts.items()}
     out = [("total checks", claimed(README, r"\*\*([\d,]+) checks\*\*"), sum(got.values()))]
@@ -976,7 +977,7 @@ def main():
     claim("live runs: 6.0 and 10.25 ms instant, 160.25 ms breaker failure, 27 of 27", ", ".join(F_LIVE5), c_live_instant)
     claim("Linux host: same faults within one sample of QNX", F_LINUX + " and " + F_HOLD2, c_linux)
     claim("scenario suite: 194 of 207, 0 wrong", F_HOST, c_suite)
-    claim("unit tests: 1,355 checks", F_HOST, c_checks)
+    claim("unit tests: 1,482 checks", F_HOST, c_checks)
     claim("MMS: a standard IEC 61850 client browsed the relay and got the trip report", F_MMS, c_mms)
     claim("port: libiec61850 examples passing on QNX, and the interop pairs", F_PORT, c_port)
     claim("port: the landing's port section", F_PORT + " and port/", c_port_landing)
