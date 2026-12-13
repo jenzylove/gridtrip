@@ -51,6 +51,8 @@ static rcvid_t watch_rcvid;
 static atomic_int hb_cnt_rx = -1, armed, watching;   /* hb_cnt_rx: the active's sample count in its last heartbeat */
 static atomic_int peer_pid = -1;
 static uint64_t lag_since;                     /* SV thread: ClockCycles when the lag first exceeded hb_miss, 0 if not */
+static unsigned long long hb_seen;             /* SV thread: n_hb_rx when it last looked */
+static int hb_quiet;                           /* SV thread: our samples since a heartbeat last arrived */
 static atomic_int lag_max;                     /* largest lag seen behind a live peer (samples) */
 
 static atomic_ullong n_hb_tx, n_hb_rx, n_takeovers, n_stepdowns;
@@ -294,6 +296,17 @@ void gt_peer_on_sample(int cnt)
     } else if (r == GT_PEER_ROLE_STANDBY && atomic_load(&armed)) {
         int pc = atomic_load(&hb_cnt_rx);
         if (pc < 0) return;
+        /* No heartbeat at all while we took in hb_ms worth of samples (4 a ms): the peer is dead or
+         * hung. Checked on its own because the lag below wraps with the sample count, so a peer silent
+         * for half a second or more would look ahead of us. Counted in our samples, not wall time,
+         * so a stall of the whole guest (both relays frozen) does not count as silence. */
+        unsigned long long rx = atomic_load(&n_hb_rx);
+        if (rx != hb_seen) { hb_seen = rx; hb_quiet = 0; }
+        else if (++hb_quiet > cfg.hb_ms * 4) {
+            hb_quiet = 0; lag_since = 0;
+            takeover(R_PEER_SILENT, gt_mono_ns());
+            return;
+        }
         int lag = (cnt - pc + GT_PEER_CNT_WRAP) % GT_PEER_CNT_WRAP;
         if (lag > GT_PEER_CNT_WRAP / 2) lag = 0;               /* the peer is ahead of us */
         if (lag > atomic_load(&lag_max)) atomic_store(&lag_max, lag);
