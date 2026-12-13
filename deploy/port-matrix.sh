@@ -52,7 +52,7 @@ CHECKS="$OUT/checks.tsv"; : > "$CHECKS"
 PARTNERS="$OUT/partners.tsv"; : > "$PARTNERS"
 CASE=""; RULES=(); HOSTPIDS=(); PROGS=(); STAGED=()
 
-tq() { ssh "${SSHO[@]}" root@"$IP" "$@"; }
+tq() { timeout 60 ssh -n "${SSHO[@]}" root@"$IP" "$@"; }   # -n: never read the runner's stdin
 
 # stage <binary>...: fresh /tmp/gtx on the target holding just these binaries.
 # Old core files of these binaries are removed so a crash in this case shows up.

@@ -21,7 +21,7 @@ SSHO=(-q -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMod
 T=/tmp/gtx
 rm -rf "$OUT"; mkdir -p "$OUT/bin"
 : > "$OUT/checks.tsv"
-tq() { ssh "${SSHO[@]}" root@"$IP" "$@"; }
+tq() { timeout 60 ssh -n "${SSHO[@]}" root@"$IP" "$@"; }   # -n: never read the runner's stdin
 SPID=""; SPROG=""
 
 server() {   # server <case> <qnx binary path under examples/> [extra setup command]
