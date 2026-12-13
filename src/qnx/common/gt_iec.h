@@ -66,6 +66,12 @@ enum { GT_BG_OWN, GT_BG_UP, GT_BG_JAM, GT_BG_N };
 #define GT_RELAY2_GOID      "GTRELAY02"
 #define GT_RELAY2_APPID     0x0003
 #define GT_RELAY2_DST       { 0x01, 0x0C, 0xCD, 0x01, 0x00, 0x03 }
+/* R2's hot standby relay (gt-relay -n 2 -R standby): its own control block, as GTRELAY1B for R1 */
+#define GT_RELAY2B_GOCBREF  "GTRELAY2BLD0/LLN0$GO$Trip"
+#define GT_RELAY2B_DATSET   "GTRELAY2BLD0/LLN0$TripDs"
+#define GT_RELAY2B_GOID     "GTRELAY2B"
+#define GT_RELAY2B_APPID    0x0012
+#define GT_RELAY2B_DST      { 0x01, 0x0C, 0xCD, 0x01, 0x00, 0x12 }
 #define GT_BRK2_GOCBREF     "GTBRK02LD0/LLN0$GO$Pos"
 #define GT_BRK2_DATSET      "GTBRK02LD0/LLN0$PosDs"
 #define GT_BRK2_GOID        "GTBRK02"

@@ -23,6 +23,10 @@ typedef struct {
     const char *dev_relay, *dev_events, *dev_breaker;
     const char *ied;                            /* relay IED name (COMTRADE device) */
     const char *own_name, *up_name;             /* breakers in plain words */
+    /* hot standby relay b of this instance (gt-relay -R standby) and the pair's names (gt_msg.h) */
+    const char *relayb_gocbref, *relayb_datset, *relayb_goid; uint16_t relayb_appid; uint8_t relayb_dst[6];
+    const char *dev_relay_b, *dev_events_b, *log_b;
+    const char *peer_a, *peer_b;
     /* plant mechanism commands (gt_msg.h) for this breaker IED's own and upstream breaker */
     uint16_t open_own, close_own, open_up, close_up;
 } gt_inst_t;

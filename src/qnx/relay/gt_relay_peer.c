@@ -233,7 +233,28 @@ static void *watch_thread(void *arg)
         atomic_store(&armed, 0);
         atomic_store(&watching, 1);
         if (MsgSend(coid, &q, sizeof q, &r, sizeof r) == -1) { atomic_store(&watching, 0); name_close(coid); continue; }
-        GT_LOGI("relay %c is standby, watching relay %c (pid %d)", cfg.self, cfg.self == 'a' ? 'b' : 'a', r.pid);
+        GT_LOGI("relay %c is standby, watching relay %c (pid %d)%s", cfg.self, cfg.self == 'a' ? 'b' : 'a', r.pid,
+                cfg.no_watch ? " by its heartbeat only" : "");
+        if (cfg.no_watch) {
+            /* heartbeat only: no WATCH, so no death notice. Wait until the heartbeat check in
+             * gt_peer_on_sample() takes over (it wakes us), or the peer has gone and come back. */
+            while (!gt_stop && atomic_load(&role) == GT_PEER_ROLE_STANDBY) {
+                struct _pulse p;
+                uint64_t to = 200000000ULL;
+                TimerTimeout(CLOCK_MONOTONIC, _NTO_TIMEOUT_RECEIVE, NULL, &to, NULL);
+                if (MsgReceivePulse(chid_ctl, &p, sizeof p, NULL) == 0 && p.code == PC_QUIT) break;
+                if (!atomic_load(&armed)) {
+                    /* no heartbeat yet: check that the peer we registered with is still the active one */
+                    gt_peer_reply_t s;
+                    q.type = GT_PEER_MSG_STATUS;
+                    if (MsgSend(coid, &q, sizeof q, &s, sizeof s) == -1 || s.role != GT_PEER_ROLE_ACTIVE) break;
+                }
+            }
+            atomic_store(&watching, 0);
+            atomic_store(&armed, 0);
+            name_close(coid);
+            continue;
+        }
         q.type = GT_PEER_MSG_WATCH;
         memset(&r, 0, sizeof r);
         int rc = MsgSend(coid, &q, sizeof q, &r, sizeof r);
@@ -292,8 +313,10 @@ int gt_peer_start(const gt_peer_cfg_t *c)
     if (cfg.hb_every < 1) cfg.hb_every = 1;
     if (cfg.hb_miss <= cfg.hb_every) cfg.hb_miss = cfg.hb_every + 1;
     if (cfg.hb_ms < 1) cfg.hb_ms = 1;
-    snprintf(my_name, sizeof my_name, "%s", cfg.self == 'a' ? GT_RELAY_PEER_A : GT_RELAY_PEER_B);
-    snprintf(peer_name, sizeof peer_name, "%s", cfg.self == 'a' ? GT_RELAY_PEER_B : GT_RELAY_PEER_A);
+    if (!cfg.name_a) cfg.name_a = GT_RELAY_PEER_A;
+    if (!cfg.name_b) cfg.name_b = GT_RELAY_PEER_B;
+    snprintf(my_name, sizeof my_name, "%s", cfg.self == 'a' ? cfg.name_a : cfg.name_b);
+    snprintf(peer_name, sizeof peer_name, "%s", cfg.self == 'a' ? cfg.name_b : cfg.name_a);
     gt_mutex_init_pi(&wlock);
     atomic_store(&role, GT_PEER_ROLE_STANDBY);     /* silent until the watcher decides */
     att = name_attach(NULL, my_name, 0);
@@ -308,8 +331,8 @@ int gt_peer_start(const gt_peer_cfg_t *c)
     if (gt_thread_start(&t, "peer-hb", cfg.prio, -1, hb_thread, NULL)) return -1;
     if (gt_thread_start(&t, "peer-watch", cfg.prio, -1, watch_thread, NULL)) return -1;
     GT_LOGI("relay %c registered as %s (%s), heartbeat every %d samples, takeover when the active relay is more than %d"
-            " samples behind for %d ms", cfg.self, my_name, cfg.prefer_active ? "primary" : "standby", cfg.hb_every,
-            cfg.hb_miss, cfg.hb_ms);
+            " samples behind for %d ms%s", cfg.self, my_name, cfg.prefer_active ? "primary" : "standby", cfg.hb_every,
+            cfg.hb_miss, cfg.hb_ms, cfg.no_watch ? "; no death notice (heartbeat only)" : "");
     return 0;
 }
 
@@ -340,6 +363,7 @@ void gt_peer_json(gt_json_t *j)
     GJ_STR(j, "peer", p);
     GJ_INT(j, "peer_pid", atomic_load(&peer_pid));
     GJ_INT(j, "watching", atomic_load(&watching));
+    GJ_INT(j, "death_notice", !cfg.no_watch);
     GJ_INT(j, "hb_every", cfg.hb_every);
     GJ_INT(j, "hb_miss", cfg.hb_miss);
     GJ_INT(j, "hb_ms", cfg.hb_ms);

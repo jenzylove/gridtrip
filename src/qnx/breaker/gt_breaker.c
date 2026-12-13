@@ -263,15 +263,16 @@ static void *goose_rx_thread(void *arg)
     if (gt_l2_open(&l2, ifname, GT_GOOSE_ETHERTYPE)) exit(1);
     GooseReceiver gr = GooseReceiver_create();
     static const gt_gv_type_t types[GT_RG_N] = { GT_GV_BOOL, GT_GV_BOOL, GT_GV_BOOL, GT_GV_INT32, GT_GV_BOOL };
-    uint8_t dst[6], dstb[6] = GT_RELAYB_DST;
+    uint8_t dst[6], dstb[6];
     memcpy(dst, inst->relay_dst, 6);
+    memcpy(dstb, inst->relayb_dst, 6);
     GooseSubscriber s = gt_gsub_create(inst->relay_gocbref, inst->relay_appid, dst, GT_RG_N, types, relay_listener, NULL);
     GooseReceiver_addSubscriber(gr, s);
-    if (inst->n == 1) {   /* the hot standby relay of R1 (gt-relay -R standby) publishes on its own control block */
-        GooseSubscriber sb = gt_gsub_create(GT_RELAYB_GOCBREF, GT_RELAYB_APPID, dstb, GT_RG_N, types, relay_listener, (void *)1);
+    {   /* the hot standby relay (gt-relay -R standby) publishes on its own control block */
+        GooseSubscriber sb = gt_gsub_create(inst->relayb_gocbref, inst->relayb_appid, dstb, GT_RG_N, types, relay_listener, (void *)1);
         GooseReceiver_addSubscriber(gr, sb);
     }
-    GT_LOGI("relay GOOSE subscriber on %s: %s%s", ifname, inst->relay_gocbref, inst->n == 1 ? " and its standby " GT_RELAYB_GOCBREF : "");
+    GT_LOGI("relay GOOSE subscriber on %s: %s and its standby %s", ifname, inst->relay_gocbref, inst->relayb_gocbref);
     while (!gt_stop) {
         if (gt_l2_wait(&l2, 100) <= 0) continue;
         int n;
@@ -406,8 +407,8 @@ int main(int argc, char **argv)
     gt_log_init(inst->n == 2 ? "gt-breaker2" : "gt-breaker");
     if (opt_key && gt_gauth_load(opt_key) != 0) return 1;
     {
-        uint16_t ids[2] = { inst->relay_appid, GT_RELAYB_APPID };
-        gt_gauth_rx_appids(ids, inst->n == 1 ? 2 : 1);
+        uint16_t ids[2] = { inst->relay_appid, inst->relayb_appid };
+        gt_gauth_rx_appids(ids, 2);
     }
     gt_signals_block();
     GT_LOGI("housekeeping threads on cpu mask 0x%x", gt_housekeeping_cpus());

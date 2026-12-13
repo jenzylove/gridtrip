@@ -61,8 +61,9 @@ static int opt_cpu = -1, opt_prio = 63;
 static const char *rec_dir = "/data/gridtrip/records";
 static const gt_inst_t *inst;                      /* -n: IED identities (gt_inst.h), instance 1 by default */
 static int opt_graded;                              /* -k: start with the graded settings of src/core/coord.h */
-static const char *opt_role;                        /* -R primary|standby: hot standby pair (instance 1) */
-static char pair = 'a';                             /* in the pair: a (GTRELAY01) or b (GTRELAY1B) */
+static const char *opt_role;                        /* -R primary|standby: hot standby pair (instance 1 or 2) */
+static char pair = 'a';                             /* in the pair: a (GTRELAY01) or b (GTRELAY1B); R2: GTRELAY02, GTRELAY2B */
+static int opt_watch = 1;                           /* -W0: no kernel death notice, heartbeat only */
 static int opt_hb_every = 4, opt_hb_miss = 8, opt_hb_ms = 20;  /* heartbeat every 4 samples (1 ms); takeover when the
                                                                  active relay lags more than 8 samples (2 ms) for 20 ms */
 static const char *opt_key;                         /* -K: GOOSE key file */
@@ -678,7 +679,7 @@ static int render(void *ctx, char *buf, int cap)
     gt_json_end(&j);
     GJ_UINT(&j, "events_dropped", atomic_load(&ev_dropped) + gt_relay_events_dropped(relay));
     GJ_INT(&j, "pid", getpid());
-    GJ_STR(&j, "goose_id", pair == 'b' ? GT_RELAYB_GOID : inst->relay_goid);
+    GJ_STR(&j, "goose_id", pair == 'b' ? inst->relayb_goid : inst->relay_goid);
     gt_peer_json(&j);
     gt_gauth_json(&j);
     gt_rm_cmd_json(rm, node_relay, &j);
@@ -798,7 +799,7 @@ static void usage(void)
 {
     fprintf(stderr,
         "usage: gt-relay -i <ifname> [-n 1|2] [-k] [-c cpu] [-p prio] [-f max_fill] [-r record_dir]\n"
-        "                [-R primary|standby] [-H lag[,ms[,every]]] [-K key_file] [-v]\n"
+        "                [-R primary|standby] [-H lag[,ms[,every]]] [-W 0|1] [-K key_file] [-v]\n"
         "  -i  network interface for SV in and GOOSE in and out (vtnet0 on QEMU)\n"
         "  -c  CPU for the SV thread runmask (default: last CPU)\n"
         "  -p  SV thread priority, SCHED_FIFO (default 63)\n"
@@ -808,10 +809,13 @@ static void usage(void)
         "      sectionalising breaker Q2 (SV GTMU02, GOOSE GTRELAY02, /dev/gridtrip/relay2 and events2,\n"
         "      the graded R2 settings, SV thread on the third to last CPU unless -c)\n"
         "  -k  instance 1: start with the graded R1 settings of the sectionalised feeder (src/core/coord.h)\n"
-        "  -R  hot standby pair (instance 1): primary is relay a (GTRELAY01, /dev/gridtrip/relay), standby\n"
-        "      is relay b (GTRELAY1B, /dev/gridtrip/relay-b); only the active one publishes GOOSE\n"
+        "  -R  hot standby pair: primary is relay a (GTRELAY01, /dev/gridtrip/relay), standby is relay b\n"
+        "      (GTRELAY1B, /dev/gridtrip/relay-b); with -n 2 GTRELAY02 and GTRELAY2B, /dev/gridtrip/relay2\n"
+        "      and relay2-b; only the active one publishes GOOSE\n"
         "  -H  standby takes over when the active relay's heartbeat lags more than <lag> samples\n"
         "      (default 8) for <ms> milliseconds (default 20); heartbeat every <every> samples (default 4)\n"
+        "  -W  0: the standby does not hold the kernel WATCH on the active relay and finds a dead relay\n"
+        "      only by its missing heartbeat (for comparison; default 1, WATCH held)\n"
         "  -K  GOOSE key file: sign every GOOSE sent, accept only signed breaker GOOSE\n"
         "  -v  also log to stderr\n");
     exit(2);
@@ -820,7 +824,7 @@ static void usage(void)
 int main(int argc, char **argv)
 {
     int c, opt_inst = 1;
-    while ((c = getopt(argc, argv, "i:c:p:f:r:n:kR:H:K:v")) != -1) {
+    while ((c = getopt(argc, argv, "i:c:p:f:r:n:kR:H:W:K:v")) != -1) {
         switch (c) {
         case 'n': opt_inst = atoi(optarg); break;
         case 'k': opt_graded = 1; break;
@@ -831,6 +835,7 @@ int main(int argc, char **argv)
         case 'f': opt_fill = atoi(optarg); if (opt_fill < 0) opt_fill = 0; break;
         case 'R': opt_role = optarg; break;
         case 'H': if (sscanf(optarg, "%d,%d,%d", &opt_hb_miss, &opt_hb_ms, &opt_hb_every) < 1 || opt_hb_miss < 1) usage(); break;
+        case 'W': opt_watch = atoi(optarg) != 0; break;
         case 'K': opt_key = optarg; break;
         case 'v': gt_log_stderr = 1; break;
         default: usage();
@@ -839,11 +844,10 @@ int main(int argc, char **argv)
     inst = gt_inst_get(opt_inst);
     if (!ifname || !inst) usage();
     if (opt_role && (strcmp(opt_role, "primary") && strcmp(opt_role, "standby"))) usage();
-    if (opt_role && inst->n != 1) { fprintf(stderr, "gt-relay: -R (hot standby) is for instance 1\n"); usage(); }
     if (opt_role && !strcmp(opt_role, "standby")) pair = 'b';
     if (inst->n == 2 && !strcmp(rec_dir, "/data/gridtrip/records")) rec_dir = "/data/gridtrip/records2";
     gt_rt_init();
-    gt_log_init(inst->n == 2 ? "gt-relay2" : pair == 'b' ? "gt-relay-b" : "gt-relay");
+    gt_log_init(pair == 'b' ? inst->log_b : inst->n == 2 ? "gt-relay2" : "gt-relay");
     if (opt_key && gt_gauth_load(opt_key) != 0) return 1;
     gt_gauth_rx_appids(&inst->brk_appid, 1);
     gt_signals_block();
@@ -875,8 +879,8 @@ int main(int argc, char **argv)
 
     rm = gt_rm_create();
     if (!rm) return 1;
-    node_relay = gt_rm_add_node(rm, pair == 'b' ? "/dev/gridtrip/relay-b" : inst->dev_relay, render, command, NULL);
-    node_events = gt_rm_add_stream(rm, pair == 'b' ? "/dev/gridtrip/events-b" : inst->dev_events, 100);
+    node_relay = gt_rm_add_node(rm, pair == 'b' ? inst->dev_relay_b : inst->dev_relay, render, command, NULL);
+    node_events = gt_rm_add_stream(rm, pair == 'b' ? inst->dev_events_b : inst->dev_events, 100);
     if (node_relay < 0 || node_events < 0) return 1;
     gt_rm_set_gate(rm, node_relay, gt_secpol_gate_relay);   /* S4: writes need a policy permission */
     pc_events = gt_rm_pulse_attach(rm, on_events, NULL);
@@ -886,14 +890,15 @@ int main(int argc, char **argv)
                          { GT_GV_BOOL, GT_GV_BOOL, GT_GV_BOOL, GT_GV_INT32, GT_GV_BOOL }, 61, -1, opt_role != NULL };
     memcpy(gc.dst, inst->relay_dst, 6);
     if (pair == 'b') {
-        static const uint8_t dstb[6] = GT_RELAYB_DST;
-        gc.gocbref = GT_RELAYB_GOCBREF; gc.datset = GT_RELAYB_DATSET; gc.goid = GT_RELAYB_GOID; gc.appid = GT_RELAYB_APPID;
-        memcpy(gc.dst, dstb, 6);
+        gc.gocbref = inst->relayb_gocbref; gc.datset = inst->relayb_datset; gc.goid = inst->relayb_goid;
+        gc.appid = inst->relayb_appid;
+        memcpy(gc.dst, inst->relayb_dst, 6);
     }
     int32_t init[GT_RG_N] = { 0, 0, 0, 0, 0 };
     if (gt_gpub_init(&gpub, ifname, &gc, init)) return 1;
     if (opt_role) {
-        gt_peer_cfg_t pc = { pair, pair == 'a', opt_hb_every, opt_hb_miss, opt_hb_ms, 62, go_active, go_standby };
+        gt_peer_cfg_t pc = { pair, pair == 'a', opt_hb_every, opt_hb_miss, opt_hb_ms, 62, go_active, go_standby,
+                             inst->peer_a, inst->peer_b, !opt_watch };
         if (gt_peer_start(&pc)) return 1;
     }
 

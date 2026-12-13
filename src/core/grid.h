@@ -153,6 +153,10 @@ typedef struct {
     /* Sectionalised feeder (see above). sect_location 0 = single breaker model. */
     double sect_location;            /* Q2 position, fraction of the line, 0 < s < 1 */
     double tap_load_mva, tap_load_pf;/* load on node M before Q2; pf 0 = same as load_pf */
+    /* Homes supplied by each section, for reporting only (the model does not
+     * use them): illustrative round numbers, 2.5 kVA per home after diversity,
+     * so 1,000 homes for each 2.5 MVA load of gt_grid_cfg_sectionalised. */
+    int tap_homes, far_homes;        /* before Q2 (tap), beyond Q2 (far load) */
 } gt_grid_cfg_t;
 
 typedef struct {

@@ -94,6 +94,8 @@ void gt_grid_cfg_sectionalised(gt_grid_cfg_t *c)
     c->tap_load_mva = 2.5;
     c->tap_load_pf = 0.9;
     c->load_mva = 2.5;
+    c->tap_homes = 1000;           /* illustrative: 2.5 MVA at 2.5 kVA per home */
+    c->far_homes = 1000;
 }
 
 /* ---------- small dense linear algebra (n <= 6), no allocation ---------- */

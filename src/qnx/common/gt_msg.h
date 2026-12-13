@@ -63,6 +63,8 @@ typedef struct {
  */
 #define GT_RELAY_PEER_A      "gridtrip/relay-a"
 #define GT_RELAY_PEER_B      "gridtrip/relay-b"
+#define GT_RELAY2_PEER_A     "gridtrip/relay2-a"   /* R2's pair (gt-relay -n 2 -R) */
+#define GT_RELAY2_PEER_B     "gridtrip/relay2-b"
 #define GT_PEER_MSG_STATUS   0x5711
 #define GT_PEER_MSG_HB       0x5712
 #define GT_PEER_MSG_WATCH    0x5713

@@ -97,6 +97,7 @@ typedef struct {
     int own, up, jam, fault_active, breaker_link;
     double i_rms[3], v_rms[3], load_mva;
     int q2, jam2, breaker2_link;                  /* sectionalised feeder */
+    int64_t dark_tap_ns, dark_far_ns;             /* model time each section lost supply, -1 while supplied */
     double i2_rms[3], v2_rms[3], tap_rms[3], tap_mva;
     uint64_t sv2_frames;
     uint64_t samples, late, skipped, sv_frames;
@@ -170,6 +171,7 @@ static void *sample_thread(void *arg)
     int acc_n = 0;
     uint64_t frames2 = 0;
     int q2_prev = 1, jam2_prev = 0;
+    int64_t dark_tap = -1, dark_far = -1;
     int64_t n = 0;
     uint64_t samples = 0, late = 0, skipped = 0, frames = 0;
     int fill = 0;
@@ -261,6 +263,13 @@ static void *sample_thread(void *arg)
             int link = notify_set[0], link2 = notify_set[1];
             pthread_mutex_unlock(&glock);
             own_prev = own; up_prev = up; jam_prev = jam; q2_prev = q2; jam2_prev = jam2;
+            /* homes (gcfg.tap_homes, far_homes): a section is dark from the sample its supply breaker's
+             * auxiliary contact reports open (the source breaker or Q1; Q2 too beyond Q2) */
+            if (svp2) {
+                int tap_fed = own && up, far_fed = tap_fed && q2;
+                if (tap_fed) dark_tap = -1; else if (dark_tap < 0) dark_tap = t;
+                if (far_fed) dark_far = -1; else if (dark_far < 0) dark_far = t;
+            }
             uint64_t c_b = ClockCycles();
 
             /* RMS over every model sample, sent or not */
@@ -308,6 +317,7 @@ static void *sample_thread(void *arg)
             snap.breaker_link = link;
             for (int k = 0; k < 3; k++) { snap.i_rms[k] = rms_i[k]; snap.v_rms[k] = rms_v[k]; }
             snap.q2 = q2; snap.jam2 = jam2; snap.breaker2_link = link2; snap.tap_mva = tm; snap.sv2_frames = frames2;
+            snap.dark_tap_ns = dark_tap; snap.dark_far_ns = dark_far;
             for (int k = 0; k < 3; k++) { snap.i2_rms[k] = rms_i2[k]; snap.v2_rms[k] = rms_v2[k]; snap.tap_rms[k] = tap[k]; }
             gt_seq_write_end(&snap.seq);
         }
@@ -464,6 +474,17 @@ static int render(void *ctx, char *buf, int cap)
         else gt_json_null(&j);
         GJ_UINT(&j, "sv_frames", s.sv2_frames);
         GJ_INT(&j, "breaker_link", s.breaker2_link);
+        /* homes per section (illustrative counts from the grid configuration), which are dark and since when */
+        gt_json_key(&j, "homes"); gt_json_obj(&j);
+        int dt = s.dark_tap_ns >= 0, df = s.dark_far_ns >= 0;
+        GJ_INT(&j, "before_q2", gcfg.tap_homes);
+        GJ_INT(&j, "beyond_q2", gcfg.far_homes);
+        GJ_INT(&j, "dark", (dt ? gcfg.tap_homes : 0) + (df ? gcfg.far_homes : 0));
+        GJ_INT(&j, "before_q2_dark_since_ns", s.dark_tap_ns);
+        GJ_INT(&j, "beyond_q2_dark_since_ns", s.dark_far_ns);
+        gt_json_key(&j, "before_q2_dark_ms"); if (dt) gt_json_num(&j, (s.t_ns - s.dark_tap_ns) / 1e6, 1); else gt_json_null(&j);
+        gt_json_key(&j, "beyond_q2_dark_ms"); if (df) gt_json_num(&j, (s.t_ns - s.dark_far_ns) / 1e6, 1); else gt_json_null(&j);
+        gt_json_end(&j);
         gt_json_end(&j);
     } else gt_json_null(&j);
     gt_rm_cmd_json(rm, node_plant, &j);
@@ -657,6 +678,7 @@ int main(int argc, char **argv)
     snap.load_mva = load_mva;
     snap.own = snap.up = 1;
     snap.q2 = opt_sect > 0.0;
+    snap.dark_tap_ns = snap.dark_far_ns = -1;
 
     sv_setup();
 

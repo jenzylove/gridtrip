@@ -18,6 +18,10 @@
  *   stop      a SIGTERM'd active relay goes silent and answers the WATCH,
  *             so a planned stop hands over at once
  *
+ * no_watch (gt-relay -W0) leaves the WATCH out: the standby then finds a
+ * dead relay only by its missing heartbeat, as a pair built without QNX
+ * message passing would. For measuring what the death notice saves.
+ *
  * Taking over means gt_gpub_enable(): the standby's current values go out
  * at once as a new GOOSE state. A relay that starts while its peer is
  * active stays standby, whatever its -R preference, so a restarted relay
@@ -40,6 +44,8 @@ typedef struct {
     int prio;                          /* priority of the peer threads */
     uint64_t (*go_active)(int *trip);  /* publish now; *trip = Trip in the first frame; ClockCycles after it, 0 if nothing sent */
     void (*go_standby)(void);          /* stop publishing */
+    const char *name_a, *name_b;       /* name_attach names of relay a and b (gt_msg.h), per instance */
+    int no_watch;                      /* 1: no WATCH, heartbeat only (gt-relay -W0) */
 } gt_peer_cfg_t;
 
 int  gt_peer_start(const gt_peer_cfg_t *c);
