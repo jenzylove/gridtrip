@@ -30,6 +30,7 @@ F_AUTH = "evidence/security/2026-12-12-goose-auth.txt"
 F_ATTACK = "evidence/security/2026-12-12-attack-full.txt"
 F_HOST = "evidence/host/2026-12-12-host-tests.txt"
 F_CSUITE = "evidence/host/2026-12-12-coordination.jsonl"
+F_MMS = LIVE + "2026-12-13-mms.json"
 README = "README.md"
 LANDING = "site/landing/index.html"
 
@@ -283,6 +284,19 @@ def c_checks():
     return out
 
 
+# ---------------------------------------------------------------- MMS server (gt-ied)
+def c_mms():
+    d = jload(F_MMS)
+    c = d["client"]
+    if not d.get("pass"):
+        raise Missing("the MMS run in %s did not pass" % F_MMS)
+    return [("logical nodes browsed", claimed(README, r"browsed (\d+) logical nodes"), c["logical_nodes"]),
+            ("data objects browsed", claimed(README, r"logical nodes and (\d+) data objects"), c["data_objects"]),
+            ("trip report received (1 = yes)", 1.0, float(c["op_reported"])),
+            ("breaker open report received (1 = yes)", 1.0, float(c["breaker_open_reported"])),
+            ("write refused (1 = yes)", 1.0, float(c["write_refused"]))]
+
+
 def main():
     claim("standby: killed runs operate 403.75 ms, 10 of 10", F_STANDBY, c_standby_kill)
     claim("standby: the 10 no kill runs operate at the same time", F_STANDBY, c_standby_baseline)
@@ -298,6 +312,7 @@ def main():
     claim("51 timed runs: 20 of 20 at 403.75 ms minus held, 15 exact", F_HOLD1 + " and " + F_HOLD2, c_timed)
     claim("scenario suite: 194 of 207, 0 wrong", F_HOST, c_suite)
     claim("unit tests: 1,355 checks", F_HOST, c_checks)
+    claim("MMS: a standard IEC 61850 client browsed the relay and got the trip report", F_MMS, c_mms)
     bad = RESULTS.count(False)
     print("\n%d claims checked, %d ok, %d mismatch" % (len(RESULTS), RESULTS.count(True), bad))
     if bad:

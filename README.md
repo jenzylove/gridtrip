@@ -71,7 +71,7 @@ The times above are from [temp-3ph-2km](web/sessions/temp-3ph-2km.json), recorde
 
 ## Measured, not guessed
 
-All QNX runs were made on 8 and 12 December 2026 on QNX 8.0 x86_64 under QEMU. Trip times are counted on the relay's own sample clock (model time), which does not depend on the host. Wall clock delays measured under QEMU are marked **emulated**: they show the loop works, not how fast QNX is on hardware.
+All QNX runs were made on 8, 12 and 13 December 2026 on QNX 8.0 x86_64 under QEMU. Trip times are counted on the relay's own sample clock (model time), which does not depend on the host. Wall clock delays measured under QEMU are marked **emulated**: they show the loop works, not how fast QNX is on hardware.
 
 Check every number yourself: `python3 tools/check_claims.py` ([what it does and its output](docs/CHECK.md)).
 
@@ -92,6 +92,7 @@ Check every number yourself: `python3 tools/check_claims.py` ([what it does and 
 | **Within 0.1 A** | At rest, the relay's reading of the line against the grid model's own value (about 262.4 A). | [hold run 2](evidence/live/2026-12-08-qemu-hold-run2.json) `end_state` |
 | **273 µs median, 1571 µs p99 (emulated)** | From the Sampled Values frame arriving to the GOOSE trip leaving, over 118 trip and close messages. | [hold run 2](evidence/live/2026-12-08-qemu-hold-run2.json) `relay_latency_us_emulated` |
 | **425 µs max (emulated)** | From the breaker hearing the GOOSE trip to the breaker mechanism replying over QNX message passing, 60 operations. | [hold run 2](evidence/live/2026-12-08-qemu-hold-run2.json) `goose_to_plant_us` |
+| **9 logical nodes, trip report over MMS** | A standard IEC 61850 client (libiec61850 built for Linux, across the network) connected to the relay on QNX over MMS, browsed 9 logical nodes and 47 data objects, read the breaker position and the settings, had a settings write refused, enabled a report, and received the relay's 50 operate (PIOC1.Op), the breaker open (XCBR1.Pos), the reclose and the breaker closed again as reports. | [MMS run](evidence/live/2026-12-13-mms.txt), [summary](evidence/live/2026-12-13-mms.json) |
 | **459 of 459, 39 examples** | libiec61850 build steps for each architecture, and the example programs built for QNX. | [spike 1](docs/spikes/01-libiec61850-qnx-build.md), [aarch64le build](evidence/build/2026-12-12-aarch64le.txt) |
 
 ## Why QNX, and what is not QNX
@@ -121,7 +122,38 @@ Each QNX feature is there for one outcome. Every row names the file and function
 | **Security policy** (secpol types, `on -T`, `secpol_check_permission`) | [security/gridtrip.policy](security/gridtrip.policy): one type per process, two channel types for the plant, permission classes `gt_relay { settings reset }` and `gt_breaker { operate }`. `check()` calls `secpol_get_permission()` and `secpol_check_permission()` in [gt_secpol.c#L25](src/qnx/common/gt_secpol.c#L25), hooked into every write with `gt_rm_set_gate()` ([gt_relay.c#L881](src/qnx/relay/gt_relay.c#L881), [gt_breaker.c#L422](src/qnx/breaker/gt_breaker.c#L422)). Processes start with `on -T <type> -u <uid>` in [deploy/start-secure.sh](deploy/start-secure.sh). Attack tool: [gt_attack.c](src/qnx/attack/gt_attack.c). | 23 of 24 attacks refused (full system), `secpolmonitor -apO` kernel denials, and the full loop tripping at 403.75 ms under the policy, all in [attack.txt](evidence/security/2026-12-12-attack-full.txt). |
 | **Priority cap** (`procnto -P`) | mkqnximage option [security/mkqnximage/opt_maxprio](security/mkqnximage/opt_maxprio) boots `procnto -P 40`. | `procnto-smp-instr ... -P 40` and "highest priority it can get: 39" in [attack.txt](evidence/security/2026-12-08-attack.txt). |
 | **mkqnximage QEMU images** | Normal image (below) and secure image [deploy/build-secure-image.sh](deploy/build-secure-image.sh). | `uname`: `QNX noname 8.0.0 ... x86pc x86_64` at the top of every file in [evidence/live](evidence/live). |
+| **IEC 61850 MMS server** (libiec61850 `IedServer` over io-sock TCP, a resource manager client, its own secpol type) | [gt_ied.c](src/qnx/ied/gt_ied.c): `build_model()` builds the relay's model with the dynamic model API; `poll_once()` reads `/dev/gridtrip/relay` and `/dev/gridtrip/breaker`; `events_thread()` blocks on `/dev/gridtrip/events` so a trip report leaves on the TRIP event. Type `gt_ied_t` in [gridtrip.policy](security/gridtrip.policy). | libiec61850's own `mms_utility` and [gt_mms_client.c](tools/gt_mms_client.c) on Linux browse the relay and receive the trip report: [MMS run](evidence/live/2026-12-13-mms.txt). |
 | **Device memory** (`mmap_device_memory`) | `gpio_init()` in [gt_breaker.c#L78](src/qnx/breaker/gt_breaker.c#L78) drives Raspberry Pi 4 GPIO lamps with `-g`. | Builds for aarch64le ([aarch64le build](evidence/build/2026-12-12-aarch64le.txt)); not run on Pi hardware. |
+
+## Talk to it like a real relay
+
+Every real relay is also an IED that SCADA reads over MMS (IEC 61850-8-1). GridTrip's is `gt-ied`, the ported library's MMS server in a process of its own: it reads the relay and the breaker through their QNX resource managers, so the relay's sample thread is untouched, and it is read only (no settings writes, no breaker control over MMS). Start it with the stack and point any IEC 61850 client at port 102:
+
+```sh
+GT_MMS=1 GT_PLANT_ARGS="-s -a 8 -b 400" deploy/start.sh <ip>   # gt-ied beside the relay (start-secure.sh: as gt_ied_t)
+deploy/live_mms.sh <ip>                                         # a Linux IEC 61850 client: browse, read, report, fault, trip report
+```
+
+What the client saw on QNX 8.0 ([transcript](evidence/live/2026-12-13-mms.txt)):
+
+```
+IDENTIFY vendor "GridTrip" model "gt-ied" revision "1.0"
+  logical device GTRELAY01LD0
+    LLN0     NamPlt Beh Health Mod  [data set Events]  [report EventsRCB01]  [report EventsRCB02]
+    PIOC1    OpDlTmms StrVal Beh Health Mod Op Str
+    PTOC1    StrVal TmACrv TmMult Beh Health Mod Op Str
+    RREC1    AutoRecSt Beh Health Mod Op ShotCnt
+    XCBR1    Pos Beh Health Mod OpCnt          (and LPHD1, MMXU1, RBRF1, XCBR2)
+  GTRELAY01LD0/PIOC1.StrVal.setMag.f [SP]      3000.000000
+WRITE PTOC1.StrVal.setMag.f = 1.0 A: refused by the server (read only)
+FAULT applied on the target: echo 'fault 3PH 0.2 0 0 temp' > /dev/gridtrip/plant
+    PIOC1.Op[ST]     data-change {true,true,false,false,...}   OPERATE
+    XCBR1.Pos[ST]    data-change {01,...}                       breaker open (off)
+    RREC1.Op[ST]     data-change {true,...}                     RECLOSE
+    XCBR1.Pos[ST]    data-change {10,...}                       breaker closed (on)
+```
+
+The relay tripped by 50 in 10.25 ms of model time, as in every other run; the trip report reached the client across the QEMU bridge. Model, design choice and security type: [docs/SPEC_RUNTIME.md](docs/SPEC_RUNTIME.md) ("gt-ied").
 
 ## The port
 
