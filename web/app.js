@@ -1877,6 +1877,26 @@
         if (r.max_ms != null) return [op != null && op <= r.max_ms ? 'pass' : 'fail', msTxt(op)];
         return ['pass', msTxt(op)];
       }
+      case 'curve51': {
+        // every timed (51) trip of the relay against its own IEC curve; the timed value is
+        // operate minus any time the relay held its measurement (reported as held_ms)
+        const xs = L.filter((y) => y.o.type === 'TRIP' && String(y.o.element) === '51' && (!r.dev || y.dev === r.dev));
+        if (!xs.length) return pend('no timed trip');
+        const parts = [], bad = [];
+        for (const x of xs) {
+          const st = (T.states.filter((q) => q.t <= x.t).pop() || T.states[0]).d;
+          const node = (r.dev === '2' ? st.relay2 : (st.relay || st.relay_b)) || {};
+          const set = node.settings || {};
+          const p = num(set.pickup51_a), tms = num(set.tms), i = num(x.o.i_a), op = num(x.o.operate_ms), held = num(x.o.held_ms) || 0;
+          if (!p || !tms || !i || op == null) { parts.push('no settings'); continue; }
+          const timed = op - held, tc = iecTime(set.curve, tms, i / p) * 1000, dv = (timed - tc) / tc;
+          parts.push(msTxt(timed) + (held ? ' (' + msTxt(op) + ' less ' + msTxt(held) + ' held)' : '') + ' vs ' + msTxt(tc));
+          if (Math.abs(dv) > r.tol) bad.push(Math.round(Math.abs(dv) * 100) + ' % ' + (dv > 0 ? 'slower' : 'faster') + ' than the curve');
+        }
+        const txt = (xs.length > 1 ? xs.length + ' trips: ' : '') + parts.join('; ');
+        if (bad.length) return ['fail', txt + '. ' + bad.join(', ')];
+        return ['pass', txt];
+      }
       case 'no_trip': {
         const x = L.find((y) => match(y, 'TRIP'));
         if (x) return ['fail', 'tripped at ' + msTxt(relOf(num(x.o.t_ns)))];

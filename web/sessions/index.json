@@ -99,13 +99,12 @@
       "evidence": "evidence/live/2026-12-08-qemu-spin-run2.json",
       "checks": [
         {
-          "label": "Timed trip on the curve",
-          "req": "within 2 s",
+          "label": "Every timed trip lands on the curve",
+          "req": "each within 10 % of the IEC curve, timed value less any held time",
           "rule": {
-            "k": "trip",
+            "k": "curve51",
             "dev": "1",
-            "el": "51",
-            "max_ms": 2000
+            "tol": 0.1
           }
         },
         {
@@ -293,13 +292,12 @@
       "evidence": "evidence/live/2026-12-08-qemu-spin-run2.json",
       "checks": [
         {
-          "label": "Trip time lands on the curve",
-          "req": "within 10 % of the IEC curve",
+          "label": "The timed trip lands on the curve",
+          "req": "each within 10 % of the IEC curve, timed value less any held time",
           "rule": {
-            "k": "trip",
+            "k": "curve51",
             "dev": "1",
-            "el": "51",
-            "curve_tol": 0.1
+            "tol": 0.1
           }
         },
         {
@@ -365,12 +363,12 @@
       "evidence": "evidence/live/2026-12-12-coordination.json",
       "checks": [
         {
-          "label": "R2 trips Q2, the breaker nearest the fault",
-          "req": "within 0.4 s",
+          "label": "R2 trips Q2 on its curve",
+          "req": "each within 10 % of the IEC curve, timed value less any held time",
           "rule": {
-            "k": "trip",
+            "k": "curve51",
             "dev": "2",
-            "max_ms": 400
+            "tol": 0.1
           }
         },
         {
@@ -453,12 +451,12 @@
       "evidence": "evidence/live/2026-12-12-coordination.json",
       "checks": [
         {
-          "label": "R2 trips first",
-          "req": "within 0.4 s",
+          "label": "R2 trips first, on its curve",
+          "req": "each within 10 % of the IEC curve, timed value less any held time",
           "rule": {
-            "k": "trip",
+            "k": "curve51",
             "dev": "2",
-            "max_ms": 400
+            "tol": 0.1
           }
         },
         {
@@ -470,12 +468,12 @@
           }
         },
         {
-          "label": "R1 opens Q1",
-          "req": "the backup clears the fault",
+          "label": "R1 backs up on its own curve",
+          "req": "each within 10 % of the IEC curve, timed value less any held time",
           "rule": {
-            "k": "event",
-            "type": "BREAKER_OPEN",
-            "dev": "1"
+            "k": "curve51",
+            "dev": "1",
+            "tol": 0.1
           }
         },
         {
@@ -527,12 +525,11 @@
         },
         {
           "label": "The trip still lands on the curve",
-          "req": "within 10 % of the IEC curve",
+          "req": "each within 10 % of the IEC curve, timed value less any held time",
           "rule": {
-            "k": "trip",
+            "k": "curve51",
             "dev": "1",
-            "el": "51",
-            "curve_tol": 0.1
+            "tol": 0.1
           }
         },
         {

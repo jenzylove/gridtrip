@@ -380,8 +380,11 @@ async function record(id) {
   try { index = JSON.parse(fs.readFileSync(idxPath, 'utf8')); } catch (e) { /* new index */ }
   for (const id of ids) {
     const meta = await record(id);
+    // merge: what the recorder measures replaces its own fields; what people wrote for the run
+    // (test name, expectation, checklist, evidence links, any other field) is kept
+    const old = index.sessions.find((s) => s.id === id) || {};
     index.sessions = index.sessions.filter((s) => s.id !== id);
-    index.sessions.push(meta);
+    index.sessions.push(Object.assign({}, old, meta));
   }
   const order = ['temp-3ph-2km', 'perm-bc-6km', 'jammed-breaker', 'inrush', 'timed-51-5km', 'coord-beyond-q2', 'coord-q2-jammed', 'standby-kill', 'goose-attack'];
   index.sessions.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
