@@ -36,6 +36,7 @@
   <nav class="nav-links" aria-label="Sections">
     <a href="#how">How it works</a>
     <a href="#stakes">Before and after</a>
+    <a href="#port">The port</a>
     <a href="#security">Try it</a>
     <a href="/codelab/">Codelab</a>
   </nav>
@@ -132,14 +133,14 @@
       <figcaption class="fd-tag">No standby</figcaption>
       <div class="fd-art" aria-hidden="true"></div>
       <p class="fd-big"><b>2,000</b> homes dark</p>
-      <p class="fd-time">Power cut at <b class="fd-clock">905</b> ms</p>
+      <p class="fd-time">Breaker open <b class="fd-clock">905</b> ms after the fault</p>
       <p class="fd-say">Nobody takes over. The substation relay steps in and the whole line goes dark.</p>
     </figure>
     <figure class="fd fd-on reveal done" data-t="310.12" data-open="q2" data-case="A">
       <figcaption class="fd-tag">With GridTrip's standby</figcaption>
       <div class="fd-art" aria-hidden="true"></div>
       <p class="fd-big"><b>1,000</b> homes dark</p>
-      <p class="fd-time">Power cut at <b class="fd-clock">310.12</b> ms</p>
+      <p class="fd-time">Breaker open <b class="fd-clock">310.12</b> ms after the fault</p>
       <p class="fd-say">The standby takes over. The near half of the line keeps its power.</p>
     </figure>
   </div>
@@ -150,19 +151,19 @@
       <figcaption class="fd-tag">Heartbeats only</figcaption>
       <div class="fd-art" aria-hidden="true"></div>
       <p class="fd-big"><b class="fd-clock">528</b> ms</p>
-      <p class="fd-time">to cut the power</p>
-      <p class="fd-say">The standby waits out the missing heartbeats. In 1 of 10 runs the substation relay tripped too, and 2,000 homes went dark.</p>
+      <p class="fd-time">from the fault to the breaker opening</p>
+      <p class="fd-say">The standby waits out a 500&nbsp;ms heartbeat timeout. In 1 of 10 runs the substation relay tripped too, and 2,000 homes went dark.</p>
     </figure>
     <figure class="fd fd-on reveal done" data-t="63" data-open="q2" data-case="D">
       <figcaption class="fd-tag">QNX kernel notice</figcaption>
       <div class="fd-art" aria-hidden="true"></div>
       <p class="fd-big"><b class="fd-clock">63</b> ms</p>
-      <p class="fd-time">to cut the power</p>
+      <p class="fd-time">from the fault to the breaker opening</p>
       <p class="fd-say">The QNX kernel tells the standby the moment the relay dies. 1,000 homes dark in 10 of 10 runs.</p>
     </figure>
   </div>
 
-  <p class="src-note ba-note reveal">Homes are illustrative: 1,000 for each half of the model line. Each time is the median of 10 live runs on QNX 8.0, 13 December 2026, on the relays' own clock. <a href="https://github.com/jenzylove/gridtrip/blob/main/docs/notes/stakes.md">Every run, failures included</a></p>
+  <p class="src-note ba-note reveal">Homes are illustrative: 1,000 for each half of the model line. Each time is the median of 10 live runs on QNX 8.0, 13 December 2026, from the fault to the clearing breaker opening, on the relays' own clock. <a href="https://github.com/jenzylove/gridtrip/blob/main/docs/notes/stakes.md">Every run, failures included</a></p>
 </section>
 
 <!-- ============================================================ PROOF STRIP -->
@@ -173,6 +174,28 @@
     <li class="reveal"><a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/security/2026-12-12-attack-full.txt"><b>23 of 24</b><span>Attacks from a hijacked panel refused: 23 of 24. The last is harmless.</span></a></li>
     <li class="reveal"><a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-13-mms.txt"><b>IEC 61850</b><span>Any IEC 61850 client can read it like a real substation relay.</span></a></li>
   </ul>
+</section>
+
+<!-- ============================================================ THE PORT -->
+<section class="port" id="port" aria-labelledby="portTitle">
+  <header class="sec-head reveal">
+    <p class="kicker">The port</p>
+    <h2 id="portTitle">The open IEC 61850 stack, on QNX.</h2>
+    <p class="sec-lede">libiec61850 v1.6.2.1 ran on Linux, Windows and BSD. GridTrip ports it to QNX 8.0 with six patches, applied at build time, never forked.</p>
+  </header>
+  <ul class="proof-mini port-mini">
+    <li class="reveal"><a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/port/2026-12-13-examples-x86_64.txt"><b>43 of 47</b><span>Upstream examples pass on QNX 8.0. Default build: 38 of 39.</span></a></li>
+    <li class="reveal"><a href="https://github.com/jenzylove/gridtrip/blob/main/deploy/port-interop.sh"><b>4 of 4</b><span>Linux clients talk to the QNX servers across the network.</span></a></li>
+    <li class="reveal"><a href="https://github.com/jenzylove/gridtrip/tree/main/port/patches"><b>6 patches</b><span>Each one small and self contained, in <code>git apply</code> form.</span></a></li>
+    <li class="reveal"><a href="https://github.com/mz-automation/libiec61850/issues/634"><b>Upstream</b><span>Fixes reported to libiec61850 in issue #634.</span></a></li>
+  </ul>
+  <ul class="port-fix reveal">
+    <li><b>Packet filter.</b> Four bugs in the BSD layer, on every BSD style system: GOOSE behind a VLAN tag was dropped, the address filter copied a pointer, non blocking mode was never set, the cloning filter device was never tried.</li>
+    <li><b>Crash on QNX.</b> Four example servers died on their first request. The core dumps showed a NULL string sent to printf: glibc prints it, the QNX C library does not.</li>
+    <li><b>Everywhere.</b> A poll flag mix up that only worked because two values happen to match.</li>
+    <li><b>QNX files.</b> QNX directory entries carry no type, so file listing now asks for one.</li>
+  </ul>
+  <p class="src-note reveal port-note">A pass means the example's own output met rules written before the first run, and no core file was left. Two clients pass by getting an answer for objects no shipped server has. Four fail: the SNTP client (an upstream bug, on every platform) and three routable GOOSE and SV examples. <a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/port/2026-12-13-examples-x86_64.txt">Every rule and verdict</a>. Offered to <a href="https://github.com/qnx-ports/build-files/pull/380">qnx-ports/build-files#380</a> and <a href="https://github.com/qnx/codelabs/pull/139">qnx/codelabs#139</a>. <a href="/codelab/">Port it yourself in the codelab</a>.</p>
 </section>
 
 <!-- ============================================================ THE STORY -->
@@ -232,7 +255,7 @@
       <li class="st" data-s="4"><span class="st-n">04</span><p class="st-c">It sends a trip. The breaker opens in milliseconds.</p><p class="st-d">Trip sent at 10.25 ms. Breaker open at 51 ms.</p><a class="st-e" href="https://github.com/jenzylove/gridtrip/blob/main/web/sessions/temp-3ph-2km.json">See the recording</a></li>
       <li class="st" data-s="5"><span class="st-n">05</span><p class="st-c">It waits half a second and tries the power again. It holds.</p><p class="st-d">Tried again at 578.75 ms. Power back at 639.5 ms.</p><a class="st-e" href="https://github.com/jenzylove/gridtrip/blob/main/web/sessions/temp-3ph-2km.json">See the recording</a></li>
       <li class="st" data-s="6"><span class="st-n">06</span><p class="st-c">A second relay guards the far end. A fault there darkens only that end.</p><p class="st-d">This recording: the far relay trips at 258.5 ms, its breaker opens at 300 ms.</p><a class="st-e" href="https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-12-coordination.json">See the evidence</a></li>
-      <li class="st" data-s="7"><span class="st-n">07</span><p class="st-c">If that breaker sticks, the first relay steps in, later on purpose.</p><p class="st-d">This recording: it steps in at 847.25 ms. In every live run, at least 588.75 ms later (0.3 s required).</p><a class="st-e" href="https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-12-coordination.json">See the evidence</a></li>
+      <li class="st" data-s="7"><span class="st-n">07</span><p class="st-c">If that breaker sticks, the first relay steps in, later on purpose.</p><p class="st-d">This recording: it steps in at 847.25 ms. The live run: 857.25 ms. Both at least 588.75 ms after the far relay (0.3 s required).</p><a class="st-e" href="https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-12-coordination.json">See the evidence</a></li>
       <li class="st" data-s="9"><span class="st-n">08</span><p class="st-c">A hacker sends a fake trip. It bounces off. Real trips still work.</p><p class="st-d">This recording: 12 of 12 fake frames refused. Evidence run: 15 of 15.</p><a class="st-e" href="https://github.com/jenzylove/gridtrip/blob/main/evidence/security/2026-12-12-goose-auth.txt">See the evidence</a></li>
       <li class="st" data-s="10"><span class="st-n">09</span><p class="st-c">A hacked web panel tries 24 attacks. QNX refuses 23; the last does no harm.</p><p class="st-d">The one let through pinned itself to the relay's CPU. The relay never stood still.</p><a class="st-e" href="https://github.com/jenzylove/gridtrip/blob/main/evidence/security/2026-12-12-attack-full.txt">See the evidence</a></li>
     </ol>
@@ -276,15 +299,11 @@
   <div class="check-box reveal">
     <p class="cmd-line"><code>python3 tools/check_claims.py</code><button class="copy" type="button" data-copy="python3 tools/check_claims.py">Copy</button></p>
     <pre class="check-out">[ok] standby: killed runs operate 403.75 ms, 10 of 10
-[ok] coordination: minimum margin across both
-[ok] stakes: What it saves table, five cases
 [ok] stakes: landing before and after, and the Why QNX line
-[ok] GOOSE auth: 15 frames refused, breaker stayed closed
 [ok] attacks: panel 23 of 24 denied, the one allowed
-[ok] MMS: a standard IEC 61850 client browsed the relay and got the trip report
-...
-18 claims checked, 18 ok, 0 mismatch</pre>
-    <p class="src-note">Real output from this repository, excerpt. <a href="https://github.com/jenzylove/gridtrip/blob/main/docs/CHECK.md">How the check works</a></p>
+[ok] port: libiec61850 examples passing on QNX, and the interop pairs
+...</pre>
+    <p class="src-note">Real output from this repository, excerpt. The full run ends with the count of claims checked and 0 mismatch. <a href="https://github.com/jenzylove/gridtrip/blob/main/docs/CHECK.md">How the check works</a></p>
   </div>
 </section>
 
@@ -295,11 +314,10 @@
     <h2 id="qnxTitle">What QNX does here that matters.</h2>
   </header>
   <div class="pairs">
-    <div class="pair reveal"><span>The kernel tells the backup relay the moment the first one dies.</span><span>Relay killed in an instant fault: with that notice the power was cut at 63 ms. On heartbeats only, as you would build it without QNX message passing, it took 528 ms.</span></div>
-    <div class="pair reveal"><span>The kernel decides which program may talk to which.</span><span>A hacked web panel has no line to the breakers, the relays or the signing key.</span></div>
+    <div class="pair reveal"><span>The kernel decides which program may talk to which.</span><span>A hijacked web panel has no channel to the breakers, the relays or the signing key. Settings and breaker control need permissions of GridTrip's own, and the panel is capped below the relay's priority. 23 of 24 attacks refused.</span></div>
+    <div class="pair reveal"><span>The kernel tells the standby the moment a relay dies.</span><span>No timeout to wait out. Relay killed in an instant fault: breaker open 63 ms after the fault with the kernel notice, 528 ms with a 500 ms heartbeat timeout. The timeout must outlast QEMU stalls; even at 500 ms, one standby took over unasked. Linux can give a death notice too. On QNX it is how programs already talk.</span></div>
     <div class="pair reveal"><span>Every part is its own program, and each can be read like a file.</span><span>A crash in one cannot corrupt the others' memory, and anyone can check the relay with <code>cat</code>.</span></div>
   </div>
-  <p class="src-note reveal qnx-note">Want to build on it? <a href="/codelab/">The codelab</a> ports the open IEC 61850 stack to QNX 8.0 step by step.</p>
 </section>
 
 <!-- ============================================================ FAQ -->
@@ -318,16 +336,12 @@
       <div class="drop-body"><p>Yes, with QNX SDP 8.0, free for non commercial use. It runs on QNX 8.0 under QEMU, and the same code builds for the Raspberry Pi 4. <a href="https://github.com/jenzylove/gridtrip">The steps are in the repository.</a></p></div>
     </details>
     <details class="drop">
-      <summary>What on this site is recorded, and what is live?</summary>
-      <div class="drop-body"><p>Everything here is recorded from GridTrip running on QNX 8.0: the first five fault runs on 8 December 2026, the coordination, standby and attack runs on 12 December 2026, the before and after runs on 13 December 2026. The relay console plays the runs through the same code the live panel uses. Nothing is simulated in your browser.</p></div>
-    </details>
-    <details class="drop">
-      <summary>Why do some times say emulated?</summary>
-      <div class="drop-body"><p>The runs were made under QEMU on a desktop, so wall clock delays say nothing about real hardware. Trip times are counted on the relay's own sample clock, which does not depend on the host. When the host paused the guest, the relay held on and the wait is reported separately.</p></div>
+      <summary>What is recorded, and what does emulated mean?</summary>
+      <div class="drop-body"><p>Everything here is recorded from GridTrip on QNX 8.0 under QEMU, 8 to 13 December 2026, and the console plays it through the same code the live panel uses. Trip times are on the relay's own sample clock; wall clock times are marked emulated, since they say nothing about real hardware.</p></div>
     </details>
     <details class="drop">
       <summary>Are the trip times a QNX result?</summary>
-      <div class="drop-body"><p>No. Trip times come from the protection logic and the relay's sample clock, and the same core gives the same times in the Linux host test suite. What QNX adds is everything around the logic: the kernel tells the backup the moment a relay dies, the policy stops a hacked panel from reaching the breakers, and the relay's settings only change through a checked write.</p></div>
+      <div class="drop-body"><p>No. Trip times come from the protection logic and the relay's sample clock. The same core on Linux trips within a quarter millisecond (one sample) of QNX. What QNX adds is everything around the logic: the kernel tells the backup the moment a relay dies, the policy stops a hacked panel from reaching the breakers, and the relay's settings only change through a checked write.</p></div>
     </details>
     <details class="drop">
       <summary>What does the security policy not stop?</summary>

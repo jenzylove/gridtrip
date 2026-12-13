@@ -694,3 +694,18 @@ main > section { padding: clamp(56px, 6.5vw, 96px) var(--pad); max-width: calc(v
   .proof-mini b { font-size: 24px; }
   .proof-mini span { font-size: 13.5px; }
 }
+
+/* ------------------------------------------------------------ the port */
+.port .sec-head { max-width: 1000px; }
+.port-mini code { font-size: .9em; }
+.port-fix { list-style: none; margin: clamp(18px, 2vw, 28px) 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px clamp(20px, 3vw, 48px); }
+.port-fix li { color: var(--ink-2); font-size: clamp(15px, 1.15vw, 16.5px); line-height: 1.5; padding-left: 16px; border-left: 2px solid var(--rule-2); }
+.port-fix b { color: var(--ink); font-weight: 600; }
+.port-note { margin-top: clamp(18px, 2vw, 26px); max-width: 980px; }
+@media (max-width: 760px) {
+  .port-fix { grid-template-columns: 1fr; }
+}
+main > section.port, main > section.check, main > section.faq { padding-top: clamp(36px, 4vw, 64px); padding-bottom: clamp(36px, 4vw, 64px); }
+.port .sec-head, .check .sec-head, .faq .sec-head { margin-bottom: clamp(20px, 2.4vw, 32px); }
+.port .sec-head h2, .check .sec-head h2, .faq .sec-head h2 { font-size: clamp(36px, 4.2vw, 64px); }
+.port .sec-lede, .check .sec-lede { margin-top: 14px; max-width: 760px; }
