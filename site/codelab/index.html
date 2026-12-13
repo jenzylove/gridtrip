@@ -55,7 +55,7 @@
   <h1 id="labTitle">Send and receive raw IEC 61850 GOOSE on QNX 8.0</h1>
   <p class="lab-sub">Port a BSD networking library to io-sock with BPF.</p>
   <ul class="lab-meta">
-    <li><b>Time</b>about 90 minutes</li>
+    <li><b>Time</b>about 2 hours</li>
     <li><b>Level</b>intermediate</li>
     <li><b>Target</b>QNX 8.0 x86_64 in QEMU, aarch64le too</li>
     <li><b>Host</b>Ubuntu 24.04, native or WSL2</li>
@@ -658,7 +658,7 @@ S1.3  | open a raw IP socket                                       | DENIED  | O
 S1.2  | send a GOOSE frame on the station bus                      | ALLOWED | -                          | resource manager (io-sock) | 60 byte GOOSE frame sent (appId 0x3FFF, ignored by the IEDs)</code></pre></div>
 <p class="lab-check"><span class="lab-tag">Check</span>as uid 2020 the <code>open("/dev/bpf")</code> fails with <code>EACCES</code>, while the relay, as uid 2011 with an ACL entry, keeps publishing and receiving GOOSE.</p>
 <h3>Why the ACL is not enough on its own</h3>
-<p>The ACL closes <code>/dev/bpf</code>. A taken over process could still try other ways onto the wire or into the relay: a raw IP socket, raising its priority to the relay's level, connecting straight to the breaker's channel, becoming root, starting a shell. A QNX security policy (<code>secpolcompile</code>, booted with <code>secpolpush</code> in secure mode) gives every process a type with only the abilities and channel connections it was seen to need, and the kernel refuses everything else. In GridTrip the panel's type has no <code>network/rawsocket</code>, <code>priority</code>, <code>spawn</code>, <code>setuid</code> or <code>mem_phys</code> ability, and no right to connect to the breaker mechanism. With the policy on, 17 of 18 attacks from the panel are refused.</p>
+<p>The ACL closes <code>/dev/bpf</code>. A taken over process could still try other ways onto the wire or into the relay: a raw IP socket, raising its priority to the relay's level, connecting straight to the breaker's channel, becoming root, starting a shell. A QNX security policy (<code>secpolcompile</code>, booted with <code>secpolpush</code> in secure mode) gives every process a type with only the abilities and channel connections it was seen to need, and the kernel refuses everything else. In GridTrip the panel's type has no <code>network/rawsocket</code>, <code>priority</code>, <code>spawn</code>, <code>setuid</code> or <code>mem_phys</code> ability, and no right to connect to the breaker mechanism. With the policy on, 23 of 24 attacks from the panel are refused (full system run, 12 December 2026).</p>
 <p>Read the full model, with every attack and which part of QNX stopped it: <a href="https://github.com/jenzylove/gridtrip/blob/main/docs/SECURITY.md" rel="noopener">docs/SECURITY.md</a>. The policy itself, commented: <a href="https://github.com/jenzylove/gridtrip/blob/main/security/gridtrip.policy" rel="noopener">security/gridtrip.policy</a>.</p></section>
 
 <section class="step step-end" id="troubleshooting" aria-labelledby="troubleshooting-h"><header class="step-head"><span class="step-n">&#10003;</span><div><h2 id="troubleshooting-h">Troubleshooting</h2></div></header><div class="tbl"><table>

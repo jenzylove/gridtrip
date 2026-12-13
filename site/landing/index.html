@@ -263,9 +263,9 @@
     <h2 id="qnxTitle">What QNX does here that matters.</h2>
   </header>
   <div class="pairs">
-    <div class="pair reveal"><span>The kernel tells the backup relay the moment the first one dies.</span><span>So the backup takes over at once and the power is still cut on time.</span></div>
+    <div class="pair reveal"><span>The kernel tells the backup relay the moment the first one dies.</span><span>The backup's first trip message goes out within milliseconds (median 6.4 ms, emulated), so the power is still cut on time.</span></div>
     <div class="pair reveal"><span>The kernel decides which program may talk to which.</span><span>A hacked web panel has no line to the breakers, the relays or the signing key.</span></div>
-    <div class="pair reveal"><span>Every part is its own program, and each can be read like a file.</span><span>A bug in one cannot touch the others, and anyone can check the relay with <code>cat</code>.</span></div>
+    <div class="pair reveal"><span>Every part is its own program, and each can be read like a file.</span><span>A crash in one cannot corrupt the others' memory, and anyone can check the relay with <code>cat</code>.</span></div>
   </div>
   <p class="src-note reveal qnx-note">Want to build on it? <a href="/codelab/">The codelab</a> ports the open IEC 61850 stack to QNX 8.0 step by step.</p>
 </section>
@@ -287,15 +287,19 @@
     </details>
     <details class="drop">
       <summary>What on this site is recorded, and what is live?</summary>
-      <div class="drop-body"><p>Everything here is recorded from GridTrip running on QNX 8.0: the fault runs on 8 December 2026 and the attacks on 12 December 2026. The relay console plays the runs through the same code the live panel uses. Nothing is simulated in your browser.</p></div>
+      <div class="drop-body"><p>Everything here is recorded from GridTrip running on QNX 8.0: the first five fault runs on 8 December 2026, the coordination, standby and attack runs on 12 December 2026. The relay console plays the runs through the same code the live panel uses. Nothing is simulated in your browser.</p></div>
     </details>
     <details class="drop">
       <summary>Why do some times say emulated?</summary>
       <div class="drop-body"><p>The runs were made under QEMU on a desktop, so wall clock delays say nothing about real hardware. Trip times are counted on the relay's own sample clock, which does not depend on the host. When the host paused the guest, the relay held on and the wait is reported separately.</p></div>
     </details>
     <details class="drop">
+      <summary>Are the trip times a QNX result?</summary>
+      <div class="drop-body"><p>No. Trip times come from the protection logic and the relay's sample clock, and the same core gives the same times in the Linux host test suite. What QNX adds is everything around the logic: the kernel tells the backup the moment a relay dies, the policy stops a hacked panel from reaching the breakers, and the relay's settings only change through a checked write.</p></div>
+    </details>
+    <details class="drop">
       <summary>What does the security policy not stop?</summary>
-      <div class="drop-body"><p>A forged trip sent from another machine on the same network, which needs IEC 62351 message authentication, and a bug inside the relay itself. The policy guards the relay box, not the wire.</p></div>
+      <div class="drop-body"><p>A forged trip sent from another machine on the same network; the signed trip messages stop that, not the policy. And a bug inside the relay itself. The policy guards the relay box, not the wire.</p></div>
     </details>
   </div>
 </section>

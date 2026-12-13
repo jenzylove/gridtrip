@@ -289,7 +289,7 @@
       ],
       "test": "A fault further down the line",
       "expect": "A smaller fault current. The relay times it on the standard curve and trips in about 0.4 s, then power comes back.",
-      "evidence": "evidence/live/2026-12-08-qemu-spin-run2.json",
+      "evidence": "evidence/live/2026-12-08-qemu-hold-run1.json",
       "checks": [
         {
           "label": "The timed trip lands on the curve",
@@ -325,7 +325,7 @@
           }
         }
       ],
-      "evidence_url": "https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-08-qemu-spin-run2.json"
+      "evidence_url": "https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-08-qemu-hold-run1.json"
     },
     {
       "id": "coord-beyond-q2",

@@ -33,7 +33,7 @@ GridTrip is an open source protection relay for the power grid, running on QNX 8
 
 | Path | What you see | Sign in | Minutes |
 |---|---|---|---|
-| **A. Open the site** | [gridtrip.vercel.app](https://gridtrip.vercel.app) tells the story. [/app](https://gridtrip.vercel.app/app/) is the relay console playing back five real runs recorded on QNX 8.0: a temporary fault, a lockout, a timed trip, a jammed breaker and a transformer inrush. No setup. | None | 3 |
+| **A. Open the site** | [gridtrip.vercel.app](https://gridtrip.vercel.app) tells the story. [/app](https://gridtrip.vercel.app/app/) is the relay console playing back nine real runs recorded on QNX 8.0: a temporary fault, a lockout, a timed trip, a jammed breaker, a transformer inrush, the relay killed mid fault, two coordination runs and a forged trip attack. No setup. | None | 3 |
 | **B. Run it live on QNX** | The full loop on QNX 8.0 x86_64 in QEMU, the console at port 8080, and the attack tool against the security policy. Steps in [Build and run](#build-and-run). | QNX SDP 8.0 licence (free for non commercial use) | 45 |
 | **C. Read the evidence** | Every number below links to the run that produced it, in [evidence/](evidence). | None | 10 |
 
@@ -77,7 +77,7 @@ Check every number yourself: `python3 tools/check_claims.py` ([what it does and 
 
 | Number | What it means | Evidence |
 |---|---|---|
-| **Trip unchanged with the relay killed** | The active relay was killed 150 ms into a timed fault, 10 times. The hot standby relay took over (median 6.4 ms from the kill to its first GOOSE, emulated) and the trip still landed at 403.75 ms every time, the same as the 10 runs with no kill. | [standby runs](evidence/live/2026-12-12-standby.json) |
+| **Trip unchanged with the relay killed** | The active relay was killed 150 ms into a timed fault, 10 times. The hot standby relay took over (median 6.4 ms from the kill to its first GOOSE, emulated) and the trip still landed at 403.75 ms every time, the same as the 10 runs with no kill. One thing we did not ask for: after no kill run 2, relay b became the active relay on its own. Run 2 still tripped on time, the log does not keep the trigger, and the likely cause is relay b's heartbeat watchdog firing on a QEMU stall. So 9 of the 10 no kill runs pass every check. | [standby runs](evidence/live/2026-12-12-standby.json) |
 | **At least 588.75 ms grading margin** | Two relays on one feeder (0.3 s required). A fault beyond the mid line breaker: only the downstream relay trips (258.5 to 260.25 ms across live runs) and the first half of the line keeps its power. With that breaker jammed, the substation relay backs up 588.75 to 597 ms later. 285 of 285 coordination cases pass offline. | [live runs](evidence/live/2026-12-12-coordination.json), [recorded runs](web/sessions), [suite](evidence/host/2026-12-12-coordination.jsonl) |
 | **15 of 15 forged frames refused** | GOOSE authentication (HMAC SHA-256, replay counter). Forged trips with no MAC, a stale MAC or a made up key, and replays of a real trip, sent from another machine: the breaker refused all 15 frames and stayed closed. Real trips still worked, about 30 µs added per hop (emulated). | [auth run](evidence/security/2026-12-12-goose-auth.txt) |
 | **403.75 ms timed in 20 of 20 runs** | A fault in the timed (51) band, repeated 20 times live on QNX. The relay timed 403.75 ms every time: the IEC standard inverse curve's 382.9 ms plus about one power cycle to measure. 15 of 20 tripped at exactly 403.75 ms; in the other 5 the QEMU host paused the guest, the relay held (as a real relay does on missing data) and tripped later, up to 729.75 ms. Each run's held time is in the file. | [hold run 1](evidence/live/2026-12-08-qemu-hold-run1.json), [hold run 2](evidence/live/2026-12-08-qemu-hold-run2.json) |
@@ -93,6 +93,16 @@ Check every number yourself: `python3 tools/check_claims.py` ([what it does and 
 | **273 µs median, 1571 µs p99 (emulated)** | From the Sampled Values frame arriving to the GOOSE trip leaving, over 118 trip and close messages. | [hold run 2](evidence/live/2026-12-08-qemu-hold-run2.json) `relay_latency_us_emulated` |
 | **425 µs max (emulated)** | From the breaker hearing the GOOSE trip to the breaker mechanism replying over QNX message passing, 60 operations. | [hold run 2](evidence/live/2026-12-08-qemu-hold-run2.json) `goose_to_plant_us` |
 | **459 of 459, 39 examples** | libiec61850 build steps for each architecture, and the example programs built for QNX. | [spike 1](docs/spikes/01-libiec61850-qnx-build.md), [aarch64le build](evidence/build/2026-12-12-aarch64le.txt) |
+
+## Why QNX, and what is not QNX
+
+The trip times above are not a QNX result. They come from the protection logic and the relay's sample clock, and the same core gives the same times in the Linux host test suite (10.25 ms instant, 403.5 ms timed). What QNX gives the relay is the part around the logic:
+
+1. **The kernel reports a dead relay.** The standby holds a blocked `MsgSend` on the active relay. When the active relay dies, the kernel fails that call, so the standby needs no polling or timeout to know. Kill to first standby GOOSE: median 6.4 ms, worst 24 ms (emulated).
+2. **The kernel decides who may talk to whom.** Under the security policy the web panel has no channel to the breakers and no raw socket, and cannot raise its priority to the relay's. A hacked panel is refused by the kernel, 23 of 24 attacks.
+3. **Every setting change goes through one checked door.** Relay, breaker and plant are resource managers, and under the policy every write to `/dev/gridtrip/*` passes a permission check before it changes anything.
+
+Linux has pieces of each (pidfd, SELinux, FUSE). On QNX they are the normal way a system is built, and GridTrip uses them as built.
 
 ## QNX evidence
 
@@ -192,6 +202,18 @@ GT_REPEAT51=10 deploy/live-scenarios.sh <ip> qemu-hold-run1
 
 It applies each fault through `/dev/gridtrip/plant`, judges the outcome from what the QNX processes report, and writes `evidence/live/<date>-<label>.json`. `GT_REPEAT51=10` adds ten repeats of the 51 band fault. On real hardware set `GT_EMULATED=no` so timings are not labelled emulated. `deploy/stop.sh <ip>` stops everything cleanly.
 
+### 5b. The hot standby pair and the two relay feeder
+
+```sh
+GT_STANDBY=1 GT_PLANT_ARGS="-s -a 8 -b 400" deploy/start.sh <ip>   # relay a primary, relay b standby, both under gt-keep
+GT_STANDBY_RUNS=10 deploy/live-scenarios.sh <ip> standby               # 10 runs with no kill, then 10 with relay a killed mid fault
+
+deploy/start-coord.sh <ip>                                             # sectionalised feeder: R1 and Q1 at the substation, R2 and Q2 at 5 km
+python3 deploy/live_coord.py <ip>                                      # the four coordination checks
+```
+
+Both need the plant at `-s -a 8 -b 400` (spin pacing, 8 samples per frame, catch up to 400 samples). With `-s` alone the plant under QEMU skips most samples, the relays hold, and standby results stop being consistent; that run is written up in [docs/notes/standby-under-load.md](docs/notes/standby-under-load.md).
+
 ### 6. The secure image and the attack tool
 
 ```sh
@@ -233,7 +255,7 @@ Full model, every attack row and who enforced it (kernel or resource manager): [
 | [deploy](deploy) | Build, install, start, stop, secure image and live scenario scripts |
 | [security](security) | The QNX security policy and the mkqnximage priority cap option |
 | [evidence](evidence) | Live QNX runs, attack runs, host test run, aarch64le build |
-| [web](web) | The relay console, plus five sessions recorded on QNX for playback |
+| [web](web) | The relay console, plus nine sessions recorded on QNX for playback |
 | [site/landing](site/landing) | The public landing page |
 | [tests](tests) | Unit tests and the 207 scenario suite definitions |
 | [tools](tools) | `gt_scenarios` closed loop runner and `gt-record`, which records a live QNX run for playback |
