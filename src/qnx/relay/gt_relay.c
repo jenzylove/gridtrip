@@ -64,8 +64,12 @@ static int opt_graded;                              /* -k: start with the graded
 static const char *opt_role;                        /* -R primary|standby: hot standby pair (instance 1 or 2) */
 static char pair = 'a';                             /* in the pair: a (GTRELAY01) or b (GTRELAY1B); R2: GTRELAY02, GTRELAY2B */
 static int opt_watch = 1;                           /* -W0: no kernel death notice, heartbeat only */
-static int opt_hb_every = 4, opt_hb_miss = 8, opt_hb_ms = 20;  /* heartbeat every 4 samples (1 ms); takeover when the
-                                                                 active relay lags more than 8 samples (2 ms) for 20 ms */
+static int opt_hb_every = 4, opt_hb_miss = 8, opt_hb_ms = -1;  /* heartbeat every 4 samples (1 ms); takeover when the
+                                                                 active relay lags more than 8 samples (2 ms) for hb_ms:
+                                                                 default 100 ms with the kernel WATCH (it reports deaths,
+                                                                 so this only catches a hung relay), 20 ms with -W0 */
+#define HB_MS_WATCH 100
+#define HB_MS_NO_WATCH 20
 static const char *opt_key;                         /* -K: GOOSE key file */
 
 /* ---------------- relay object ---------------- */
@@ -815,7 +819,8 @@ static void usage(void)
         "      (GTRELAY1B, /dev/gridtrip/relay-b); with -n 2 GTRELAY02 and GTRELAY2B, /dev/gridtrip/relay2\n"
         "      and relay2-b; only the active one publishes GOOSE\n"
         "  -H  standby takes over when the active relay's heartbeat lags more than <lag> samples\n"
-        "      (default 8) for <ms> milliseconds (default 20); heartbeat every <every> samples (default 4)\n"
+        "      (default 8) for <ms> milliseconds (default 100 with the WATCH, 20 with -W0);\n"
+        "      heartbeat every <every> samples (default 4)\n"
         "  -W  0: the standby does not hold the kernel WATCH on the active relay and finds a dead relay\n"
         "      only by its missing heartbeat (for comparison; default 1, WATCH held)\n"
         "  -K  GOOSE key file: sign every GOOSE sent, accept only signed breaker GOOSE\n"
@@ -854,6 +859,7 @@ int main(int argc, char **argv)
     gt_gauth_rx_appids(&inst->brk_appid, 1);
     gt_signals_block();
     GT_LOGI("housekeeping threads on cpu mask 0x%x", gt_housekeeping_cpus());
+    if (opt_hb_ms < 0) opt_hb_ms = opt_watch ? HB_MS_WATCH : HB_MS_NO_WATCH;
     if (opt_cpu < 0) opt_cpu = inst->n == 2 && gt_num_cpus() >= 3 ? gt_num_cpus() - 3 : gt_num_cpus() - 1;
 
     gt_settings_t s;

@@ -80,6 +80,11 @@ Times are UTC on 13 December 2026. The step log written by the run scripts: [run
 | 7. Port matrix, full build, aarch64 | 12:49 | 40 of 47 | 07-port-matrix.txt, .json, 07-port-raw |
 | 7b. Clock set, rerun (first try did not set the clock) | 13:05, 13:14 | 42 of 42 run cases pass | 07b-port-clock-set.txt, .json, 07b-port-raw |
 | Second session: clock set again after the restart | 15:11 | target at 2026-12-13 15:11:33 UTC | runlog.txt |
+| Runner check for 13 and 14 (not counted), K1000 timed fault, 1 kill and 1 hang | 15:17 | ran; output kept outside the evidence folder | runlog.txt |
+| 13. Stakes under load, R2 killed, K1000 K100 H20 H50, 80 runs | 15:19 | 80 of 80 started, measured (below) | 13-stakes-load-kill.json, .txt |
+| 14. Stakes under load, R2 frozen (SIGSTOP), K1000 K100 H20 H50, 80 runs | 15:54 | 80 of 80 started, measured (below) | 14-stakes-load-hang.json, .txt |
+| 15. Load placement, H20 K100 K1000, 300 s each | 16:26 | 0 false takeovers in each | 15-load-placement.json, .txt |
+| 12. Default changed under the rule, rebuilt, installed | 16:44 | relay b reads hb_ms 100 (kernel notice) and 20 (-W0) | runlog.txt |
 
 **Lost access at about 12:00.** The owner's public address changed from 102.89.75.221 to 102.89.75.194, and the instance's security group admits only the old one, so ssh timed out from then on. The instance itself was not touched. Runs 7 (port matrix) and 10 (false takeovers under load) and the test_comtrade rerun waited for access, which came back at about 12:27 once the security group admitted the new address.
 
@@ -125,3 +130,30 @@ As expected before the run: the hang check, not the death detection, decides fal
 **7b. Clock set.** The first attempt did not set the clock (`date` here is toybox and rejected the format) and so proves nothing; it is in the run log. With `toybox date -u -s` the clock was set to 13 December 2026, 13:14 UTC, and the diagnostic run again. Deviation from the plan: `GT_MATRIX_ONLY` only skips the optional dependency cases, so this run covered 42 of the 47 examples, not just the planned ones. All 42 passed, 302 of 302 rules. The five skipped: the four that fail on x86_64 and the R-GOOSE publisher (passed in run 7). So the three aarch64 only failures were the unset clock. Run 7's 40 of 47 stays the count of the full run.
 
 **11. Instant fault duration (from 5a and 5b).** With the 20 ms window there is no difference: the heartbeat standby took over 20 ms after the kill, before the 50 element's decision (14.5 ms after inception; the kill lands up to one cycle before the inception), so D and E both cleared at 54.75 ms. With the 50 ms window the instant fault cleared a median 85.5 ms after inception against 54.75 ms with the kernel notice: fault current flowed 30.75 ms longer, which at the 1,541 A R2 measured at its trip is about 73,000 A²s more per phase. The timed fault (300.5 ms either way) is not affected by either window.
+
+**13. Stakes under load, R2 killed at the fault's inception.** 10 runs per row, the run 10 load on the active R2's CPU, 10 s of loaded quiet time before each fault. Fault to clearing breaker open is model time; kill to takeover is wall clock.
+
+| Setting | Timed fault: cleared, homes dark | Instant fault: cleared, homes dark | Kill to takeover, median (range) | False takeovers in 200 s loaded |
+|---|---|---|---|---|
+| K1000 kernel notice, 1 s hang check | Q2 300.5 ms, 1,000 in 10 of 10 | Q2 54.75 ms median (54.75 to 62.75), 1,000 | 0.04 ms (0.03 to 22.85) | 0 |
+| K100 kernel notice, 100 ms hang check | Q2 300.5 ms, 1,000 | Q2 54.75 ms (all 10), 1,000 | 0.04 ms (0.03 to 11.67) | 0 |
+| H20 heartbeat only, 20 ms | Q2 300.5 ms, 1,000 | Q2 54.75 ms median (54.75 to 66.0), 1,000 | about 20 ms (see below) | 807 |
+| H50 heartbeat only, 50 ms | Q2 300.5 ms, 1,000 | Q2 76.25 ms median (54.75 to 88.0), 1,000 | 49.42 and 50.06 ms (21.95 to 50.47) | 0 |
+
+So under this load, with the relay killed at the fault, the kernel notice with a long hang check cleared both faults as fast as with no load, with 0 false takeovers. Not every kernel notice was instant under load: 5 of 40 took over 1 ms (1.44, 3.27, 11.67, 22.72 and 22.85 ms), and one of the two slowest cleared the instant fault at 62.75 ms. Our reading, not tested: the standby's watch thread runs on the housekeeping CPUs (0 and 1 on this 4 CPU machine), and the priority 63 bursts run on one of them. H20 cleared as fast as the kernel notice, but its pair was swapping roles the whole time (807 false takeovers in 200 s); in 6 of its 20 runs the takeover gt-failover timed was a later swap, 2.0 to 2.6 s after the kill, while the fault had already been cleared by the relay that was active, so its kill to takeover range is not meaningful. H50 had 0 false takeovers and cleared the instant fault a median 21.5 ms later than the kernel notice.
+
+**14. Hang under load: R2 frozen with SIGSTOP at the fault's inception.**
+
+| Setting | Timed fault | Instant fault | Stop to takeover, median | False takeovers in 200 s loaded |
+|---|---|---|---|---|
+| K1000 | R1 cleared, Q1 at 897.75 ms, **2,000 homes dark** in 10 of 10 | R1 cleared, Q1 at 585.5 ms, **2,000 homes dark** in 10 of 10 | 1000.06 and 999.91 ms | 0 |
+| K100 | Q2 300.5 ms, 1,000 | Q2 128.88 ms median (97.0 to 136.0), 1,000 | 99.88 and 99.78 ms | 0 |
+| H20 | Q2 300.5 ms, 1,000 | Q2 54.75 ms median (54.75 to 55.25), 1,000 | 19.89 ms (7 and 10 runs timed) | 1,052 |
+| H50 | Q2 300.5 ms, 1,000 | Q2 80.0 ms median (54.75 to 88.5), 1,000 | 49.93 and 49.65 ms | 0 |
+
+As stated before the run, the kernel notice does nothing for a relay that is alive but stuck: only the hang check sees it. With a 1 s hang check the standby took over 1 s after the freeze, after R1's backup had already opened Q1, so the whole feeder went dark on both faults: K1000 is the worst setting here for a hang. With 100 ms the timed fault was unaffected and the instant fault cleared a median 128.88 ms after inception, 74.13 ms later than a death (about 176,000 A²s more per phase at the 1,541 A R2 measured). Heartbeat only with 20 ms handled the hang fastest, at the price of 1,052 false takeovers in 200 s of load. In 3 of the H20 timed runs gt-failover saw no new takeover within 3 s (the pair was swapping roles); Q2 still cleared at 300.5 ms.
+
+**15. Load placement.** The same bursts (2 to 30 ms every 100 ms) at priority 50 on the active relay's CPU, below every relay thread, and at priority 63 on CPU 0: 0 false takeovers in 5 minutes for H20, K100 and K1000; the worst lag was 4 samples (1 ms), against 81 to 122 samples in run 10. Both burst threads ran all 3,000 bursts. So the false takeovers of runs 10, 13 and 14 needed a thread at or above the relay's own priority on the relay's own CPU. A load at the relay's priority on its CPU is a misconfigured box; a lower priority load, even a busy one, does not stall the relay.
+
+**12. Default hang check.** The rule was met: K100 had 0 false takeovers in runs 13 (200 s loaded), 14 (200 s loaded) and 15 (300 s). From this commit `gt-relay` uses 100 ms with the kernel notice and 20 ms with `-W0` when `-H` gives no window. Why not 1 s: run 14 shows a 1 s hang check leaves a frozen relay in place past R1's backup, and the whole feeder went dark in 20 of 20 hang runs. Why not 20 ms: runs 10, 13 and 14 show it takes over falsely when a thread at the relay's priority hogs its CPU. With 100 ms: deaths seen in 0.04 ms median under load, hangs in about 100 ms, 0 false takeovers under either load.
+
