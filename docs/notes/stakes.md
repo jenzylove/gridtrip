@@ -58,4 +58,33 @@ Evidence: `evidence/live/2026-12-13-stakes.json` and `evidence/live/2026-12-13-s
 
 ## Results
 
-(Added after the runs.)
+Ran on 13 December 2026, 09:04 to 09:20 (Lagos), all 50 runs in one go of `deploy/live_stakes.py 172.31.3.10 --runs 10`. Evidence: `evidence/live/2026-12-13-stakes.json` (every run, every check) and `evidence/live/2026-12-13-stakes.txt`.
+
+| Case | Who trips | Breaker open after the fault, median (model time) | Kill to takeover, median (emulated) | Homes dark | As expected |
+|---|---|---|---|---|---|
+| A. Kernel death notice, timed fault | R2's standby | Q2 at 310.12 ms (303.25 to 1330.0) | 28.14 ms | 1,000 in 10 of 10 | 9 of 10 |
+| B. No standby, timed fault | R1 | Q1 at 905.0 ms (898.5 to 1145.0) | | 2,000 in 10 of 10 | 9 of 10 |
+| C. Heartbeat only, timed fault | R2's standby | Q2 at 540.75 ms (502.0 to 666.0) | 508.83 ms | 1,000 in 10 of 10 | 10 of 10 |
+| D. Kernel death notice, instant fault | R2's standby | Q2 at 63.0 ms (57.75 to 88.75) | 12.22 ms | 1,000 in 10 of 10 | 10 of 10 |
+| E. Heartbeat only, instant fault | R2's standby; R1 as well in 1 run | Q2 at 527.88 ms (460.0 to 599.5) | 495.94 ms | 1,000 in 9, 2,000 in 1 | 9 of 10 |
+
+How long the homes stay dark: the section beyond Q2 holds a permanent fault, so it is dark until the line is repaired in every case. The 1,000 homes before Q2 stay lit in A, C and D. In B (and in run E6) they are dark until a crew opens Q2 by hand and closes Q1; the model has no repair or travel time, so no number is given for that.
+
+The runs that were not as expected, as they happened:
+
+- **A5.** The standby took over 0.63 ms after the kill and tripped on its curve, but QEMU froze the guest during the fault: the standby's operate time was 1266.25 ms with 1006 ms held in the run window, which leaves 260.25 ms, its curve time. Q2 opened at 1330 ms, above the 400 ms rule. The same freeze would hold any relay.
+- **B10.** R1 tripped at 1103.5 ms with 246 ms held in the run window, which leaves 857.5 ms, its curve time. The rule (857.25 ms within 2 % + 30 ms) is on operate time, so the run fails it.
+- **E6.** The standby decided at 14.5 ms but could say so only after its heartbeat window, 514.77 ms after the kill. Q2 opened at 540 ms model time; R1, timing the same 2 kA on its 51 curve, had reached its trip at 545.25 ms and opened Q1 at 599.5 ms. All 2,000 homes went dark. With the kernel death notice (D) this never came close: Q2 was open by 88.75 ms at the latest.
+
+The "runs with a measurement hold" count in the summary is over each run's whole window (from the healthy check to the final read, a few seconds), not only the fault. QEMU froze the guest for up to about 3 s a few times a minute during this session (another VM was running on the same host). In every run but A5 and B10 the tripping relay's operate time equals its curve time (260.25, 14.5, 857.25 or 857.5 ms), so those holds fell outside the timing.
+
+Kill to takeover in C and E is the 500 ms heartbeat window plus up to one scheduling delay; on hardware a shorter window would be used, but it must still be longer than the worst stall of a live relay, and the kernel notice needs no window at all.
+
+## Shakedown runs, not in the evidence
+
+Before the evidence run, two shakedown runs went to /tmp (one run per case, then two runs each of C and E). They found a bug, fixed before the evidence run (commit "Standby: a peer silent for the whole heartbeat window takes over ..."):
+
+- The heartbeat check compares sample counts that wrap every 4000 samples (1 s). A relay dead for half a second looks ahead of the standby, so the check reset itself. In the first shakedown the heartbeat only standby took over 1506.66 ms after the kill in C, and not within 3 s in E; R1 tripped in both. The standby now also takes over when no heartbeat arrived while it took in the window's worth of samples (counted in samples, so a freeze of the whole guest does not count as silence).
+- After the fix, C took over at 496.53 and 520.32 ms; E at 592.85 and 498.41 ms, and in both E runs R1 tripped as well (as in E6 above).
+
+The shakedown results agree in kind with the evidence: the kernel death notice cleared at 303 ms (A) and 58 ms (D), no standby at 900 ms with 2,000 homes dark (B).
