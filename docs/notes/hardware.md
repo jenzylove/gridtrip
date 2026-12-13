@@ -42,4 +42,48 @@ Not run here: the security policy attack runs (no secure boot on this image), th
 
 ## Run log
 
-Filled in as the runs happen.
+Times are UTC on 13 December 2026. The step log written by the run scripts: [runlog.txt](../../evidence/hw/2026-12-14-graviton/runlog.txt). Field names in the JSON that end in `_emulated` come from the shared runners; in these files `timing_note` says "Measured on hardware", and the numbers are hardware numbers.
+
+| Run | Started | Result | Evidence |
+|---|---|---|---|
+| Spike, plant defaults, 60 s at rest | before 10:40 | holds (see above) | 00-spike-plant-defaults.txt |
+| 2. Live scenario set, 20 repeats of the 51 fault | about 10:40, ended 11:05 | 6 of 6 pass; 20 of 20 at 403.75 ms, 0 holds | 02-scenarios.json, .txt |
+| 3a. Latency, unsigned, 200 trips | 11:05 | 200 of 200 timed | 03-latency-unsigned.json, .txt |
+| 3b. Latency, signed, 200 trips | 11:11 | 200 of 200 timed | 03-latency-signed.json, .txt |
+| 4. Hot standby, default window, signed | 11:18 | 20 of 20 | 04-standby.json, .txt |
+| 6. Coordination | 11:23 | 4 of 4 | 06-coordination.json, .txt |
+| 5a. Stakes, 20 ms window, A to E, quiet baseline | 11:24 | 50 of 50 as expected, 0 false takeovers | 05-stakes-hb20.json, .txt |
+| 5b. Stakes, 50 ms window, C and E, quiet baseline | 11:36 | 20 of 20 as expected, 0 false takeovers | 05-stakes-hb50.json, .txt |
+| 9. Unit tests and suite on the target | 11:43 | 4 of 5 test programs pass, suite 194 of 207, 0 wrong; test_comtrade failed to start (no /tmp on this image) | 09-unit-tests-on-target.txt |
+| 8. MMS through an ssh tunnel | 11:43 | pass | 2026-12-13-mms-ssh-tunnel.json, .txt |
+| 9, rerun of test_comtrade with TMPDIR | 12:00 | not run: ssh timed out (below) | runlog.txt |
+
+**Lost access at about 12:00.** The owner's public address changed from 102.89.75.221 to 102.89.75.194, and the instance's security group admits only the old one, so ssh timed out from then on. The instance itself was not touched. Runs 7 (port matrix) and 10 (false takeovers under load) and the test_comtrade rerun wait for access.
+
+## Results
+
+**1. Plant without the QEMU workarounds: pass.** Every run used the plant defaults (timer pacing, one sample per frame, 4000 frames a second). Plant skipped 0 samples in every run; the relays lost 0 samples and held 0 times in every run; BPF dropped 0. In the scenario run 469 of 1,775,730 samples left more than 250 µs late, the worst 5.6 ms (p50 19 µs, p99 23 µs); the relay still saw no gap.
+
+**2. Live scenarios: pass.** 6 of 6. Instant trips 6.0 ms and 10.25 ms, breaker failure 160.25 ms, the 51 repeat 403.75 ms in 20 of 20 with 0 held: the same model times as under QEMU, with none of the QEMU holds.
+
+**3. Latency.** Per trip, on the target's ClockCycles, 200 trips each:
+
+| | unsigned p50 / p99 / max (µs) | signed p50 / p99 / max (µs) |
+|---|---|---|
+| relay: SV frame read to GOOSE send returned | 45.5 / 64.3 / 67.1 | 52.6 / 72.9 / 77.9 |
+| breaker: GOOSE frame read to mechanism reply | 23.0 / 39.7 / 50.2 | 28.8 / 52.9 / 56.2 |
+| end to end: SV frame read at the relay to mechanism reply | 60.4 / 79.8 / 84.3 | 77.5 / 109.8 / 111.0 |
+
+The GOOSE hop alone (breaker read minus relay send returned) came out negative at the median (minus 9.9 µs both ways): on one machine the breaker reads the frame through BPF before the relay's send call has returned. So the hop cannot be reported on its own, but the end to end figure is exact: the relay's send time cancels out of the sum. Against the 3 ms of TT6 the worst signed trip used 3.7 %. Not in these numbers: a cable and a switch between two boxes.
+
+**4. Hot standby: pass.** 20 of 20 with the default 20 ms window, GOOSE signed. Kill to the standby's first GOOSE median 110.8 µs, 98.5 to 126.0 µs; kill to the death notice reaching the standby median 61.35 µs. The standby was never more than 5 samples behind.
+
+**5. Stakes.** 20 ms window: A, B, C, D, E 10 of 10 each. Kernel notice and heartbeat both cleared the timed fault at 300.5 ms and the instant fault at 54.75 ms with 1,000 homes dark; no standby, R1 at 897.62 ms with 2,000 dark. Kill to takeover: kernel 0.05 ms median, heartbeat 19.66 ms (timed) and 20.02 ms (instant). 50 ms window: C and E 10 of 10 each, takeover 49.97 and 49.72 ms; timed fault still 300.5 ms, instant fault 85.5 ms (71.0 to 89.0). Quiet baselines, 5 minutes each with no load: 0 takeovers with either window.
+
+**6. Coordination: pass.** 4 of 4, margin 597.25 ms (R2 260.25 ms, R1 857.5 ms).
+
+**8. MMS through an ssh tunnel: pass.** 9 logical nodes, 47 data objects, write refused, trip report received.
+
+**9. Unit tests on the target.** relay 1142, grid model 135, GOOSE authentication 51, phasors 16 checks, all pass; 207 scenarios: 194 pass, 0 fail, 13 not judged. test_comtrade failed at start: it makes its temp directory under /tmp and this image has none.
+
+**11. Instant fault duration (from 5a and 5b).** With the 20 ms window there is no difference: the heartbeat standby took over 20 ms after the kill, before the 50 element's decision (14.5 ms after inception; the kill lands up to one cycle before the inception), so D and E both cleared at 54.75 ms. With the 50 ms window the instant fault cleared a median 85.5 ms after inception against 54.75 ms with the kernel notice: fault current flowed 30.75 ms longer, which at the 1,541 A R2 measured at its trip is about 73,000 A²s more per phase. The timed fault (300.5 ms either way) is not affected by either window.

@@ -664,7 +664,7 @@ def c_hw_standby():
     procs = " ".join(d["target"]["processes"])
     return [("median kill to first GOOSE us", rx(row, r"\*\*([\d.]+) µs from the kill"), k["median"]),
             ("worst us", rx(row, r"worst ([\d.]+) µs"), k["max"]),
-            ("kill runs", rx(row, r"into a timed fault, (\d+) times"), float(sm["kill_runs"])),
+            ("kill runs", rx(row, r"killed (\d+) times, each"), float(sm["kill_runs"])),
             ("operate ms in every run", rx(row, r"landed at ([\d.]+) ms in all"), ops.pop() if len(ops) == 1 else -1.0),
             ("runs passing", rx(row, r"All (\d+) pass"), float(sm["kill_pass"] + sm["baseline_pass"])),
             ("QEMU median ms for comparison", rx(row, r"\(([\d.]+) ms median under QEMU\)"),
@@ -728,7 +728,7 @@ def c_hw_stakes():
             float(re.search(r"-H \d+,(\d+)", procs).group(1))),
            ("heartbeat kill to takeover ms", rx(row, r"a median ([\d.]+) ms\. Both"), med([r["kill_to_takeover_ms_emulated"] for r in C])),
            ("no standby: Q1 open ms", rx(row, r"R1 cleared at ([\d.]+) ms"), med([r["fault_to_clearing_open_ms"] for r in B])),
-           ("no standby: homes dark", rx(row, r"all ([\d,]+) homes went dark"), float(min(r["homes"]["dark"] for r in B))),
+           ("no standby: homes dark", rx(row, r"feeder, ([\d,]+) homes, went dark"), float(min(r["homes"]["dark"] for r in B))),
            ("instant fault, kernel ms", rx(row, r"Instant fault: ([\d.]+) ms either way"), med([r["fault_to_clearing_open_ms"] for r in D])),
            ("instant fault, heartbeat ms", rx(row, r"Instant fault: ([\d.]+) ms either way"), med([r["fault_to_clearing_open_ms"] for r in E])),
            ("quiet baseline seconds", rx(row, r"ran (\d+) minutes with no fault") * 60, float(base["seconds"])),
@@ -785,6 +785,61 @@ def heartbeat_hw_ms():
     return float(re.search(r"-H \d+,(\d+)", procs).group(1))
 
 
+def c_hw_hb50():
+    row = hw_row(r"[\d.]+ ms, [\d,]+ homes dark, with either standby")
+    D, E = hw_stakes(F_HW_STK20, "D"), hw_stakes(F_HW_STK50, "E")
+    C50 = hw_stakes(F_HW_STK50, "C")
+    d_ms, e_ms = med([r["fault_to_clearing_open_ms"] for r in D]), med([r["fault_to_clearing_open_ms"] for r in E])
+    ia = med([(r["trips"].get("R2 a") or r["trips"].get("R2 b"))["i_a"] for r in E])
+    extra = round(e_ms - d_ms, 2)
+    i2t = ia * ia * extra / 1000.0
+    procs = " ".join(jload(F_HW_STK50)["configs"]["pair_hb"]["processes"])
+    return [("window ms (from the processes)", rx(row, r"With a (\d+) ms window"), float(re.search(r"-H \d+,(\d+)", procs).group(1))),
+            ("instant: kill to takeover median ms", rx(row, r"took over a median ([\d.]+) ms after the kill: the timed"),
+             med([r["kill_to_takeover_ms_emulated"] for r in E])),
+            ("timed fault still cleared ms", rx(row, r"the timed fault still cleared at ([\d.]+) ms"), med([r["fault_to_clearing_open_ms"] for r in C50])),
+            ("instant fault cleared ms, 50 ms heartbeat", rx(row, r"cleared a median ([\d.]+) ms after it started instead"), e_ms),
+            ("instant fault cleared ms, kernel notice", rx(row, r"instead of ([\d.]+) ms, so"), d_ms),
+            ("extra fault current ms", rx(row, r"flowed ([\d.]+) ms longer"), extra),
+            ("extra I squared t, A2s, to the thousand", rx(row, r"about ([\d,]+) A²s more"), round(i2t, -3)),
+            ("R2 trip current A", rx(row, r"at the ([\d,]+) A R2 measured"), round(ia)),
+            ("quiet baseline takeovers", rx(row, r"quiet with (\d+) takeovers"), float(jload(F_HW_STK50)["quiet_baseline"]["pair_hb"]["false_takeovers"])),
+            ("all 20 runs as expected (1 yes)", 1.0, 1.0 if all(r["as_expected"] for r in E + C50) and len(E + C50) == 20 else 0.0)]
+
+
+F_HW_UNIT = HW + "09-unit-tests-on-target.txt"
+F_HW_MMS = HW + "2026-12-13-mms-ssh-tunnel.json"
+
+
+def c_hw_unit():
+    t = text(F_HW_UNIT)
+    row = hw_row(r"[\d,]+ checks and \d+ of \d+ on the target")
+    got = {k: int(re.search(p, t).group(1)) for k, p in (("relay", r"test_relay: (\d+) checks, 0 failed"),
+           ("grid model", r"test_grid: (\d+) passed, 0 failed"), ("GOOSE authentication", r"test_goose_auth: (\d+) checks, 0 failed"),
+           ("phasors", r"test_phasor: (\d+) checks, 0 failed"))}
+    m = re.search(r"(\d+) scenarios: (\d+) pass, (\d+) fail, (\d+) ambiguous", t)
+    out = [("checks total", rx(row, r"\*\*([\d,]+) checks"), float(sum(got.values())))]
+    for k, v in got.items():
+        out.append((k, rx(row, re.escape(k) + r": (\d+)"), float(v)))
+    out += [("suite pass", rx(row, r"(\d+) pass, 0 wrong"), float(m.group(2))), ("suite total", rx(row, r"The (\d+) scenario suite"), float(m.group(1))),
+            ("suite failed", 0.0, float(m.group(3))), ("not judged", rx(row, r"(\d+) not judged"), float(m.group(4))),
+            ("test_comtrade did not pass on the target (1 yes)", 1.0, 0.0 if re.search(r"test_comtrade exit 0", t) else 1.0)]
+    return out
+
+
+def c_hw_mms():
+    d = jload(F_HW_MMS)
+    row = hw_row(r"\d+ logical nodes over MMS, through an ssh tunnel")
+    if not d.get("pass"):
+        raise Missing("the hardware MMS run did not pass")
+    c = d["client"]
+    return [("logical nodes", rx(row, r"data objects in (\d+) logical nodes"), float(c["logical_nodes"])),
+            ("data objects", rx(row, r"listed (\d+) data objects in"), float(c["data_objects"])),
+            ("write refused (1 yes)", 1.0, float(c["write_refused"])), ("trip report (1 yes)", 1.0, float(c["op_reported"])),
+            ("operate ms", rx(row, r"50 trip at ([\d.]+) ms"), d["relay_after"]["last_trip"]["operate_ms"]),
+            ("through the tunnel: client at 127.0.0.1 (1 yes)", 1.0, 1.0 if d["target"].startswith("127.0.0.1:") else 0.0)]
+
+
 def main():
     claim("standby: killed runs operate 403.75 ms, 10 of 10", F_STANDBY, c_standby_kill)
     claim("standby: the 10 no kill runs operate at the same time", F_STANDBY, c_standby_baseline)
@@ -818,6 +873,9 @@ def main():
     claim("Graviton3: stakes with a 20 ms heartbeat window, quiet baseline", F_HW_STK20, c_hw_stakes)
     claim("Graviton3: coordination and grading margin", F_HW_COORD, c_hw_coord)
     claim("Graviton3: Why QNX, kernel notice against a 20 ms heartbeat", F_HW_STK20, c_hw_whyqnx)
+    claim("Graviton3: 50 ms heartbeat window, instant fault duration and I squared t", F_HW_STK20 + " and " + F_HW_STK50, c_hw_hb50)
+    claim("Graviton3: unit tests and the scenario suite on the target", F_HW_UNIT, c_hw_unit)
+    claim("Graviton3: MMS through an ssh tunnel", F_HW_MMS, c_hw_mms)
     bad = RESULTS.count(False)
     print("\n%d claims checked, %d ok, %d mismatch" % (len(RESULTS), RESULTS.count(True), bad))
     if bad:
