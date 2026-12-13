@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Cut the standby, coordination and signed GOOSE runs down to what the landing draws.
 
-Reads three sessions recorded on QNX 8.0 by tools/gt-record (web/sessions/standby-kill.json,
+Reads sessions recorded by tools/gt-record (each carries where it was recorded) (web/sessions/standby-kill.json,
 coord-beyond-q2.json, coord-q2-jammed.json, goose-attack.json) and the standby evidence
 (evidence/live/2026-12-12-standby.json), and writes site/landing/assets/features.json.
 Times are copied from the recorded events (model time on the relays' sample clock,
@@ -25,14 +25,20 @@ def load(name):
 
 def events(s, after_t):
     """Events recorded after session time after_t (earlier lines are the relays' backlog)."""
-    out = []
+    out, seen = [], set()
     for e in s["events"]:
         if e["t"] < after_t:
             continue
         j = json.loads(e["line"])
         if j["type"] in ("SV_VALID", "SV_INVALID", "DROPOUT", "RECORD"):
             continue
-        j["src"] = e.get("src") or "a"
+        # the source: tagged by the recorder's side stream, or by gt-panel inside the line (it merges R2's
+        # and relay b's streams); the same event can arrive both ways, so it is kept once
+        j["src"] = e.get("src") or j.get("src") or "a"
+        key = (j["src"], j.get("seq"), j["type"], j.get("t_ns"))
+        if key in seen:
+            continue
+        seen.add(key)
         out.append(j)
     return out
 
@@ -68,7 +74,7 @@ def coord(name, jam):
     trips = [e for e in ev if e["type"] == "TRIP"]
     t0 = trips[0]["t_fault_ns"]
     rel = lambda e: round((e["t_ns"] - t0) / 1e6, 2)
-    out = {"session": s["id"], "recorded_at": s["recorded_at"], "fault": fault_step["say"], "jammed": jam}
+    out = {"session": s["id"], "recorded_at": s["recorded_at"], "target": s["target"], "fault": fault_step["say"], "jammed": jam}
     for e in trips:
         key = "r2" if e["src"] == "2" else "r1"
         out[key + "_trip_ms"] = e["operate_ms"]
@@ -91,7 +97,7 @@ def goose():
             continue
         counters = json.loads(m.group(5).replace("'", '"'))
         rows.append({"id": m.group(1), "what": m.group(2), "verdict": m.group(3), "result": m.group(4), "counters": counters})
-    return {"session": s["id"], "recorded_at": s["recorded_at"], "rows": rows}
+    return {"session": s["id"], "recorded_at": s["recorded_at"], "target": s["target"], "rows": rows}
 
 
 if __name__ == "__main__":

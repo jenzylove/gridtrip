@@ -1,5 +1,5 @@
 /* GridTrip landing. Every animated value comes from assets/runs.json, which
-   site/landing/extract_runs.py cuts from runs recorded on QNX 8.0. */
+   site/landing/extract_runs.py cuts from runs recorded on QNX (OS 8.0.5 on AWS Graviton3 since 13 December 2026). */
 (function () {
   'use strict';
   const root = document.documentElement;
@@ -557,7 +557,7 @@
     const svg = $('sbSld'), A = $('sbA'), B = $('sbB');
     const items = [
       { t: 0, when: '0', text: 'A fault lands 5 km out. Relay A is active, relay B on standby.', bad: true },
-      { t: S.kill_ms, when: fmtT(S.kill_ms), text: 'Relay A is killed. Relay B takes over ' + (S.kill_to_goose_us_emulated / 1000).toFixed(1) + ' ms later (wall clock, emulated).', bad: true },
+      { t: S.kill_ms, when: fmtT(S.kill_ms), text: 'Relay A is killed. Relay B takes over ' + (/QEMU/.test(S.target || 'QEMU') ? (S.kill_to_goose_us_emulated / 1000).toFixed(1) + ' ms later (wall clock, emulated).' : S.kill_to_goose_us_emulated.toFixed(1) + ' µs later (wall clock, ' + S.target + ').'), bad: true },
       { t: S.trip_ms, when: fmtT(S.trip_ms), text: 'Relay B trips on the curve, as relay A would have.', bad: true },
       { t: S.open_ms, when: fmtT(S.open_ms), text: 'The breaker opens. The line goes dead.' },
       { t: S.closed_ms, when: fmtT(S.closed_ms), text: 'The reclose holds. Power is back, and relay A returns as the new standby.' }
@@ -619,7 +619,7 @@
       tabs.forEach((b) => { b.classList.toggle('on', b.dataset.case === k); b.setAttribute('aria-selected', b.dataset.case === k); });
       drawTl(c);
       $('coWatch').href = '/app/?s=' + c.session;
-      $('coSrc').textContent = 'This recording, ' + new Date(c.recorded_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) + ', QNX 8.0 under QEMU: a permanent fault at 7.5 km, beyond Q2' + (c.jammed ? ', with Q2 jammed.' : '.') + ' Times on the relays’ sample clock.';
+      $('coSrc').textContent = 'This recording, ' + new Date(c.recorded_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) + ', ' + (/QEMU/.test(c.target || 'QEMU') ? 'QNX 8.0 under QEMU' : c.target) + ': a permanent fault at 7.5 km, beyond Q2' + (c.jammed ? ', with Q2 jammed.' : '.') + ' Times on the relays’ sample clock.';
     }
     tabs.forEach((b) => b.addEventListener('click', () => { setCase(b.dataset.case); restart(); }));
     let raf = 0, t0 = 0, on = false;

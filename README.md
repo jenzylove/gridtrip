@@ -33,7 +33,7 @@ GridTrip is an open source protection relay for the power grid, running on QNX 8
 
 | Path | What you see | Sign in | Minutes |
 |---|---|---|---|
-| **A. Open the site** | [gridtrip.vercel.app](https://gridtrip.vercel.app) tells the story. [/app](https://gridtrip.vercel.app/app/) is the relay console playing back nine real runs recorded on QNX 8.0: a temporary fault, a lockout, a timed trip, a jammed breaker, a transformer inrush, the relay killed mid fault, two coordination runs and a forged trip attack. No setup. | None | 3 |
+| **A. Open the site** | [gridtrip.vercel.app](https://gridtrip.vercel.app) tells the story. [/app](https://gridtrip.vercel.app/app/) is the relay console playing back nine real runs, eight recorded on QNX OS 8.0.5 on AWS Graviton3 and the attack on QNX 8.0 under QEMU: a temporary fault, a lockout, a timed trip, a jammed breaker, a transformer inrush, the relay killed mid fault, two coordination runs and a forged trip attack. No setup. | None | 3 |
 | **B. Run it live on QNX** | The full loop on QNX 8.0 x86_64 in QEMU, or on real hardware with the QNX OS 8.0.5 image on an AWS Graviton3 instance ([step 4b](#4b-or-real-hardware-qnx-on-aws-graviton)), the console at port 8080, and the attack tool against the security policy (QEMU secure image). Steps in [Build and run](#build-and-run). | QNX SDP 8.0 licence (free for non commercial use) | 45 |
 | **C. Read the evidence** | Every number below links to the run that produced it, in [evidence/](evidence). | None | 10 |
 
@@ -64,10 +64,10 @@ A model of the grid stands in for the real line. The relay cannot tell the diffe
 10. **Every process is also a file, and the panel only reads files.** Each process serves its `/dev/gridtrip/*` node through a QNX resource manager ([gt_rm.c](src/qnx/common/gt_rm.c)); the panel's [`api_state()`](src/qnx/panel/gt_panel.c#L511) reads them over HTTP. Every write first passes the security policy check ([`check()`](src/qnx/common/gt_secpol.c#L25)), and the panel runs as its own type under [gridtrip.policy](security/gridtrip.policy).
 
 <p align="center">
-  <img src="docs/img/loop.svg" width="100%" alt="The protection loop in the recorded run temp-3ph-2km: fault at 0 ms, trip at 10.25 ms, breaker open at 51 ms, fault cleared at 78.75 ms, reclose at 578.75 ms and closed again at 639.5 ms; or lockout after two tries">
+  <img src="docs/img/loop.svg" width="100%" alt="The protection loop in the recorded run temp-3ph-2km: fault at 0 ms, trip at 10.25 ms, breaker open at 50.75 ms, fault cleared at 78.75 ms, reclose at 578.75 ms and closed again at 639.25 ms; or lockout after two tries">
 </p>
 
-The times above are from [temp-3ph-2km](web/sessions/temp-3ph-2km.json), recorded on QNX 8.0 and played back at [/app](https://gridtrip.vercel.app/app/).
+The times above are from [temp-3ph-2km](web/sessions/temp-3ph-2km.json), recorded on QNX OS 8.0.5 on AWS Graviton3 and played back at [/app](https://gridtrip.vercel.app/app/).
 
 ## Measured, not guessed
 
@@ -380,7 +380,7 @@ Full model, every attack row and who enforced it (kernel or resource manager): [
 | [deploy](deploy) | Build, install, start, stop, secure image and live scenario scripts |
 | [security](security) | The QNX security policy and the mkqnximage priority cap option |
 | [evidence](evidence) | Live QNX runs, attack runs, host test run, aarch64le build |
-| [web](web) | The relay console, plus nine sessions recorded on QNX for playback |
+| [web](web) | The relay console, plus nine sessions recorded on QNX for playback (eight on Graviton3, the attack under QEMU) |
 | [site/landing](site/landing) | The public landing page |
 | [tests](tests) | Unit tests and the 207 scenario suite definitions |
 | [tools](tools) | `gt_scenarios` closed loop runner and `gt-record`, which records a live QNX run for playback |

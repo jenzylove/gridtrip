@@ -41,3 +41,9 @@ Thu Jan  1 02:24:48 GMT 1970
 [2026-12-13T16:42:05Z] exit 0
 [2026-12-13T16:43:01Z] run 12: rule met (K100 0 false takeovers in runs 13, 14, 15); gt-relay rebuilt with the default hang check 100 ms with the kernel notice, 20 ms with -W0, installed; checked from relay b's node with no -H
 [2026-12-13T16:43:18Z] relay b with no -H read hb_ms 100 with the kernel notice and 20 with -W0
+[2026-12-13T16:45:32Z] run 16: console sessions, single relay stack (plant defaults, GOOSE unsigned)
+[2026-12-13T16:49:10Z] exit 0
+[2026-12-13T16:49:12Z] run 16: coordination stack, GOOSE signed (-K on both relays and both breakers)
+[2026-12-13T16:58:50Z] exit 143: both coordination sessions and index.json were written by 16:50:30, then the recorder did not exit (left waiting after its last panel commands); stopped by hand with SIGTERM at 16:58
+[2026-12-13T16:58:50Z] run 16: standby stack, GOOSE signed, default hang check
+[2026-12-13T21:49:16Z] exit 0: the standby session and index.json were written at about 16:59:35; the recorder again did not exit until 21:49 (same wait after its last commands); nothing was recorded after 16:59:35

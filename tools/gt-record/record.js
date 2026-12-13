@@ -43,6 +43,7 @@ const SSH = opt('--ssh', '');
 const KEY = opt('--key', '');
 const TARGET = opt('--target', 'QNX 8.0 x86_64 QEMU');
 const EMULATED = opt('--emulated', 'yes') !== 'no';
+const SIDE_EVENTS = opt('--side-events', 'yes') !== 'no';
 const MAX_BYTES = 2 * 1024 * 1024;
 const sshArgs = () => [...(KEY ? ['-i', KEY] : []), '-o', 'StrictHostKeyChecking=no', '-o', 'UserKnownHostsFile=/dev/null', '-o', 'LogLevel=ERROR', '-o', 'BatchMode=yes', SSH];
 // one ssh shell kept open, so a step runs on the target at once (an ssh connection takes seconds to set up)
@@ -283,7 +284,10 @@ async function record(id) {
   if (SSH) {
     stops.push(stream("[ -e /dev/gridtrip/relay-b ] || exit 0; while :; do echo '@@'; while IFS= read -r l || [ -n \"$l\" ]; do echo \"$l\"; done < /dev/gridtrip/relay-b; echo; sleep 0.5; done", (() => { let acc = ''; return (l) => {
       if (l === '@@') { const txt = acc.trim(); acc = ''; if (txt.startsWith('{')) { try { S.side.push({ t: now(), relay_b: JSON.parse(txt) }); } catch (e) { /* partial */ } } } else acc += l + '\n'; }; })()));
-    for (const [src, node] of [['2', 'events2'], ['b', 'events-b']]) {
+    // gt-panel now merges R2's and relay b's event streams into /api/events (tagged "src" in the line);
+    // these side streams are only for a panel that does not, so a newer panel's sessions hold both copies
+    // (the console and the landing extractor keep one). --side-events no turns them off.
+    if (SIDE_EVENTS) for (const [src, node] of [['2', 'events2'], ['b', 'events-b']]) {
       stops.push(stream('[ -e /dev/gridtrip/' + node + ' ] && exec cat /dev/gridtrip/' + node, (l) => { if (l.trim().startsWith('{')) S.events.push({ t: now(), line: l.trim(), src }); }));
     }
   }

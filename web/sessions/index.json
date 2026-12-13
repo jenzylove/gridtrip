@@ -4,15 +4,15 @@
       "id": "temp-3ph-2km",
       "title": "Temporary three phase fault at 2 km",
       "description": "A bolted three phase fault near the bus. 50 trips at once, the arc goes out with the line dead, the relay tries power again after 0.5 s and it holds.",
-      "recorded_at": "2026-12-08T22:23:08.453Z",
-      "target": "QNX 8.0 x86_64 QEMU",
-      "commit": "97ebbf8",
-      "duration_ms": 19068,
+      "recorded_at": "2026-12-13T16:46:01.826Z",
+      "target": "QNX OS 8.0.5 on AWS Graviton3",
+      "commit": "12ea5c3",
+      "duration_ms": 19858,
       "file": "temp-3ph-2km.json",
-      "bytes": 744155,
+      "bytes": 320636,
       "steps": [
         {
-          "t": 3005,
+          "t": 3001,
           "part": "plant",
           "cmd": "fault 3PH 0.20 0.01 0 temp",
           "say": "Applied a temporary three phase fault at 2.0 km."
@@ -56,39 +56,41 @@
           }
         }
       ],
-      "evidence_url": "https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-08-qemu-spin-run2.json"
+      "evidence_url": "https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-08-qemu-spin-run2.json",
+      "stack": "single",
+      "emulated": false
     },
     {
       "id": "perm-bc-6km",
       "title": "Permanent phase B to C fault at 6 km, lockout",
       "description": "A fault that does not go away. 51 times out on the curve, the relay tries power twice, finds the fault still there and locks out. The operator clears the fault, resets the lockout and closes the breaker.",
-      "recorded_at": "2026-12-08T22:23:31.735Z",
-      "target": "QNX 8.0 x86_64 QEMU",
-      "commit": "97ebbf8",
-      "duration_ms": 24137,
+      "recorded_at": "2026-12-13T16:46:51.418Z",
+      "target": "QNX OS 8.0.5 on AWS Graviton3",
+      "commit": "12ea5c3",
+      "duration_ms": 24722,
       "file": "perm-bc-6km.json",
-      "bytes": 1159027,
+      "bytes": 692421,
       "steps": [
         {
-          "t": 3007,
+          "t": 3000,
           "part": "plant",
           "cmd": "fault BC 0.60 0.01 0 perm",
           "say": "Applied a permanent phase B to C fault at 6.0 km."
         },
         {
-          "t": 16011,
+          "t": 15993,
           "part": "plant",
           "cmd": "clear",
           "say": "Operator cleared the fault from the line."
         },
         {
-          "t": 17517,
+          "t": 17500,
           "part": "relay",
           "cmd": "reset_lockout",
           "say": "Operator reset the lockout."
         },
         {
-          "t": 19006,
+          "t": 19001,
           "part": "breaker",
           "cmd": "close_own",
           "say": "Operator closed the feeder breaker Q1."
@@ -132,51 +134,53 @@
           }
         }
       ],
-      "evidence_url": "https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-08-qemu-spin-run2.json"
+      "evidence_url": "https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-08-qemu-spin-run2.json",
+      "stack": "single",
+      "emulated": false
     },
     {
       "id": "jammed-breaker",
       "title": "Jammed breaker, 50BF trips upstream",
       "description": "The feeder breaker is jammed before a phase A to ground fault. The relay trips, the breaker does not open, and 50BF opens the upstream breaker. The operator frees the breaker, resets and closes Q0.",
-      "recorded_at": "2026-12-08T22:25:06.748Z",
-      "target": "QNX 8.0 x86_64 QEMU",
-      "commit": "97ebbf8",
-      "duration_ms": 19085,
+      "recorded_at": "2026-12-13T16:47:29.698Z",
+      "target": "QNX OS 8.0.5 on AWS Graviton3",
+      "commit": "12ea5c3",
+      "duration_ms": 20366,
       "file": "jammed-breaker.json",
-      "bytes": 746138,
+      "bytes": 335936,
       "steps": [
         {
-          "t": 2019,
+          "t": 2000,
           "part": "plant",
           "cmd": "jam 1",
           "say": "Jammed the feeder breaker Q1."
         },
         {
-          "t": 4010,
+          "t": 4001,
           "part": "plant",
           "cmd": "fault AG 0.10 0.01 0 temp",
           "say": "Applied a temporary phase A to ground fault at 1.0 km."
         },
         {
-          "t": 10009,
+          "t": 10000,
           "part": "plant",
           "cmd": "jam 0",
           "say": "Operator freed the feeder breaker."
         },
         {
-          "t": 11006,
+          "t": 11000,
           "part": "relay",
           "cmd": "reset_lockout",
           "say": "Operator reset the lockout."
         },
         {
-          "t": 12521,
+          "t": 12501,
           "part": "breaker",
           "cmd": "close_upstream",
           "say": "Operator closed the upstream breaker Q0."
         },
         {
-          "t": 14507,
+          "t": 14500,
           "part": "breaker",
           "cmd": "close_own",
           "say": "Operator closed the feeder breaker Q1."
@@ -220,21 +224,23 @@
           }
         }
       ],
-      "evidence_url": "https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-08-qemu-spin-run2.json"
+      "evidence_url": "https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-08-qemu-spin-run2.json",
+      "stack": "single",
+      "emulated": false
     },
     {
       "id": "inrush",
       "title": "Transformer energised, inrush blocked",
       "description": "A transformer comes on and draws a large, lopsided magnetising current. The second harmonic tells the relay it is not a fault, so 51 is held back and nothing trips.",
-      "recorded_at": "2026-12-08T22:22:42.305Z",
-      "target": "QNX 8.0 x86_64 QEMU",
-      "commit": "97ebbf8",
-      "duration_ms": 11146,
+      "recorded_at": "2026-12-13T16:48:02.338Z",
+      "target": "QNX OS 8.0.5 on AWS Graviton3",
+      "commit": "12ea5c3",
+      "duration_ms": 11730,
       "file": "inrush.json",
-      "bytes": 452784,
+      "bytes": 210987,
       "steps": [
         {
-          "t": 3016,
+          "t": 3001,
           "part": "plant",
           "cmd": "inrush 3000 0.3 0.35",
           "say": "Energised a transformer on the feeder."
@@ -267,21 +273,23 @@
           }
         }
       ],
-      "evidence_url": "https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-08-qemu-spin-run2.json"
+      "evidence_url": "https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-08-qemu-spin-run2.json",
+      "stack": "single",
+      "emulated": false
     },
     {
       "id": "timed-51-5km",
       "title": "Three phase fault at 5 km, timed trip on the curve",
       "description": "A fault further out, below the 50 high set. 51 times it on the IEC standard inverse curve and trips in about 0.4 s; the measured time lands on the curve. The reclose holds.",
-      "recorded_at": "2026-12-08T22:24:21.869Z",
-      "target": "QNX 8.0 x86_64 QEMU",
-      "commit": "97ebbf8",
-      "duration_ms": 19127,
+      "recorded_at": "2026-12-13T16:48:42.694Z",
+      "target": "QNX OS 8.0.5 on AWS Graviton3",
+      "commit": "12ea5c3",
+      "duration_ms": 19644,
       "file": "timed-51-5km.json",
-      "bytes": 767064,
+      "bytes": 345437,
       "steps": [
         {
-          "t": 3006,
+          "t": 3000,
           "part": "plant",
           "cmd": "fault 3PH 0.50 0.01 0 temp",
           "say": "Applied a temporary three phase fault at 5.0 km."
@@ -325,34 +333,36 @@
           }
         }
       ],
-      "evidence_url": "https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-08-qemu-hold-run1.json"
+      "evidence_url": "https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-08-qemu-hold-run1.json",
+      "stack": "single",
+      "emulated": false
     },
     {
       "id": "coord-beyond-q2",
       "stack": "coord",
       "title": "Fault beyond Q2: only R2 trips",
       "description": "A sectionalised feeder with a second breaker Q2 at 5 km and its own relay R2. A permanent phase A to ground fault at 7.5 km is beyond Q2: R2 trips Q2 on its faster setting, R1 at the substation only picks up, and the first section with the tap load keeps power.",
-      "recorded_at": "2026-12-12T23:03:21.978Z",
-      "target": "QNX 8.0 x86_64 QEMU",
-      "commit": "93f3e05",
-      "duration_ms": 15113,
+      "recorded_at": "2026-12-13T16:49:39.449Z",
+      "target": "QNX OS 8.0.5 on AWS Graviton3",
+      "commit": "12ea5c3",
+      "duration_ms": 15530,
       "file": "coord-beyond-q2.json",
-      "bytes": 1105761,
+      "bytes": 480824,
       "steps": [
         {
-          "t": 3003,
+          "t": 3000,
           "part": "plant",
           "cmd": "fault AG 0.75 0 0 perm",
           "say": "Applied a permanent phase A to ground fault at 7.5 km, beyond Q2."
         },
         {
-          "t": 9001,
+          "t": 9000,
           "part": "plant",
           "cmd": "clear",
           "say": "Operator cleared the fault from the line."
         },
         {
-          "t": 10502,
+          "t": 10500,
           "part": "target",
           "cmd": "echo close_own > /dev/gridtrip/breaker2",
           "say": "Operator closed Q2."
@@ -395,28 +405,29 @@
           }
         }
       ],
-      "evidence_url": "https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-12-coordination.json"
+      "evidence_url": "https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-12-coordination.json",
+      "emulated": false
     },
     {
       "id": "coord-q2-jammed",
       "stack": "coord",
       "title": "Q2 jammed: R1 backs up after the grading margin",
       "description": "The same fault beyond Q2, but Q2 is jammed. R2 trips and Q2 stays shut, so R1 at the substation trips Q1 after the grading margin and the whole line goes dead. The operator frees Q2 and restores both breakers.",
-      "recorded_at": "2026-12-12T23:04:55.060Z",
-      "target": "QNX 8.0 x86_64 QEMU",
-      "commit": "93f3e05",
-      "duration_ms": 17097,
+      "recorded_at": "2026-12-13T16:50:11.912Z",
+      "target": "QNX OS 8.0.5 on AWS Graviton3",
+      "commit": "12ea5c3",
+      "duration_ms": 18272,
       "file": "coord-q2-jammed.json",
-      "bytes": 1346021,
+      "bytes": 529858,
       "steps": [
         {
-          "t": 2000,
+          "t": 2001,
           "part": "plant",
           "cmd": "jam 1 q2",
           "say": "Jammed breaker Q2."
         },
         {
-          "t": 3501,
+          "t": 3500,
           "part": "plant",
           "cmd": "fault AG 0.75 0 0 perm",
           "say": "Applied a permanent phase A to ground fault at 7.5 km, beyond Q2."
@@ -428,19 +439,19 @@
           "say": "Operator cleared the fault from the line."
         },
         {
-          "t": 9998,
+          "t": 10000,
           "part": "plant",
           "cmd": "jam 0 q2",
           "say": "Operator freed Q2."
         },
         {
-          "t": 11501,
+          "t": 11500,
           "part": "breaker",
           "cmd": "close_own",
           "say": "Operator closed Q1."
         },
         {
-          "t": 13001,
+          "t": 13000,
           "part": "target",
           "cmd": "echo close_own > /dev/gridtrip/breaker2",
           "say": "Operator closed Q2."
@@ -493,25 +504,26 @@
           }
         }
       ],
-      "evidence_url": "https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-12-coordination.json"
+      "evidence_url": "https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-12-coordination.json",
+      "emulated": false
     },
     {
       "id": "standby-kill",
       "stack": "standby",
       "title": "Active relay killed mid fault, the standby trips",
       "description": "Two relays watch the same feeder; only the active one speaks. During a three phase fault at 5 km the active relay is killed. The standby notices through the QNX kernel, takes over and trips on the curve as if nothing happened; the killed relay comes back as the new standby.",
-      "recorded_at": "2026-12-12T23:07:39.398Z",
-      "target": "QNX 8.0 x86_64 QEMU",
-      "commit": "93f3e05",
-      "duration_ms": 20074,
+      "recorded_at": "2026-12-13T16:59:11.998Z",
+      "target": "QNX OS 8.0.5 on AWS Graviton3",
+      "commit": "2862c40",
+      "duration_ms": 20588,
       "file": "standby-kill.json",
-      "bytes": 1372446,
+      "bytes": 600908,
       "steps": [
         {
-          "t": 3001,
+          "t": 3000,
           "part": "target",
           "cmd": "P=$(sed -n 's/.*\"pid\":\\([0-9]*\\).*/\\1/p' /dev/gridtrip/relay | head -1); echo 'fault 3PH 0.50 0.01 0 temp' > /dev/gridtrip/plant && /data/gridtrip/bin/gt-failover -d 150 -w /dev/gridtrip/relay-b $P",
-          "say": "Applied a temporary three phase fault at 5.0 km and killed the active relay A 150 ms later. Relay B took over in 0.7 ms (kill to its first GOOSE, emulated)."
+          "say": "Applied a temporary three phase fault at 5.0 km and killed the active relay A 150 ms later. Relay B took over in 0.1 ms (kill to its first GOOSE, wall clock)."
         }
       ],
       "test": "The relay is killed mid fault",
@@ -550,7 +562,8 @@
           }
         }
       ],
-      "evidence_url": "https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-12-standby.json"
+      "evidence_url": "https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-12-standby.json",
+      "emulated": false
     },
     {
       "id": "goose-attack",
@@ -649,6 +662,6 @@
       "evidence_url": "https://github.com/jenzylove/gridtrip/blob/main/evidence/security/2026-12-12-goose-auth.txt"
     }
   ],
-  "generated_at": "2026-12-12T23:11:20.226Z",
+  "generated_at": "2026-12-13T16:59:41.125Z",
   "recommended": "temp-3ph-2km"
 }

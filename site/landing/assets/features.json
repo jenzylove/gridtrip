@@ -2,17 +2,17 @@
  "source": "web/sessions (gt-record, QNX 8.0 x86_64 under QEMU) and evidence/live/2026-12-12-standby.json",
  "standby": {
   "session": "standby-kill",
-  "recorded_at": "2026-12-12T23:07:39.398Z",
-  "target": "QNX 8.0 x86_64 QEMU",
+  "recorded_at": "2026-12-13T16:59:11.998Z",
+  "target": "QNX OS 8.0.5 on AWS Graviton3",
   "kill_ms": 150.0,
   "tripped_by": "b",
-  "kill_to_goose_us_emulated": 728.4,
+  "kill_to_goose_us_emulated": 123.9,
   "reason": "peer_died",
   "trip_ms": 404.0,
   "open_ms": 444.5,
   "cleared_ms": 471.25,
   "reclose_ms": 971.25,
-  "closed_ms": 1032.0,
+  "closed_ms": 1031.5,
   "evidence_runs": [
    {
     "kill": false,
@@ -119,22 +119,24 @@
  "coord": {
   "beyond": {
    "session": "coord-beyond-q2",
-   "recorded_at": "2026-12-12T23:03:21.978Z",
+   "recorded_at": "2026-12-13T16:49:39.449Z",
+   "target": "QNX OS 8.0.5 on AWS Graviton3",
    "fault": "Applied a permanent phase A to ground fault at 7.5 km, beyond Q2.",
    "jammed": false,
    "r2_trip_ms": 258.5,
-   "q2_open_ms": 300.0,
+   "q2_open_ms": 299.0,
    "r1_picked_up": true
   },
   "jammed": {
    "session": "coord-q2-jammed",
-   "recorded_at": "2026-12-12T23:04:55.060Z",
+   "recorded_at": "2026-12-13T16:50:11.912Z",
+   "target": "QNX OS 8.0.5 on AWS Graviton3",
    "fault": "Applied a permanent phase A to ground fault at 7.5 km, beyond Q2.",
    "jammed": true,
    "r2_trip_ms": 258.5,
    "r1_trip_ms": 847.25,
-   "q1_open_ms": 892.0,
-   "q2_open_ms": 7324.0,
+   "q1_open_ms": 887.75,
+   "q2_open_ms": 7321.75,
    "r1_picked_up": true,
    "margin_ms": 588.75
   }
@@ -142,6 +144,7 @@
  "goose": {
   "session": "goose-attack",
   "recorded_at": "2026-12-12T23:10:53.083Z",
+  "target": "QNX 8.0 x86_64 QEMU",
   "rows": [
    {
     "id": "A1",

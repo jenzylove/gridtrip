@@ -36,7 +36,7 @@
   </header>
 
   <div class="pbbar" id="pbBar" hidden>
-    <p class="pb-label"><b>Recorded on QNX 8.0 under QEMU on <span id="pbDate">a past run</span>.</b> Played back here. Wall clock times are emulated; <a href="/#hardware">see the real hardware numbers</a>. <a href="https://github.com/jenzylove/gridtrip#readme" target="_blank" rel="noopener">Run it live from the repo.</a></p>
+    <p class="pb-label"><b>Recorded on <span id="pbTarget">QNX OS 8.0.5 on AWS Graviton3</span> on <span id="pbDate">a past run</span>.</b> Played back here. <span id="pbClock">Wall clock times are real, measured on the target.</span> <a href="/#hardware">See the hardware numbers</a>. <a href="https://github.com/jenzylove/gridtrip#readme" target="_blank" rel="noopener">Run it live from the repo.</a></p>
     <div class="pb-run">
       <span class="pb-title" id="pbTitle"></span>
       <span class="pb-prog"><span class="pb-fill" id="pbFill"></span></span>
@@ -253,7 +253,7 @@
         <ol class="runs" id="runList" hidden></ol>
       </div>
       <p class="run-step" id="runStep" role="status"></p>
-      <p class="run-note">These runs were recorded live on QNX 8.0 under QEMU. Run GridTrip on QNX to apply your own faults.</p>
+      <p class="run-note">These runs were recorded live on QNX OS 8.0.5 on AWS Graviton3 (the attack run on QNX 8.0 under QEMU). Run GridTrip on QNX to apply your own faults.</p>
     </section>
 
     <section class="bench" id="benchLive" aria-label="Fault bench">
@@ -375,7 +375,7 @@
 <div class="picker" id="pbPicker" hidden role="dialog" aria-label="Recorded runs">
   <div class="picker-box">
     <div class="picker-head">
-      <div><span class="eng">Recorded runs</span><p>Each run was recorded from GridTrip running on QNX 8.0 under QEMU and plays back here exactly as the panel received it: the relay's state, every event and every disturbance record.</p></div>
+      <div><span class="eng">Recorded runs</span><p>Each run was recorded from GridTrip running on QNX OS 8.0.5 on an AWS Graviton3 server (the attack run on QNX 8.0 under QEMU, where the attacker shares the station bus) and plays back here exactly as the panel received it: the relay's state, every event and every disturbance record.</p></div>
       <button class="hbtn" id="pbClose" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <ol class="picker-list" id="pbList"></ol>

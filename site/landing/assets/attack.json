@@ -417,16 +417,16 @@
  "off_summary": "1 denied, 18 allowed",
  "relay_read": {
   "session": "temp-3ph-2km",
-  "recorded_at": "2026-12-08T22:23:08.453Z",
-  "target": "QNX 8.0 x86_64 QEMU",
+  "recorded_at": "2026-12-13T16:46:01.826Z",
+  "target": "QNX OS 8.0.5 on AWS Graviton3",
   "excerpt": {
    "trip": 0,
    "ar_state": "RECLAIM",
    "shot": 1,
    "lockout": 0,
    "i_rms": [
-    262.4,
-    262.4,
+    262.5,
+    262.5,
     262.4
    ],
    "settings": {
@@ -442,20 +442,21 @@
      30000000000
     ]
    },
-   "trips": 31,
+   "trips": 1,
    "last_trip": {
     "element": "50",
     "phase": "A",
     "i_a": 3003.9,
-    "t_fault_ns": 1417820000000,
-    "t_pickup_ns": 1417830250000,
-    "t_trip_ns": 1417830250000,
+    "t_fault_ns": 26760000000,
+    "t_pickup_ns": 26770250000,
+    "t_trip_ns": 26770250000,
     "operate_ms": 10.25,
-    "sample_to_goose_us": 1261.9
+    "sample_to_goose_us": 48.8,
+    "goose_out_mono_ns": 5841399396735
    },
    "sv": {
-    "frames": 4763981,
-    "bpf_received": 4798283,
+    "frames": 110466,
+    "bpf_received": 108302,
     "bpf_dropped": 0
    }
   }
