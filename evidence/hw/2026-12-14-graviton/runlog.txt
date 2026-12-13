@@ -1,3 +1,7 @@
 [2026-12-13T11:05:33Z] run 3a: latency, GOOSE unsigned, plant defaults
 [2026-12-13T11:11:54Z] exit 0
 [2026-12-13T11:11:54Z] run 3b: goose key, restart with GT_KEY=1, latency signed
+[2026-12-13T11:18:24Z] exit 0
+[2026-12-13T11:18:24Z] run 4: hot standby, default heartbeat window, GOOSE signed
+[2026-12-13T11:23:18Z] exit 0
+[2026-12-13T11:23:18Z] run 6: coordination, plant defaults
