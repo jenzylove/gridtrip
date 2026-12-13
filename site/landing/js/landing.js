@@ -762,6 +762,58 @@
     setStep(1);
     document.addEventListener('visibilitychange', () => { if (document.hidden) { timers.forEach(clearTimeout); timers = []; } else { const n = cur_; cur_ = 0; setStep(n); } });
   }
+
+  /* --------------------------------------------------- before and after */
+  // Each panel draws the same model line: source, substation breaker, 4 homes, far breaker, 4 homes, the fault.
+  // The bar under it runs on one shared 1 s scale, three times slower than real time, so the panels race fairly.
+  (function beforeAfter() {
+    const house = (x) => '<g transform="translate(' + x + ' 52) scale(.8)"><path class="f-h" d="M2 20 16 8 30 20v20H2z"/><rect class="f-win" x="11" y="24" width="10" height="9"/></g>';
+    const drops = (xs) => xs.map((x) => 'M' + (x + 12.8) + ' 36V58').join('');
+    const s1 = [84, 114, 144, 174], s2 = [248, 278, 308, 338];
+    const X = (ms) => 22 + 340 * Math.min(ms, 1000) / 1000;
+    document.querySelectorAll('.fd').forEach((fd) => {
+      const t = parseFloat(fd.dataset.t);
+      fd.querySelector('.fd-art').innerHTML =
+        '<svg viewBox="0 0 400 122">' +
+        '<g class="f-src"><circle cx="16" cy="36" r="10"/><path d="M10.5 36c2-5 3.5-5 5.5 0s3.5 5 5.5 0"/></g>' +
+        '<path class="f-w" d="M26 36H52"/>' +
+        '<g class="f-s1"><path class="f-w" d="M72 36H212' + drops(s1) + '"/>' + s1.map(house).join('') + '<text class="f-dark" x="142" y="100" text-anchor="middle">dark</text></g>' +
+        '<g class="f-s2"><path class="f-w" d="M232 36H386' + drops(s2) + '"/>' + s2.map(house).join('') + '<text class="f-dark" x="304" y="100" text-anchor="middle">dark</text></g>' +
+        '<g class="f-bk f-q1"><rect x="52" y="27" width="20" height="18" rx="2"/><path class="f-bl" d="M54 36H70"/></g>' +
+        '<g class="f-bk f-q2"><rect x="212" y="27" width="20" height="18" rx="2"/><path class="f-bl" d="M214 36H230"/></g>' +
+        '<text class="f-lbl" x="62" y="14" text-anchor="middle">substation</text>' +
+        '<text class="f-lbl" x="222" y="14" text-anchor="middle">far breaker</text>' +
+        '<circle class="f-glow" cx="372" cy="30" r="14"/><path class="f-bolt" d="M376 8l-10 16h7l-6 14 15-19h-7l6-11z"/>' +
+        '<path class="f-track" d="M22 116H362"/><path class="f-bar" d="M22 116H' + X(t).toFixed(1) + '"/>' +
+        '<text class="f-tick" x="372" y="120">1 s</text>' +
+        '</svg>';
+    });
+    if (still() || !('IntersectionObserver' in window)) return;
+    function arm(fd) {
+      fd.classList.remove('done'); fd.dataset.st = 'on';
+      fd.querySelector('.f-bar').setAttribute('d', 'M22 116H22');
+      const c = fd.querySelector('.fd-clock'); if (c) { c.dataset.end = c.textContent; c.textContent = '0'; }
+    }
+    function play(fd) {
+      const t = parseFloat(fd.dataset.t), dur = t * 3, bar = fd.querySelector('.f-bar'), c = fd.querySelector('.fd-clock');
+      setTimeout(() => {
+        fd.dataset.st = 'fault';
+        const t0 = performance.now();
+        const step = (now) => {
+          const k = Math.min(1, (now - t0) / dur), v = t * k;
+          bar.setAttribute('d', 'M22 116H' + X(v).toFixed(1));
+          if (c) c.textContent = String(Math.round(v));
+          if (k < 1) requestAnimationFrame(step);
+          else { if (c) c.textContent = c.dataset.end; fd.dataset.st = ''; fd.classList.add('done'); }
+        };
+        requestAnimationFrame(step);
+      }, 700);
+    }
+    const io = new IntersectionObserver((es) => {
+      es.forEach((e) => { if (e.isIntersecting) { io.unobserve(e.target); play(e.target); } });
+    }, { threshold: 0.6 });
+    document.querySelectorAll('.fd').forEach((fd) => { arm(fd); io.observe(fd); });
+  })();
   fetch('assets/runs.json').then((r) => (r.ok ? r.json() : Promise.reject(new Error('no data'))))
     .then((d) => story(d.hero.wave)).catch(() => story(null));
 })();

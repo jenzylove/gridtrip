@@ -615,3 +615,82 @@ main > section { padding: clamp(56px, 6.5vw, 96px) var(--pad); max-width: calc(v
   .js .reveal { opacity: 1; transform: none; transition: none; }
   *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; }
 }
+
+/* ------------------------------------------------------------ before and after */
+.ba { padding-bottom: clamp(20px, 2.4vw, 32px) !important; }
+.ba-cap { font: 600 12px/1.5 var(--f-mono); letter-spacing: .06em; color: var(--ink-3); margin: 0 0 12px; max-width: 70ch; }
+.ba-row + .ba-cap { margin-top: clamp(24px, 2.6vw, 36px); }
+.ba-row { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(12px, 1.6vw, 24px); }
+.fd { margin: 0; padding: clamp(16px, 1.7vw, 24px) clamp(16px, 1.9vw, 28px); border: 1px solid var(--rule); border-radius: 14px; background: var(--bg-2); display: grid; grid-template-columns: auto 1fr; column-gap: 18px; align-items: baseline; align-content: start; }
+.fd > .fd-tag, .fd > .fd-art, .fd > .fd-say { grid-column: 1 / -1; }
+.fd-on { border-color: var(--rule-2); background: linear-gradient(180deg, var(--surface), var(--bg-2)); }
+.fd-tag { font: 600 11.5px/1.2 var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3); display: flex; align-items: center; gap: 10px; }
+.fd-tag::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--ink-4); }
+.fd-on .fd-tag { color: var(--ink); }
+.fd-on .fd-tag::before { background: var(--arc); box-shadow: 0 0 10px var(--arc); }
+.fd-art { margin: 12px 0 10px; }
+.fd-art svg { display: block; width: 100%; height: auto; overflow: visible; }
+.fd-big { font: 400 clamp(20px, 1.8vw, 26px)/1 var(--f-disp); letter-spacing: .01em; text-transform: uppercase; color: var(--ink-3); white-space: nowrap; }
+.fd-big b { font-weight: 400; font-size: clamp(42px, 4vw, 62px); margin-right: .1em; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.fd-on .fd-big b { color: var(--ink); }
+.fd-time { font: 600 12.5px/1.4 var(--f-mono); color: var(--ink-3); letter-spacing: .03em; }
+.fd-time b { color: var(--ink-2); font-weight: 600; }
+.fd-say { color: var(--ink-2); font-size: clamp(15px, 1.15vw, 16.5px); line-height: 1.5; margin-top: 10px; max-width: 52ch; }
+.fd-on .fd-say { color: var(--ink); }
+.ba-note { margin-top: 18px; max-width: 900px; }
+
+/* the drawn line */
+.fd svg .f-w { fill: none; stroke: var(--live); stroke-width: 3; stroke-linecap: round; transition: stroke .5s var(--ease); }
+.fd svg .f-src circle, .fd svg .f-src path { fill: none; stroke: var(--ink-2); stroke-width: 2; }
+.fd svg .f-h { fill: var(--surface-2); stroke: var(--ink-3); stroke-width: 1.4; transition: fill .5s, stroke .5s; }
+.fd svg .f-win { fill: var(--pb); filter: drop-shadow(0 0 4px var(--pb)); transition: fill .5s var(--ease), filter .5s; }
+.fd svg .f-bk rect { fill: var(--bg); stroke: var(--ink-3); stroke-width: 1.6; }
+.fd svg .f-bl { stroke: var(--ink); stroke-width: 3.4; stroke-linecap: round; transform-box: fill-box; transform-origin: 0% 50%; transition: transform .35s var(--ease), stroke .35s; }
+.fd svg .f-lbl { font: 600 10.5px/1 var(--f-mono); fill: var(--ink-3); letter-spacing: .08em; text-transform: uppercase; }
+.fd svg .f-bolt { fill: var(--arc); opacity: 0; transition: opacity .2s; }
+.fd svg .f-glow { fill: var(--arc); opacity: 0; filter: blur(8px); transition: opacity .3s; }
+.fd svg .f-track { stroke: var(--rule-2); stroke-width: 4; stroke-linecap: round; }
+.fd svg .f-bar { stroke: var(--ink-3); stroke-width: 4; stroke-linecap: round; }
+.fd-on svg .f-bar { stroke: var(--arc); }
+.fd svg .f-mid { stroke: var(--ink-4); stroke-width: 1.4; }
+.fd svg .f-tick { font: 400 10.5px/1 var(--f-mono); fill: var(--ink-3); }
+.fd svg .f-dark { font: 600 10.5px/1 var(--f-mono); fill: var(--ink-3); letter-spacing: .1em; text-transform: uppercase; opacity: 0; transition: opacity .5s .2s; }
+.fd[data-st="fault"] .f-bolt, .fd.done .f-bolt { opacity: 1; }
+.fd[data-st="fault"] .f-glow { opacity: .55; }
+/* the breaker opens, what is past it goes dark */
+.fd.done[data-open="q1"] .f-q1 .f-bl, .fd.done[data-open="q2"] .f-q2 .f-bl { transform: rotate(-34deg); stroke: var(--arc); }
+.fd.done[data-open="q1"] .f-s1 .f-w, .fd.done .f-s2 .f-w { stroke: var(--dead); }
+.fd.done[data-open="q1"] .f-s1 .f-win, .fd.done .f-s2 .f-win { fill: var(--dead); filter: none; }
+.fd.done[data-open="q1"] .f-s1 .f-h, .fd.done .f-s2 .f-h { stroke: var(--ink-4); fill: var(--bg); }
+.fd.done[data-open="q1"] .f-s1 .f-dark, .fd.done .f-s2 .f-dark { opacity: 1; }
+
+/* the other proofs, one compact row */
+.proofs.proofs { padding-top: clamp(16px, 2vw, 28px) !important; padding-bottom: clamp(16px, 2vw, 28px) !important; }
+.proof-mini { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+.proof-mini li + li { border-left: 1px solid var(--rule); }
+.proof-mini a { display: flex; flex-direction: column; gap: 8px; padding: 18px 20px; height: 100%; text-decoration: none; color: inherit; transition: background .2s; }
+.proof-mini li:first-child a { padding-left: 0; }
+.proof-mini a:hover { background: var(--surface); }
+.proof-mini b { font: 400 clamp(26px, 2.2vw, 34px)/1 var(--f-disp); letter-spacing: .01em; color: var(--ink); white-space: nowrap; }
+.proof-mini b::after { content: " \2197"; font: 600 13px/1 var(--f-mono); color: var(--arc); vertical-align: .6em; }
+.proof-mini span { color: var(--ink-2); font-size: 14.5px; line-height: 1.45; }
+.ba .sec-head { max-width: 1200px; }
+@media (min-width: 1200px) { .ba .sec-head h2 { font-size: 64px; } }
+
+@media (max-width: 760px) {
+  .ba-row { grid-template-columns: 1fr; gap: 10px; }
+  .fd { column-gap: 12px; padding: 14px 16px 16px; }
+  .fd-art { margin: 8px 0 6px; }
+  .fd-big b { font-size: 42px; }
+  .fd-say { font-size: 15px; margin-top: 8px; }
+  .ba-cap { font-size: 11.5px; }
+  .fd-time { grid-column: 1 / -1; margin-top: 6px; }
+  .proof-mini { grid-template-columns: 1fr 1fr; }
+  .proof-mini li + li { border-left: 0; }
+  .proof-mini li:nth-child(even) { border-left: 1px solid var(--rule); }
+  .proof-mini li:nth-child(n+3) { border-top: 1px solid var(--rule); }
+  .proof-mini a, .proof-mini li:first-child a { padding: 14px 12px 14px 0; }
+  .proof-mini li:nth-child(even) a { padding-left: 14px; }
+  .proof-mini b { font-size: 24px; }
+  .proof-mini span { font-size: 13.5px; }
+}

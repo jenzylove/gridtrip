@@ -85,11 +85,11 @@ def standby_runs():
 
 def c_standby_kill():
     kill, _ = standby_runs()
-    want = claimed(LANDING, r"\(([\d.]+) ms, \d+ of \d+\)")
-    n_claim = claimed(LANDING, r"\([\d.]+ ms, \d+ of (\d+)\)")
+    want = claimed(README, r"trip still landed at ([\d.]+) ms every time")
+    n_claim = claimed(README, r"killed 150 ms into a timed fault, (\d+) times")
     hit = sum(1 for r in kill if abs(r["operate_ms"] - want) < 1e-9)
     return [("killed runs", n_claim, len(kill)),
-            ("killed runs operating at %s ms" % num(want), claimed(LANDING, r"\([\d.]+ ms, (\d+) of \d+\)"), hit)]
+            ("killed runs operating at %s ms" % num(want), n_claim, hit)]
 
 
 def c_standby_baseline():
@@ -158,7 +158,7 @@ def c_live_margin_field():
 
 def c_min_margin():
     return [("min margin ms (README)", claimed(README, r"At least ([\d.]+) ms grading margin"), min(margins())),
-            ("min margin ms (landing)", claimed(LANDING, r'<span class="pf-n">([\d.]+) ms</span><span class="pf-t">Two relays'), min(margins()))]
+            ("min margin ms (landing)", claimed(LANDING, r'<b>([\d.]+) ms</b><span>The backup relay waits at least'), min(margins()))]
 
 
 def c_requirement():
@@ -351,6 +351,64 @@ def c_stakes_table():
     return out
 
 
+def c_stakes_landing():
+    """The landing's before and after panels and the Why QNX line, against the same runs."""
+    h = text(LANDING)
+
+    def fig(case):
+        m = re.search(r'<figure class="fd[^"]*" data-t="([\d.]+)" data-open="(q\d)" data-case="%s">(.*?)</figure>' % case, h, re.S)
+        if not m:
+            raise Missing("before and after panel %s not found in %s" % (case, LANDING))
+        return m
+
+    def shown(claim_text, value):
+        """A shown number is the median rounded to the places it is written with."""
+        places = len(claim_text.split(".")[1]) if "." in claim_text else 0
+        return round(value, places)
+
+    def dark_all(rs, n):
+        return float(sum(1 for r in rs if r["homes"]["dark"] == n))
+
+    out = []
+    for case, breaker in (("B", "q1"), ("A", "q2"), ("E", "q2"), ("D", "q2")):
+        rs = stakes_case(case)
+        m = fig(case)
+        body = m.group(3)
+        median = med([r["fault_to_clearing_open_ms"] for r in rs])
+        clock = re.search(r'class="fd-clock">([\d.]+)<', body).group(1)
+        out.append(("panel %s time shown" % case, float(clock), shown(clock, median)))
+        out.append(("panel %s bar length (data-t)" % case, float(m.group(1)), median))
+        cleared = {r["clearing_breaker"] for r in rs}
+        want = "Q1" if breaker == "q1" else "Q2"
+        out.append(("panel %s breaker drawn open is the one that cleared most runs (1 yes)" % case, 1.0,
+                    1.0 if sum(1 for r in rs if r["clearing_breaker"] == want) * 2 > len(rs) else 0.0))
+        big = re.search(r'<p class="fd-big"><b>([\d,]+)</b> homes dark', body)
+        if big:
+            n = int(big.group(1).replace(",", ""))
+            out.append(("panel %s homes dark %d, in every run" % (case, n), float(len(rs)), dark_all(rs, n)))
+    e = stakes_case("E")
+    m = re.search(r"In (\d+) of (\d+) runs the substation relay tripped too, and ([\d,]+) homes went dark", fig("E").group(3))
+    out.append(("panel E runs where R1 tripped too", float(m.group(1)), float(sum(1 for r in e if "R1" in r["trips"]))))
+    out.append(("panel E runs", float(m.group(2)), float(len(e))))
+    out.append(("panel E homes dark in that run", float(m.group(3).replace(",", "")),
+                float(max(r["homes"]["dark"] for r in e if "R1" in r["trips"]))))
+    d = stakes_case("D")
+    m = re.search(r"([\d,]+) homes dark in (\d+) of (\d+) runs", fig("D").group(3))
+    n = int(m.group(1).replace(",", ""))
+    out.append(("panel D homes dark %d, runs" % n, float(m.group(2)), dark_all(d, n)))
+    out.append(("panel D runs", float(m.group(3)), float(len(d))))
+    m = re.search(r"the power was cut at (\d+) ms\. On heartbeats only, as you would build it without QNX message passing, it took (\d+) ms", h)
+    if not m:
+        raise Missing("Why QNX line not found in %s" % LANDING)
+    out.append(("Why QNX: kernel notice ms", float(m.group(1)), shown(m.group(1), med([r["fault_to_clearing_open_ms"] for r in d]))))
+    out.append(("Why QNX: heartbeats only ms", float(m.group(2)), shown(m.group(2), med([r["fault_to_clearing_open_ms"] for r in e]))))
+    m = re.search(r"Homes are illustrative: ([\d,]+) for each half of the model line\. Each time is the median of (\d+) live runs", h)
+    homes = {r["homes"]["before_q2"] for c in "ABCDE" for r in stakes_case(c)} | {r["homes"]["beyond_q2"] for c in "ABCDE" for r in stakes_case(c)}
+    out.append(("homes per half of the line", float(m.group(1).replace(",", "")), float(homes.pop()) if len(homes) == 1 else -1.0))
+    out.append(("runs per case", float(m.group(2)), float(min(len(stakes_case(c)) for c in "ABDE"))))
+    return out
+
+
 def main():
     claim("standby: killed runs operate 403.75 ms, 10 of 10", F_STANDBY, c_standby_kill)
     claim("standby: the 10 no kill runs operate at the same time", F_STANDBY, c_standby_baseline)
@@ -363,6 +421,7 @@ def main():
     claim("coordination: offline cases 285 of 285", F_CSUITE, c_csuite)
     claim("stakes: homes dark with and without the standby (Measured row)", F_STAKES, c_stakes_row)
     claim("stakes: What it saves table, five cases", F_STAKES, c_stakes_table)
+    claim("stakes: landing before and after, and the Why QNX line", F_STAKES, c_stakes_landing)
     claim("GOOSE auth: 15 frames refused, breaker stayed closed", F_AUTH, c_auth)
     claim("attacks: panel 23 of 24 denied, the one allowed", F_ATTACK, c_attacks)
     claim("51 timed runs: 20 of 20 at 403.75 ms minus held, 15 exact", F_HOLD1 + " and " + F_HOLD2, c_timed)

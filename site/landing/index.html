@@ -35,7 +35,7 @@
   </a>
   <nav class="nav-links" aria-label="Sections">
     <a href="#how">How it works</a>
-    <a href="#proof">Proof</a>
+    <a href="#stakes">Before and after</a>
     <a href="#security">Try it</a>
     <a href="/codelab/">Codelab</a>
   </nav>
@@ -109,7 +109,7 @@
   </svg>
 
   <div class="hero-foot">
-    <p class="hero-claim">Kill the relay in the middle of a fault. The power still gets cut on time.</p>
+    <p class="hero-claim">Kill the relay in the middle of a fault. Only the faulted end goes dark.</p>
     <div class="ctas center">
       <a class="btn btn-solid" href="/app/"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4.5v11l9-5.5z"/></svg>Watch a fault</a>
       <a class="btn btn-ghost" href="https://github.com/jenzylove/gridtrip" rel="noopener"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 6 3 10l4 4M13 6l4 4-4 4"/></svg>Read the code</a>
@@ -119,30 +119,60 @@
   <p class="hero-cap hero-cap-r" aria-live="off"><span id="heroState">Power on</span></p>
 </section>
 
-<!-- ============================================================ PROOF STRIP -->
-<section class="proofs" id="proof" aria-label="Measured results">
-  <ol class="proof-list">
-    <li class="reveal"><span class="pf-n">403.75 ms</span><span class="pf-t">Relay killed mid fault. The power is still cut on time (403.75 ms, 10 of 10).</span><a class="ev" href="https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-12-standby.json">Evidence</a></li>
-    <li class="reveal"><span class="pf-n">588.75 ms</span><span class="pf-t">Two relays: the backup waits at least this long, on purpose, so only the faulted end goes dark.</span><a class="ev" href="https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-12-coordination.json">Evidence</a></li>
-    <li class="reveal"><span class="pf-n">15 of 15</span><span class="pf-t">Fake trip messages refused: 15 of 15.</span><a class="ev" href="https://github.com/jenzylove/gridtrip/blob/main/evidence/security/2026-12-12-goose-auth.txt">Evidence</a></li>
-    <li class="reveal"><span class="pf-n">23 of 24</span><span class="pf-t">Attacks from a hijacked panel refused: 23 of 24. The last one is harmless.</span><a class="ev" href="https://github.com/jenzylove/gridtrip/blob/main/evidence/security/2026-12-12-attack-full.txt">Evidence</a></li>
-  </ol>
-  <details class="raw pf-more">
-    <summary>What each number means</summary>
-    <div class="pf-detail">
-      <p><b>403.75 ms.</b> The active relay was killed 150 ms into a timed fault, 10 times. The standby took over and tripped at 403.75 ms on the relay's clock every time, the same as 10 runs with no kill.</p>
-      <p><b>588.75 ms.</b> Two relays share the line and the nearest trips first. If its breaker sticks, the substation relay backs it up at least 588.75 ms later (0.3 s required); 588.75 to 597 ms across the live runs.</p>
-      <p><b>15 of 15.</b> Trip messages with no signature, a stale signature or a made up key, and replays of a real trip, sent from another machine. All refused; real trips still worked.</p>
-      <p><b>23 of 24.</b> The one let through: the panel pinned itself to the relay's CPU. QNX has no switch for that, and it did no harm: the relay runs above anything the panel can reach, so it never stood still.</p>
-      <p class="src-note">All recorded on QNX 8.0 under QEMU, 12 December 2026. Trip times are on the relays' sample clock; wall clock times under QEMU are emulated.</p>
-    </div>
-  </details>
+<!-- ============================================================ BEFORE AND AFTER -->
+<section class="ba" id="stakes" aria-labelledby="baTitle">
+  <header class="sec-head reveal">
+    <p class="kicker">Before and after</p>
+    <h2 id="baTitle">Kill the relay. Count the dark homes.</h2>
+  </header>
+
+  <p class="ba-cap reveal">A fault at the far end of the line. The relay guarding it is killed the moment the fault starts.</p>
+  <div class="ba-row">
+    <figure class="fd reveal done" data-t="905" data-open="q1" data-case="B">
+      <figcaption class="fd-tag">No standby</figcaption>
+      <div class="fd-art" aria-hidden="true"></div>
+      <p class="fd-big"><b>2,000</b> homes dark</p>
+      <p class="fd-time">Power cut at <b class="fd-clock">905</b> ms</p>
+      <p class="fd-say">Nobody takes over. The substation relay steps in and the whole line goes dark.</p>
+    </figure>
+    <figure class="fd fd-on reveal done" data-t="310.12" data-open="q2" data-case="A">
+      <figcaption class="fd-tag">With GridTrip's standby</figcaption>
+      <div class="fd-art" aria-hidden="true"></div>
+      <p class="fd-big"><b>1,000</b> homes dark</p>
+      <p class="fd-time">Power cut at <b class="fd-clock">310.12</b> ms</p>
+      <p class="fd-say">The standby takes over. The near half of the line keeps its power.</p>
+    </figure>
+  </div>
+
+  <p class="ba-cap reveal">Same again, with a fault so heavy it needs an instant trip.</p>
+  <div class="ba-row">
+    <figure class="fd reveal done" data-t="527.88" data-open="q2" data-case="E">
+      <figcaption class="fd-tag">Heartbeats only</figcaption>
+      <div class="fd-art" aria-hidden="true"></div>
+      <p class="fd-big"><b class="fd-clock">528</b> ms</p>
+      <p class="fd-time">to cut the power</p>
+      <p class="fd-say">The standby waits out the missing heartbeats. In 1 of 10 runs the substation relay tripped too, and 2,000 homes went dark.</p>
+    </figure>
+    <figure class="fd fd-on reveal done" data-t="63" data-open="q2" data-case="D">
+      <figcaption class="fd-tag">QNX kernel notice</figcaption>
+      <div class="fd-art" aria-hidden="true"></div>
+      <p class="fd-big"><b class="fd-clock">63</b> ms</p>
+      <p class="fd-time">to cut the power</p>
+      <p class="fd-say">The QNX kernel tells the standby the moment the relay dies. 1,000 homes dark in 10 of 10 runs.</p>
+    </figure>
+  </div>
+
+  <p class="src-note ba-note reveal">Homes are illustrative: 1,000 for each half of the model line. Each time is the median of 10 live runs on QNX 8.0, 13 December 2026, on the relays' own clock. <a href="https://github.com/jenzylove/gridtrip/blob/main/docs/notes/stakes.md">Every run, failures included</a></p>
 </section>
 
-<!-- ============================================================ STAKES -->
-<section class="stakes reveal" aria-labelledby="stakesLine">
-  <p class="stakes-line" id="stakesLine">A trip message in a substation gets <em>3&nbsp;ms</em> to cross the network. In 2016, malware that spoke the same language turned off the lights in Kyiv.</p>
-  <p class="src-note">Trip transfer class TT6, IEC 61850&#8209;5 Ed.2. Industroyer, Ukraine, December 2016. Both in <a href="https://github.com/jenzylove/gridtrip/blob/main/docs/PRD.md">docs/PRD.md</a>.</p>
+<!-- ============================================================ PROOF STRIP -->
+<section class="proofs" id="proof" aria-label="Measured results">
+  <ul class="proof-mini">
+    <li class="reveal"><a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-12-coordination.json"><b>588.75 ms</b><span>The backup relay waits at least this long, on purpose.</span></a></li>
+    <li class="reveal"><a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/security/2026-12-12-goose-auth.txt"><b>15 of 15</b><span>Fake trip messages refused: 15 of 15.</span></a></li>
+    <li class="reveal"><a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/security/2026-12-12-attack-full.txt"><b>23 of 24</b><span>Attacks from a hijacked panel refused: 23 of 24. The last is harmless.</span></a></li>
+    <li class="reveal"><a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-13-mms.txt"><b>IEC 61850</b><span>Any IEC 61850 client can read it like a real substation relay.</span></a></li>
+  </ul>
 </section>
 
 <!-- ============================================================ THE STORY -->
@@ -154,7 +184,7 @@
   <div class="story-wrap">
     <div class="stage" id="stage">
       <svg class="dia" id="dia" viewBox="0 0 1000 420" role="img" aria-labelledby="diaTitle">
-        <title id="diaTitle">A power line from the source to two groups of homes, with a breaker, its relay, a second breaker and relay at the far end, a standby relay, the station network and the web panel</title>
+        <title id="diaTitle">A power line from the source to two groups of homes, with a breaker, its relay, a second breaker and relay at the far end, the station network and the web panel</title>
         <defs><marker id="arrS" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 10 5 0 10z"/></marker></defs>
         <!-- source, bus -->
         <g class="d-src"><circle cx="58" cy="230" r="22"/><path d="M45 230c4-10 9-10 13 0s9 10 13 0"/></g>
@@ -203,9 +233,8 @@
       <li class="st" data-s="5"><span class="st-n">05</span><p class="st-c">It waits half a second and tries the power again. It holds.</p><p class="st-d">Tried again at 578.75 ms. Power back at 639.5 ms.</p><a class="st-e" href="https://github.com/jenzylove/gridtrip/blob/main/web/sessions/temp-3ph-2km.json">See the recording</a></li>
       <li class="st" data-s="6"><span class="st-n">06</span><p class="st-c">A second relay guards the far end. A fault there darkens only that end.</p><p class="st-d">This recording: the far relay trips at 258.5 ms, its breaker opens at 300 ms.</p><a class="st-e" href="https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-12-coordination.json">See the evidence</a></li>
       <li class="st" data-s="7"><span class="st-n">07</span><p class="st-c">If that breaker sticks, the first relay steps in, later on purpose.</p><p class="st-d">This recording: it steps in at 847.25 ms. In every live run, at least 588.75 ms later (0.3 s required).</p><a class="st-e" href="https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-12-coordination.json">See the evidence</a></li>
-      <li class="st" data-s="8"><span class="st-n">08</span><p class="st-c">We kill the relay mid fault. The backup takes over and trips on time.</p><p class="st-d">Killed at 150 ms. This recording trips at 404 ms; all 10 evidence runs at 403.75 ms.</p><a class="st-e" href="https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-12-standby.json">See the evidence</a></li>
-      <li class="st" data-s="9"><span class="st-n">09</span><p class="st-c">A hacker sends a fake trip. It bounces off. Real trips still work.</p><p class="st-d">This recording: 12 of 12 fake frames refused. Evidence run: 15 of 15.</p><a class="st-e" href="https://github.com/jenzylove/gridtrip/blob/main/evidence/security/2026-12-12-goose-auth.txt">See the evidence</a></li>
-      <li class="st" data-s="10"><span class="st-n">10</span><p class="st-c">A hacked web panel tries 24 attacks. QNX refuses 23; the last does no harm.</p><p class="st-d">The one let through pinned itself to the relay's CPU. The relay never stood still.</p><a class="st-e" href="https://github.com/jenzylove/gridtrip/blob/main/evidence/security/2026-12-12-attack-full.txt">See the evidence</a></li>
+      <li class="st" data-s="9"><span class="st-n">08</span><p class="st-c">A hacker sends a fake trip. It bounces off. Real trips still work.</p><p class="st-d">This recording: 12 of 12 fake frames refused. Evidence run: 15 of 15.</p><a class="st-e" href="https://github.com/jenzylove/gridtrip/blob/main/evidence/security/2026-12-12-goose-auth.txt">See the evidence</a></li>
+      <li class="st" data-s="10"><span class="st-n">09</span><p class="st-c">A hacked web panel tries 24 attacks. QNX refuses 23; the last does no harm.</p><p class="st-d">The one let through pinned itself to the relay's CPU. The relay never stood still.</p><a class="st-e" href="https://github.com/jenzylove/gridtrip/blob/main/evidence/security/2026-12-12-attack-full.txt">See the evidence</a></li>
     </ol>
   </div>
 </section>
@@ -215,6 +244,8 @@
   <header class="sec-head reveal">
     <p class="kicker">Try it</p>
     <h2 id="secTitle">Play the attack yourself.</h2>
+    <p class="sec-lede">A trip message in a substation gets 3&nbsp;ms to cross the network. In 2016, malware that spoke the same language turned off the lights in Kyiv.</p>
+    <p class="src-note">Trip transfer class TT6, IEC 61850&#8209;5 Ed.2. Industroyer, Ukraine, December 2016. Both in <a href="https://github.com/jenzylove/gridtrip/blob/main/docs/PRD.md">docs/PRD.md</a>.</p>
   </header>
   <div class="hack reveal" id="hack">
     <div class="hack-head">
@@ -246,12 +277,13 @@
     <p class="cmd-line"><code>python3 tools/check_claims.py</code><button class="copy" type="button" data-copy="python3 tools/check_claims.py">Copy</button></p>
     <pre class="check-out">[ok] standby: killed runs operate 403.75 ms, 10 of 10
 [ok] coordination: minimum margin across both
+[ok] stakes: What it saves table, five cases
+[ok] stakes: landing before and after, and the Why QNX line
 [ok] GOOSE auth: 15 frames refused, breaker stayed closed
 [ok] attacks: panel 23 of 24 denied, the one allowed
-[ok] scenario suite: 194 of 207, 0 wrong
-[ok] unit tests: 1,355 checks
+[ok] MMS: a standard IEC 61850 client browsed the relay and got the trip report
 ...
-14 claims checked, 14 ok, 0 mismatch</pre>
+18 claims checked, 18 ok, 0 mismatch</pre>
     <p class="src-note">Real output from this repository, excerpt. <a href="https://github.com/jenzylove/gridtrip/blob/main/docs/CHECK.md">How the check works</a></p>
   </div>
 </section>
@@ -263,7 +295,7 @@
     <h2 id="qnxTitle">What QNX does here that matters.</h2>
   </header>
   <div class="pairs">
-    <div class="pair reveal"><span>The kernel tells the backup relay the moment the first one dies.</span><span>The backup's first trip message goes out within milliseconds (median 6.4 ms, emulated), so the power is still cut on time.</span></div>
+    <div class="pair reveal"><span>The kernel tells the backup relay the moment the first one dies.</span><span>Relay killed in an instant fault: with that notice the power was cut at 63 ms. On heartbeats only, as you would build it without QNX message passing, it took 528 ms.</span></div>
     <div class="pair reveal"><span>The kernel decides which program may talk to which.</span><span>A hacked web panel has no line to the breakers, the relays or the signing key.</span></div>
     <div class="pair reveal"><span>Every part is its own program, and each can be read like a file.</span><span>A crash in one cannot corrupt the others' memory, and anyone can check the relay with <code>cat</code>.</span></div>
   </div>
@@ -287,7 +319,7 @@
     </details>
     <details class="drop">
       <summary>What on this site is recorded, and what is live?</summary>
-      <div class="drop-body"><p>Everything here is recorded from GridTrip running on QNX 8.0: the first five fault runs on 8 December 2026, the coordination, standby and attack runs on 12 December 2026. The relay console plays the runs through the same code the live panel uses. Nothing is simulated in your browser.</p></div>
+      <div class="drop-body"><p>Everything here is recorded from GridTrip running on QNX 8.0: the first five fault runs on 8 December 2026, the coordination, standby and attack runs on 12 December 2026, the before and after runs on 13 December 2026. The relay console plays the runs through the same code the live panel uses. Nothing is simulated in your browser.</p></div>
     </details>
     <details class="drop">
       <summary>Why do some times say emulated?</summary>
