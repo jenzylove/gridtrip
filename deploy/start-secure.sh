@@ -13,6 +13,8 @@
 #   GT_STANDBY=1  R1 as a hot standby pair (as GT_STANDBY=1 deploy/start.sh): relay a (-R primary)
 #                 and relay b (-R standby, SV thread on CPU GT_STANDBY_CPU, default 1), each
 #                 under gt-keep
+#   GT_MMS=1      gt-ied, the relay's IEC 61850 MMS server, read only, on TCP GT_MMS_PORT
+#                 (default 102; extra arguments GT_IED_ARGS)
 #   GT_KEY=1      GOOSE authentication (-K /data/gridtrip/keys/goose.key on every relay and
 #                 breaker; deploy/goose-key.sh first)
 #
@@ -24,6 +26,7 @@
 #   gt-relay -n 2      gt_relay2_t     2013:2013
 #   gt-breaker -n 2    gt_breaker2_t   2014:2014
 #   gt-panel           gt_panel_t      2020:2020
+#   gt-ied             gt_ied_t        2021:2021   (GT_MMS=1)
 #
 # The ssh login (user_root_t) may only start these types (settypeid in the
 # policy). /dev/bpf belongs to io-sock and is opened only for the IED user
@@ -38,7 +41,7 @@ COORD="${GT_COORD:-0}"; STANDBY="${GT_STANDBY:-0}"
 PLANT_ARGS="${GT_PLANT_ARGS:-}"; R1K=""
 if [ "$COORD" = 1 ]; then PLANT_ARGS="-Q 0.5 ${GT_PLANT_ARGS:--s -a 8 -b 400}"; R1K="-k"; fi
 qnx "cd $GT_DIR/bin || exit 1
-for p in gt-keep gt-panel gt-breaker gt-relay gt-plant; do slay -f -s TERM \$p >/dev/null 2>&1; done
+for p in gt-ied gt-keep gt-panel gt-breaker gt-relay gt-plant; do slay -f -s TERM \$p >/dev/null 2>&1; done
 i=0; while pidin -F '%N' | grep -q '^gt-' && [ \$i -lt 50 ]; do sleep 0.2; i=\$((i+1)); done
 setfacl -m u:2010:rw,u:2011:rw,u:2012:rw,u:2013:rw,u:2014:rw /dev/bpf || exit 1
 mkdir -p $GT_DIR/records $GT_DIR/records2 $GT_DIR/log
@@ -59,6 +62,7 @@ start gt-breaker gt_breaker_t 2012 gt-breaker -i $IF $KEYARG ${GT_BREAKER_ARGS:-
 if [ \"$COORD\" = 1 ]; then
   start gt-breaker2 gt_breaker2_t 2014 gt-breaker -i $IF -n 2 $KEYARG ${GT_BREAKER2_ARGS:-};  waitdev /dev/gridtrip/breaker2
 fi
+if [ \"${GT_MMS:-0}\" = 1 ]; then start gt-ied gt_ied_t 2021 gt-ied -p ${GT_MMS_PORT:-102} ${GT_IED_ARGS:-}; fi
 if [ -x ./gt-panel ]; then start gt-panel gt_panel_t 2020 gt-panel -a ${GT_PANEL_BIND:-127.0.0.1} ${GT_PANEL_ARGS:-}; fi
 sleep 1
 pidin -F '%N %b %p %J' | grep 'gt-'

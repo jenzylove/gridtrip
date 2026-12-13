@@ -9,12 +9,14 @@
 # (-R primary) and relay b (-R standby, /dev/gridtrip/relay-b, its SV thread on CPU
 # GT_STANDBY_CPU, default 1), each restarted by gt-keep if it dies. GT_STANDBY_ARGS are
 # extra arguments for relay b (GT_RELAY_ARGS go to relay a). GOOSE authentication: deploy/goose-key.sh <ip>, then GT_KEY=1.
+# GT_MMS=1 also starts gt-ied, the relay's IEC 61850 MMS server (read only, TCP GT_MMS_PORT, default 102;
+# extra arguments GT_IED_ARGS). Any IEC 61850 client can then browse the relay: deploy/live_mms.sh.
 set -euo pipefail
 IP="${1:-}"; IF="${2:-${GT_IF:-vtnet0}}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 source "$ROOT/deploy/common.sh"
 need_ip "[ifname]"
-PROCS="gt-keep gt-panel gt-breaker gt-relay gt-plant"; [ "${GT_KEEP_PANEL:-0}" = 1 ] && PROCS="gt-keep gt-breaker gt-relay gt-plant"
+PROCS="gt-ied gt-keep gt-panel gt-breaker gt-relay gt-plant"; [ "${GT_KEEP_PANEL:-0}" = 1 ] && PROCS="gt-ied gt-keep gt-breaker gt-relay gt-plant"
 KEYARG=""; [ "${GT_KEY:-0}" = 1 ] && KEYARG="-K $GT_DIR/keys/goose.key"
 qnx "cd $GT_DIR/bin || exit 1
 for p in $PROCS; do slay -f -s TERM \$p >/dev/null 2>&1; done
@@ -31,6 +33,7 @@ else
   start gt-relay -i $IF $KEYARG ${GT_RELAY_ARGS:-};     waitdev /dev/gridtrip/relay
 fi
 start gt-breaker -i $IF $KEYARG ${GT_BREAKER_ARGS:-}; waitdev /dev/gridtrip/breaker
+if [ \"${GT_MMS:-0}\" = 1 ]; then start gt-ied -p ${GT_MMS_PORT:-102} ${GT_IED_ARGS:-}; fi
 if [ -x ./gt-panel ] && ! pidin -F '%N' | grep -q gt-panel; then start gt-panel -a ${GT_PANEL_BIND:-127.0.0.1} ${GT_PANEL_ARGS:-}; fi
 sleep 1
 pidin -F '%N %b %p %J' | grep 'gt-' 
