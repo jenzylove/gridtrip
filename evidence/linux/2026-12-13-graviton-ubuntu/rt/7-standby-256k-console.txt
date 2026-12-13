@@ -1,0 +1,91 @@
+  run  1 no kill  PASS  tripped by a 51 operate 403.75 ms (held 0.0, timed 403.75), fault to open 444.25 ms
+  run  2 no kill  PASS  tripped by a 51 operate 403.75 ms (held 0.0, timed 403.75), fault to open 444.25 ms
+  run  3 no kill  PASS  tripped by a 51 operate 403.75 ms (held 0.0, timed 403.75), fault to open 444.25 ms
+  run  4 no kill  PASS  tripped by a 51 operate 403.75 ms (held 0.0, timed 403.75), fault to open 444.25 ms
+  run  5 no kill  PASS  tripped by a 51 operate 403.75 ms (held 0.0, timed 403.75), fault to open 444.25 ms
+  run  6 no kill  PASS  tripped by a 51 operate 403.75 ms (held 0.0, timed 403.75), fault to open 444.25 ms
+  run  7 no kill  PASS  tripped by a 51 operate 403.75 ms (held 0.0, timed 403.75), fault to open 444.25 ms
+  run  8 no kill  PASS  tripped by a 51 operate 403.75 ms (held 0.0, timed 403.75), fault to open 444.25 ms
+  run  9 no kill  PASS  tripped by a 51 operate 403.75 ms (held 0.0, timed 403.75), fault to open 444.25 ms
+  run 10 no kill  PASS  tripped by a 51 operate 403.75 ms (held 0.0, timed 403.75), fault to open 444.25 ms
+  run 11 KILL a   PASS  tripped by b 51 operate 403.75 ms (held 0.0, timed 403.75), fault to open 444.25 ms, kill to GOOSE 1564.7 us (peer_died)
+  run 12 KILL b   PASS  tripped by a 51 operate 403.75 ms (held 0.0, timed 403.75), fault to open 444.25 ms, kill to GOOSE 9452.2 us (peer_died)
+  run 13 KILL a   PASS  tripped by b 51 operate 403.75 ms (held 0.0, timed 403.75), fault to open 444.25 ms, kill to GOOSE 8679.2 us (peer_died)
+  run 14 KILL b   PASS  tripped by a 51 operate 403.75 ms (held 0.0, timed 403.75), fault to open 444.25 ms, kill to GOOSE 8899.1 us (peer_died)
+  run 15 KILL a   PASS  tripped by b 51 operate 403.75 ms (held 0.0, timed 403.75), fault to open 444.25 ms, kill to GOOSE 11136.3 us (peer_died)
+  run 16 KILL b   PASS  tripped by a 51 operate 403.75 ms (held 0.0, timed 403.75), fault to open 444.25 ms, kill to GOOSE 11480.1 us (peer_died)
+  run 17 KILL a   PASS  tripped by b 51 operate 403.75 ms (held 0.0, timed 403.75), fault to open 444.25 ms, kill to GOOSE 11439.6 us (peer_died)
+  run 18 KILL b   PASS  tripped by a 51 operate 403.75 ms (held 0.0, timed 403.75), fault to open 444.25 ms, kill to GOOSE 9651.1 us (peer_died)
+  run 19 KILL a   PASS  tripped by b 51 operate 403.75 ms (held 0.0, timed 403.75), fault to open 444.25 ms, kill to GOOSE 8770.3 us (peer_died)
+  run 20 KILL b   PASS  tripped by a 51 operate 403.75 ms (held 0.0, timed 403.75), fault to open 444.25 ms, kill to GOOSE 8840.6 us (peer_died)
+{
+ "baseline_pass": 10,
+ "baseline_runs": 10,
+ "kill_pass": 10,
+ "kill_runs": 10,
+ "operate_ms_model_time": {
+  "baseline": {
+   "n": 10,
+   "min": 403.75,
+   "max": 403.75,
+   "mean": 403.75,
+   "median": 403.75
+  },
+  "kill": {
+   "n": 10,
+   "min": 403.75,
+   "max": 403.75,
+   "mean": 403.75,
+   "median": 403.75
+  },
+  "mean_difference_kill_minus_baseline": 0.0
+ },
+ "timed_ms_model_time": {
+  "baseline": {
+   "n": 10,
+   "min": 403.75,
+   "max": 403.75,
+   "mean": 403.75,
+   "median": 403.75
+  },
+  "kill": {
+   "n": 10,
+   "min": 403.75,
+   "max": 403.75,
+   "mean": 403.75,
+   "median": 403.75
+  },
+  "mean_difference_kill_minus_baseline": 0.0
+ },
+ "fault_to_breaker_open_ms_model_time": {
+  "baseline": {
+   "n": 10,
+   "min": 444.25,
+   "max": 444.25,
+   "mean": 444.25,
+   "median": 444.25
+  },
+  "kill": {
+   "n": 10,
+   "min": 444.25,
+   "max": 444.25,
+   "mean": 444.25,
+   "median": 444.25
+  }
+ },
+ "kill_to_standby_goose_us_emulated": {
+  "n": 10,
+  "min": 1564.7,
+  "max": 11480.1,
+  "mean": 8991.32,
+  "median": 9175.65
+ },
+ "kill_to_detect_us_emulated": {
+  "n": 10,
+  "min": 1483.7,
+  "max": 11417.0,
+  "mean": 8931.59,
+  "median": 9116.75
+ }
+}
+saved evidence/linux/2026-12-13-graviton-ubuntu/rt/7-standby-256k.json

@@ -1,0 +1,101 @@
+Sun Dec 13 19:38:26 UTC 2026
+ 210338  210338  RR     10   0 SLl  poll_schedule_timeout.co gt-plant
+ 210343  210343  TS      -   3 S    do_wait                  gt-keep
+ 210354  210354  TS      -   2 S    do_wait                  gt-keep
+ 210365  210365  RR     10   1 SLl  poll_schedule_timeout.co gt-breaker
+ 211504  211504  RR     10   0 SLl  poll_schedule_timeout.co gt-relay
+ 211572  211572  RR     10   0 SLl  poll_schedule_timeout.co gt-relay
+== relay
+{"t_ns":28204250000,"picked50":[0,0,0],"picked51":[0,0,0],"blocked":[0,0,0],"trip":0,"close":0,"bf_trip":0,"ar_state":"READY","shot":0,"lockout":0,"i_rms":[262.5,262.4,262.5],"settings":{"en50":1,"pickup50_a":3000.0,"delay50_ns":0,"en51":1,"pickup51_a":400.0,"curve":"SI","tms":0.100,"en_inrush":1,"h2_ratio":0.150,"inrush_blocks_50":0,"en50bf":1,"bf_current_a":120.0,"bf_time_ns":150000000,"en79":1, rc=0
+== relay-b
+{"t_ns":12209000000,"picked50":[0,0,0],"picked51":[0,0,0],"blocked":[0,0,0],"trip":0,"close":0,"bf_trip":0,"ar_state":"READY","shot":0,"lockout":0,"i_rms":[262.4,262.4,262.5],"settings":{"en50":1,"pickup50_a":3000.0,"delay50_ns":0,"en51":1,"pickup51_a":400.0,"curve":"SI","tms":0.100,"en_inrush":1,"h2_ratio":0.150,"inrush_blocks_50":0,"en50bf":1,"bf_current_a":120.0,"bf_time_ns":150000000,"en79":1, rc=0
+== breaker
+{"own_closed":1,"up_closed":1,"jammed":0,"state_known":1,"plant_link":1,"plant_t_ns":320812750000,"relay_goose":{"valid":1,"rx":626,"st_num":6,"age_ms":440.2,"trip":0,"close":0,"bf_trip":0,"element":0,"lockout":0},"relay_goose_b":{"valid":0,"rx":223,"st_num":6,"age_ms":12660.2,"trip":0,"close":0,"bf_trip":0,"element":0,"lockout":0},"ops":{"open_own":20,"close_own":20,"open_upstream":0,"close_upstr rc=0
+== plant
+{"t_ns":321218250000,"own_closed":1,"up_closed":1,"jammed":0,"fault_active":0,"fault_t_ns":-1,"last_fault_t_ns":308780000000,"fault":null,"i_rms":[262.5,262.4,262.5],"v_rms":[6274.8,6274.8,6274.8],"load_mva":5.00,"samples":1284874,"late_samples":34,"max_late_us":3336.8,"p50_late_us":19,"p99_late_us":25,"p999_late_us":46,"skipped":0,"timing_us":{"wake":{"p50":9,"p99":13,"max":3310.6},"step":{"p50": rc=0
+== /data/gridtrip/log/bg-load0.out
+== /data/gridtrip/log/bg-load1.out
+== /data/gridtrip/log/gt-breaker.out
+19:36:31.874 gt-breaker I close_own sent to the plant (relay b GOOSE), 79.8 us after the GOOSE
+19:36:46.627 gt-breaker I open_own sent to the plant (relay a GOOSE), 85.6 us after the GOOSE
+19:36:47.194 gt-breaker I close_own sent to the plant (relay a GOOSE), 85.5 us after the GOOSE
+19:37:01.087 gt-breaker I open_own sent to the plant (relay b GOOSE), 71.9 us after the GOOSE
+19:37:01.654 gt-breaker I close_own sent to the plant (relay b GOOSE), 78.6 us after the GOOSE
+19:37:15.707 gt-breaker I open_own sent to the plant (relay a GOOSE), 87.2 us after the GOOSE
+19:37:16.274 gt-breaker I close_own sent to the plant (relay a GOOSE), 65.4 us after the GOOSE
+19:37:30.547 gt-breaker I open_own sent to the plant (relay b GOOSE), 85.7 us after the GOOSE
+19:37:31.114 gt-breaker I close_own sent to the plant (relay b GOOSE), 69.2 us after the GOOSE
+19:37:44.787 gt-breaker I open_own sent to the plant (relay a GOOSE), 69.9 us after the GOOSE
+19:37:45.354 gt-breaker I close_own sent to the plant (relay a GOOSE), 68.5 us after the GOOSE
+19:37:59.647 gt-breaker I open_own sent to the plant (relay b GOOSE), 66.7 us after the GOOSE
+19:38:00.214 gt-breaker I close_own sent to the plant (relay b GOOSE), 86.9 us after the GOOSE
+19:38:14.867 gt-breaker I open_own sent to the plant (relay a GOOSE), 64.8 us after the GOOSE
+19:38:15.434 gt-breaker I close_own sent to the plant (relay a GOOSE), 72.9 us after the GOOSE
+== /data/gridtrip/log/gt-load0.out
+gt-load: priority 50, cpu 3, 3000 bursts of 2,5,10,20,30 ms every 100 ms, longest 30.0 ms
+== /data/gridtrip/log/gt-load1.out
+gt-load: priority 63, cpu 0, 3000 bursts of 2,5,10,20,30 ms every 100 ms, longest 30.0 ms
+== /data/gridtrip/log/gt-plant.out
+19:37:30.132 gt-plant I command: "fault 3PH 0.5 0 0 temp" -> 3PH fault at 50% of the line, 0.00 ohm, temporary, applied at the next 0 degree point.
+19:37:30.547 gt-plant I breaker mechanism command 1 at t=264864000000 ns
+19:37:31.114 gt-plant I breaker mechanism command 2 at t=265431500000 ns
+19:37:37.092 gt-plant I command: "reset" -> Plant model reset: both breakers closed, no fault, 5.0 MVA load.
+19:37:44.371 gt-plant I command: "fault 3PH 0.5 0 0 temp" -> 3PH fault at 50% of the line, 0.00 ohm, temporary, applied at the next 0 degree point.
+19:37:44.787 gt-plant I breaker mechanism command 1 at t=279104000000 ns
+19:37:45.354 gt-plant I breaker mechanism command 2 at t=279671500000 ns
+19:37:51.958 gt-plant I command: "reset" -> Plant model reset: both breakers closed, no fault, 5.0 MVA load.
+19:37:59.229 gt-plant I command: "fault 3PH 0.5 0 0 temp" -> 3PH fault at 50% of the line, 0.00 ohm, temporary, applied at the next 0 degree point.
+19:37:59.647 gt-plant I breaker mechanism command 1 at t=293964000000 ns
+19:38:00.214 gt-plant I breaker mechanism command 2 at t=294531500000 ns
+19:38:05.733 gt-plant I command: "reset" -> Plant model reset: both breakers closed, no fault, 5.0 MVA load.
+19:38:14.459 gt-plant I command: "fault 3PH 0.5 0 0 temp" -> 3PH fault at 50% of the line, 0.00 ohm, temporary, applied at the next 0 degree point.
+19:38:14.867 gt-plant I breaker mechanism command 1 at t=309184000000 ns
+19:38:15.434 gt-plant I breaker mechanism command 2 at t=309751500000 ns
+== /data/gridtrip/log/gt-relay-a.out
+19:37:59.616 gt-relay I thread peer-hb started, SCHED_FIFO 62, cpu -1
+19:37:59.618 gt-relay I thread peer-watch started, SCHED_FIFO 62, cpu -1
+19:37:59.618 gt-relay I relay a registered as /run/gridtrip/peer.relay-a (primary), heartbeat every 4 samples, takeover when the active relay is more than 8 samples behind for 20 ms
+19:37:59.618 gt-relay I relay a is standby, watching relay b (pid 211439) (pidfd and a held WATCH)
+19:37:59.620 gt-relay I thread comtrade started, SCHED_FIFO 10, cpu -1
+19:37:59.622 gt-relay I thread goose-rx started, SCHED_FIFO 62, cpu -1
+19:37:59.625 gt-relay I thread sv started, SCHED_FIFO 63, cpu 3
+19:37:59.625 gt-relay I gt-relay instance 1 running on ens5: SV GTMU01 in, GOOSE GTRELAY01LD0/LLN0$GO$Trip out while active, breaker GOOSE GTBRK01LD0/LLN0$GO$Pos in
+19:37:59.628 gt-relay I SV subscriber on ens5: svID GTMU01 appId 0x4000
+19:38:00.088 gt-relay I COMTRADE record /data/gridtrip/records/20261213-193800-1 written (1837 rows)
+19:38:14.629 gt-relay W relay a: the active relay died (Connection reset by peer, socket)
+19:38:14.629 gt-relay W relay a is now the active relay (peer_died, socket): first GOOSE 64.3 us after detection, Trip=0
+19:38:14.867 gt-relay I TRIP 51 phase B 2409 A at t=16183750000 ns, GOOSE out 41.9 us after the sample
+19:38:15.336 gt-relay I COMTRADE record /data/gridtrip/records/20261213-193815-2 written (3722 rows)
+19:38:15.434 gt-relay I RECLOSE 79 phase - 0 A at t=16751250000 ns, GOOSE out 35.0 us after the sample
+== /data/gridtrip/log/gt-relay-b.out
+19:38:14.840 gt-relay-b I housekeeping threads on cpu mask 0x3
+19:38:14.840 gt-relay-b I resource /dev/gridtrip/relay-b served at /run/gridtrip/relay-b
+19:38:14.840 gt-relay-b I resource /dev/gridtrip/events-b served at /run/gridtrip/events-b
+19:38:14.842 gt-relay-b I thread goose-retx started, SCHED_FIFO 61, cpu -1
+19:38:14.845 gt-relay-b I thread peer-srv started, SCHED_FIFO 62, cpu -1
+19:38:14.847 gt-relay-b I thread peer-hb started, SCHED_FIFO 62, cpu -1
+19:38:14.849 gt-relay-b I thread peer-watch started, SCHED_FIFO 62, cpu -1
+19:38:14.849 gt-relay-b I relay b registered as /run/gridtrip/peer.relay-b (standby), heartbeat every 4 samples, takeover when the active relay is more than 8 samples behind for 20 ms
+19:38:14.849 gt-relay-b I relay b is standby, watching relay a (pid 211504) (pidfd and a held WATCH)
+19:38:14.851 gt-relay-b I thread comtrade started, SCHED_FIFO 10, cpu -1
+19:38:14.853 gt-relay-b I thread goose-rx started, SCHED_FIFO 62, cpu -1
+19:38:14.855 gt-relay-b I thread sv started, SCHED_FIFO 63, cpu 1
+19:38:14.855 gt-relay-b I gt-relay instance 1 (standby b) running on ens5: SV GTMU01 in, GOOSE GTRELAY1BLD0/LLN0$GO$Trip out while active, breaker GOOSE GTBRK01LD0/LLN0$GO$Pos in
+19:38:14.859 gt-relay-b I SV subscriber on ens5: svID GTMU01 appId 0x4000
+19:38:15.308 gt-relay-b I COMTRADE record /data/gridtrip/records/20261213-193815-1b written (1793 rows)
+== /data/gridtrip/log/gt-relay.out
+19:32:06.494 gt-relay I RECLOSE 79 phase - 0 A at t=302071250000 ns, GOOSE out 21.5 us after the sample
+19:32:08.717 gt-relay I command: "reset_lockout" -> Lockout and breaker failure trip reset by the operator.
+19:32:19.127 gt-relay I TRIP 51 phase B 2409 A at t=314703750000 ns, GOOSE out 30.4 us after the sample
+19:32:19.595 gt-relay I COMTRADE record /data/gridtrip/records/20261213-193219-23 written (3722 rows)
+19:32:19.694 gt-relay I RECLOSE 79 phase - 0 A at t=315271250000 ns, GOOSE out 25.6 us after the sample
+19:32:22.098 gt-relay I command: "reset_lockout" -> Lockout and breaker failure trip reset by the operator.
+19:32:32.507 gt-relay I TRIP 51 phase B 2409 A at t=328083750000 ns, GOOSE out 29.5 us after the sample
+19:32:32.975 gt-relay I COMTRADE record /data/gridtrip/records/20261213-193232-24 written (3722 rows)
+19:32:33.074 gt-relay I RECLOSE 79 phase - 0 A at t=328651250000 ns, GOOSE out 24.3 us after the sample
+19:32:35.461 gt-relay I command: "reset_lockout" -> Lockout and breaker failure trip reset by the operator.
+19:32:46.387 gt-relay I TRIP 51 phase B 2409 A at t=341963750000 ns, GOOSE out 28.9 us after the sample
+19:32:46.855 gt-relay I COMTRADE record /data/gridtrip/records/20261213-193246-25 written (3722 rows)
+19:32:46.954 gt-relay I RECLOSE 79 phase - 0 A at t=342531250000 ns, GOOSE out 23.9 us after the sample
+19:32:48.997 gt-relay I command: "reset_lockout" -> Lockout and breaker failure trip reset by the operator.
+19:33:04.622 gt-relay I gt-relay stopping

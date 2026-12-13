@@ -1,0 +1,42 @@
+GridTrip trip latency, 2026-12-13T20:13:15+01:00, linux-rt-latency-signed
+The same instant fault (fault 3PH 0.2 0 0 temp) applied 200 times; per trip the relay's sample to GOOSE, the GOOSE hop from the relay's send to the breaker's read, and the breaker's GOOSE to mechanism reply, all on the target's ClockCycles. Reclaim set to 1000 ms for the run.
+Measured on hardware.
+
+trips asked 200, seen 200, timed 200, operate times [10.25] ms
+
+sample_to_goose_us   p50 37.0  p99 46.7  max 48.5  min 34.1  n 200
+goose_hop_us         p50 4.5  p99 16.4  max 31.2  min -3.3  n 200
+goose_to_plant_us    p50 85.5  p99 117.2  max 139.7  min 61.4  n 200
+total_us             p50 129.5  p99 156.7  max 184.2  min 101.7  n 200
+total over the 3 ms TT6 budget: 0 of 200
+relay GOOSE latency histogram (every GOOSE change): {'max': 48.5, 'p99': 45, 'p50': 34, 'n': 800}
+relay auth: {"enabled": 1, "key_id": 1, "mac": "HMAC-SHA256-128", "window_ms": 2000, "signed": 5020, "sign_us": {"p50": 5, "p99": 6, "max": 13.9, "mean": 4.33, "n": 5020}, "checked": 3820, "accepted": 3820, "refused": {"no_mac": 0, "bad_mac": 0, "replay": 0, "stale": 0, "bad_key": 0}, "verify_us": {"p50": 6, "p99": 11, "max": 24.0, "mean": 5.64, "n": 3820}, "last_refused": null}
+breaker auth: {"enabled": 1, "key_id": 1, "mac": "HMAC-SHA256-128", "window_ms": 2000, "signed": 3820, "sign_us": {"p50": 5, "p99": 6, "max": 14.0, "mean": 4.57, "n": 3820}, "checked": 5019, "accepted": 5019, "refused": {"no_mac": 0, "bad_mac": 0, "replay": 0, "stale": 0, "bad_key": 0}, "verify_us": {"p50": 5, "p99": 11, "max": 24.3, "mean": 4.91, "n": 5019}, "last_refused": null}
+relay sv at end: {"frames": 1581133, "lost": 0, "late": 0, "dup": 0, "gap_max_us": 380.7, "gaps": 0, "gaps_unfilled": 0, "dft_holes": 0, "q_invalid": 0, "valid": 1, "holds": 0, "held_ms": 0.0, "bpf_received": 1580315, "bpf_dropped": 0}
+plant at end: {"samples": 1581588, "late_samples": 10, "max_late_us": 2665.8, "p50_late_us": 16, "p99_late_us": 45, "p999_late_us": 53, "skipped": 0, "timing_us": {"wake": {"p50": 9, "p99": 26, "max": 2648.4}, "step": {"p50": 1, "p99": 3, "max": 37.8}, "sv_send": {"p50": 7, "p99": 18, "max": 41.4}}}
+
+Every trip: n, operate ms, sample to GOOSE, hop, GOOSE to plant, total (us)
+     0 10.25 37.7 1.2 87.0 125.9
+     1 10.25 37.7 8.6 93.8 140.1
+     2 10.25 35.0 4.1 84.6 123.7
+     3 10.25 35.2 3.5 84.7 123.4
+     4 10.25 37.2 4.2 89.9 131.3
+     5 10.25 36.1 11.4 99.6 147.1
+     6 10.25 38.2 9.4 85.0 132.6
+     7 10.25 37.7 4.7 100.2 142.6
+     8 10.25 35.1 6.9 84.5 126.5
+     9 10.25 35.2 13.4 86.4 135.0
+    10 10.25 35.7 -1.5 75.1 109.3
+    11 10.25 36.7 8.3 84.5 129.5
+    12 10.25 36.9 14.7 88.9 140.5
+    13 10.25 36.9 10.3 87.3 134.5
+    14 10.25 34.8 8.8 85.7 129.3
+    15 10.25 34.1 6.7 95.5 136.3
+    16 10.25 34.4 10.0 82.6 127.0
+    17 10.25 39.3 4.2 84.7 128.2
+    18 10.25 38.0 4.2 76.0 118.2
+    19 10.25 37.6 4.6 81.9 124.1
+    20 10.25 37.4 7.8 81.4 126.6
+    21 10.25 38.5 6.7 88.8 134.0
+    22 10.25 35.9 4.0 80.0 119.9
+    

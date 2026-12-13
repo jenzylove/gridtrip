@@ -1,0 +1,2093 @@
+{
+ "generated": "2026-12-13T20:38:21+01:00",
+ "target": {
+  "label": "linux-rt-standby",
+  "uname": "Linux ip-172-31-44-159 7.0.0-44-realtime #44.1-Ubuntu SMP PREEMPT_RT Fri Nov 13 16:45:17 UTC 2026 aarch64 GNU/Linux",
+  "processes": [
+   "gt-plant        ./gt-plant -i ens5",
+   "gt-keep         ./gt-keep -d 200 -- ./gt-relay -i ens5 -R primary -K /data/gridtrip/keys/goose.key",
+   "gt-relay        ./gt-relay -i ens5 -R primary -K /data/gridtrip/keys/goose.key",
+   "gt-keep         ./gt-keep -d 200 -- ./gt-relay -i ens5 -R standby -c 1 -K /data/gridtrip/keys/goose.key",
+   "gt-relay        ./gt-relay -i ens5 -R standby -c 1 -K /data/gridtrip/keys/goose.key",
+   "gt-breaker      ./gt-breaker -i ens5 -K /data/gridtrip/keys/goose.key"
+  ]
+ },
+ "what": "Hot standby relays: the active relay is killed with SIGKILL 150 ms after a 51 band fault is applied (fault 3PH 0.5 0 0 temp); the standby must take over and trip the breaker. Baseline runs: the same fault, no kill.",
+ "timing_note": "Measured on hardware.",
+ "summary": {
+  "baseline_pass": 10,
+  "baseline_runs": 10,
+  "kill_pass": 6,
+  "kill_runs": 10,
+  "operate_ms_model_time": {
+   "baseline": {
+    "n": 10,
+    "min": 403.75,
+    "max": 403.75,
+    "mean": 403.75,
+    "median": 403.75
+   },
+   "kill": {
+    "n": 10,
+    "min": 403.75,
+    "max": 403.75,
+    "mean": 403.75,
+    "median": 403.75
+   },
+   "mean_difference_kill_minus_baseline": 0.0
+  },
+  "timed_ms_model_time": {
+   "baseline": {
+    "n": 10,
+    "min": 403.75,
+    "max": 403.75,
+    "mean": 403.75,
+    "median": 403.75
+   },
+   "kill": {
+    "n": 10,
+    "min": 403.75,
+    "max": 403.75,
+    "mean": 403.75,
+    "median": 403.75
+   },
+   "mean_difference_kill_minus_baseline": 0.0
+  },
+  "fault_to_breaker_open_ms_model_time": {
+   "baseline": {
+    "n": 10,
+    "min": 444.25,
+    "max": 444.25,
+    "mean": 444.25,
+    "median": 444.25
+   },
+   "kill": {
+    "n": 10,
+    "min": 444.25,
+    "max": 444.25,
+    "mean": 444.25,
+    "median": 444.25
+   }
+  },
+  "kill_to_standby_goose_us_emulated": {
+   "n": 10,
+   "min": 12486.6,
+   "max": 20387.5,
+   "mean": 18691.82,
+   "median": 19569.55
+  },
+  "kill_to_detect_us_emulated": {
+   "n": 10,
+   "min": 12433.5,
+   "max": 20337.2,
+   "mean": 18636.44,
+   "median": 19513.35
+  }
+ },
+ "runs": [
+  {
+   "run": 1,
+   "kill": false,
+   "active_before": "a",
+   "tripped_by": "a",
+   "events": [
+    "PICKUP",
+    "PICKUP",
+    "PICKUP",
+    "TRIP",
+    "BREAKER_OPEN",
+    "DROPOUT",
+    "DROPOUT",
+    "DROPOUT",
+    "FAULT_CLEARED",
+    "RECORD",
+    "RECLOSE",
+    "BREAKER_CLOSED"
+   ],
+   "last_trip_node": {
+    "element": "51",
+    "phase": "B",
+    "i_a": 2408.8,
+    "t_fault_ns": 27240000000,
+    "t_pickup_ns": 27261000000,
+    "t_trip_ns": 27643750000,
+    "operate_ms": 403.75,
+    "sample_to_goose_us": 38.8,
+    "goose_out_mono_ns": 2148835114031
+   },
+   "trip_source": "events",
+   "trip_event": {
+    "seq": 3,
+    "t_ns": 27643750000,
+    "type": "TRIP",
+    "element": "51",
+    "phase": "B",
+    "i_a": 2408.8,
+    "sample_to_goose_us": 38.8,
+    "t_fault_ns": 27240000000,
+    "operate_ms": 403.75,
+    "held_ms": 0.0
+   },
+   "element": "51",
+   "i_a": 2408.8,
+   "operate_ms": 403.75,
+   "held_ms": 0.0,
+   "timed_ms": 403.75,
+   "curve_ms": 382.9,
+   "sample_to_goose_us_emulated": 38.8,
+   "fault_to_breaker_open_ms": 444.25,
+   "breaker_ops": {
+    "open_own": 1,
+    "close_own": 1,
+    "last_relay": "a"
+   },
+   "checks": [
+    {
+     "check": "the relay tripped and the breaker reclosed",
+     "ok": true
+    },
+    {
+     "check": "tripped by 51 on the curve (timed within 2 % + 30 ms)",
+     "ok": true
+    },
+    {
+     "check": "the breaker opened once and closed once (no double trip)",
+     "ok": true
+    },
+    {
+     "check": "the relay that tripped is the active one afterwards",
+     "ok": true
+    }
+   ],
+   "ok": true
+  },
+  {
+   "run": 2,
+   "kill": false,
+   "active_before": "a",
+   "tripped_by": "a",
+   "events": [
+    "PICKUP",
+    "PICKUP",
+    "PICKUP",
+    "TRIP",
+    "BREAKER_OPEN",
+    "DROPOUT",
+    "DROPOUT",
+    "DROPOUT",
+    "FAULT_CLEARED",
+    "RECORD",
+    "RECLOSE",
+    "BREAKER_CLOSED"
+   ],
+   "last_trip_node": {
+    "element": "51",
+    "phase": "B",
+    "i_a": 2408.7,
+    "t_fault_ns": 42400000000,
+    "t_pickup_ns": 42421000000,
+    "t_trip_ns": 42803750000,
+    "operate_ms": 403.75,
+    "sample_to_goose_us": 38.3,
+    "goose_out_mono_ns": 2163995115983
+   },
+   "trip_source": "events",
+   "trip_event": {
+    "seq": 16,
+    "t_ns": 42803750000,
+    "type": "TRIP",
+    "element": "51",
+    "phase": "B",
+    "i_a": 2408.7,
+    "sample_to_goose_us": 38.3,
+    "t_fault_ns": 42400000000,
+    "operate_ms": 403.75,
+    "held_ms": 0.0
+   },
+   "element": "51",
+   "i_a": 2408.7,
+   "operate_ms": 403.75,
+   "held_ms": 0.0,
+   "timed_ms": 403.75,
+   "curve_ms": 382.9,
+   "sample_to_goose_us_emulated": 38.3,
+   "fault_to_breaker_open_ms": 444.25,
+   "breaker_ops": {
+    "open_own": 1,
+    "close_own": 1,
+    "last_relay": "a"
+   },
+   "checks": [
+    {
+     "check": "the relay tripped and the breaker reclosed",
+     "ok": true
+    },
+    {
+     "check": "tripped by 51 on the curve (timed within 2 % + 30 ms)",
+     "ok": true
+    },
+    {
+     "check": "the breaker opened once and closed once (no double trip)",
+     "ok": true
+    },
+    {
+     "check": "the relay that tripped is the active one afterwards",
+     "ok": true
+    }
+   ],
+   "ok": true
+  },
+  {
+   "run": 3,
+   "kill": false,
+   "active_before": "a",
+   "tripped_by": "a",
+   "events": [
+    "PICKUP",
+    "PICKUP",
+    "PICKUP",
+    "TRIP",
+    "BREAKER_OPEN",
+    "DROPOUT",
+    "DROPOUT",
+    "DROPOUT",
+    "FAULT_CLEARED",
+    "RECORD",
+    "RECLOSE",
+    "BREAKER_CLOSED"
+   ],
+   "last_trip_node": {
+    "element": "51",
+    "phase": "B",
+    "i_a": 2408.8,
+    "t_fault_ns": 57600000000,
+    "t_pickup_ns": 57621000000,
+    "t_trip_ns": 58003750000,
+    "operate_ms": 403.75,
+    "sample_to_goose_us": 38.0,
+    "goose_out_mono_ns": 2179195114934
+   },
+   "trip_source": "events",
+   "trip_event": {
+    "seq": 29,
+    "t_ns": 58003750000,
+    "type": "TRIP",
+    "element": "51",
+    "phase": "B",
+    "i_a": 2408.8,
+    "sample_to_goose_us": 38.0,
+    "t_fault_ns": 57600000000,
+    "operate_ms": 403.75,
+    "held_ms": 0.0
+   },
+   "element": "51",
+   "i_a": 2408.8,
+   "operate_ms": 403.75,
+   "held_ms": 0.0,
+   "timed_ms": 403.75,
+   "curve_ms": 382.9,
+   "sample_to_goose_us_emulated": 38.0,
+   "fault_to_breaker_open_ms": 444.25,
+   "breaker_ops": {
+    "open_own": 1,
+    "close_own": 1,
+    "last_relay": "a"
+   },
+   "checks": [
+    {
+     "check": "the relay tripped and the breaker reclosed",
+     "ok": true
+    },
+    {
+     "check": "tripped by 51 on the curve (timed within 2 % + 30 ms)",
+     "ok": true
+    },
+    {
+     "check": "the breaker opened once and closed once (no double trip)",
+     "ok": true
+    },
+    {
+     "check": "the relay that tripped is the active one afterwards",
+     "ok": true
+    }
+   ],
+   "ok": true
+  },
+  {
+   "run": 4,
+   "kill": false,
+   "active_before": "a",
+   "tripped_by": "a",
+   "events": [
+    "PICKUP",
+    "PICKUP",
+    "PICKUP",
+    "TRIP",
+    "BREAKER_OPEN",
+    "DROPOUT",
+    "DROPOUT",
+    "DROPOUT",
+    "FAULT_CLEARED",
+    "RECORD",
+    "RECLOSE",
+    "BREAKER_CLOSED"
+   ],
+   "last_trip_node": {
+    "element": "51",
+    "phase": "B",
+    "i_a": 2408.7,
+    "t_fault_ns": 72340000000,
+    "t_pickup_ns": 72361000000,
+    "t_trip_ns": 72743750000,
+    "operate_ms": 403.75,
+    "sample_to_goose_us": 37.4,
+    "goose_out_mono_ns": 2193935114088
+   },
+   "trip_source": "events",
+   "trip_event": {
+    "seq": 42,
+    "t_ns": 72743750000,
+    "type": "TRIP",
+    "element": "51",
+    "phase": "B",
+    "i_a": 2408.7,
+    "sample_to_goose_us": 37.4,
+    "t_fault_ns": 72340000000,
+    "operate_ms": 403.75,
+    "held_ms": 0.0
+   },
+   "element": "51",
+   "i_a": 2408.7,
+   "operate_ms": 403.75,
+   "held_ms": 0.0,
+   "timed_ms": 403.75,
+   "curve_ms": 382.9,
+   "sample_to_goose_us_emulated": 37.4,
+   "fault_to_breaker_open_ms": 444.25,
+   "breaker_ops": {
+    "open_own": 1,
+    "close_own": 1,
+    "last_relay": "a"
+   },
+   "checks": [
+    {
+     "check": "the relay tripped and the breaker reclosed",
+     "ok": true
+    },
+    {
+     "check": "tripped by 51 on the curve (timed within 2 % + 30 ms)",
+     "ok": true
+    },
+    {
+     "check": "the breaker opened once and closed once (no double trip)",
+     "ok": true
+    },
+    {
+     "check": "the relay that tripped is the active one afterwards",
+     "ok": true
+    }
+   ],
+   "ok": true
+  },
+  {
+   "run": 5,
+   "kill": false,
+   "active_before": "a",
+   "tripped_by": "a",
+   "events": [
+    "PICKUP",
+    "PICKUP",
+    "PICKUP",
+    "TRIP",
+    "BREAKER_OPEN",
+    "DROPOUT",
+    "DROPOUT",
+    "DROPOUT",
+    "FAULT_CLEARED",
+    "RECORD",
+    "RECLOSE",
+    "BREAKER_CLOSED"
+   ],
+   "last_trip_node": {
+    "element": "51",
+    "phase": "B",
+    "i_a": 2408.8,
+    "t_fault_ns": 87280000000,
+    "t_pickup_ns": 87301000000,
+    "t_trip_ns": 87683750000,
+    "operate_ms": 403.75,
+    "sample_to_goose_us": 35.3,
+    "goose_out_mono_ns": 2208875112536
+   },
+   "trip_source": "events",
+   "trip_event": {
+    "seq": 55,
+    "t_ns": 87683750000,
+    "type": "TRIP",
+    "element": "51",
+    "phase": "B",
+    "i_a": 2408.8,
+    "sample_to_goose_us": 35.3,
+    "t_fault_ns": 87280000000,
+    "operate_ms": 403.75,
+    "held_ms": 0.0
+   },
+   "element": "51",
+   "i_a": 2408.8,
+   "operate_ms": 403.75,
+   "held_ms": 0.0,
+   "timed_ms": 403.75,
+   "curve_ms": 382.9,
+   "sample_to_goose_us_emulated": 35.3,
+   "fault_to_breaker_open_ms": 444.25,
+   "breaker_ops": {
+    "open_own": 1,
+    "close_own": 1,
+    "last_relay": "a"
+   },
+   "checks": [
+    {
+     "check": "the relay tripped and the breaker reclosed",
+     "ok": true
+    },
+    {
+     "check": "tripped by 51 on the curve (timed within 2 % + 30 ms)",
+     "ok": true
+    },
+    {
+     "check": "the breaker opened once and closed once (no double trip)",
+     "ok": true
+    },
+    {
+     "check": "the relay that tripped is the active one afterwards",
+     "ok": true
+    }
+   ],
+   "ok": true
+  },
+  {
+   "run": 6,
+   "kill": false,
+   "active_before": "a",
+   "tripped_by": "a",
+   "events": [
+    "PICKUP",
+    "PICKUP",
+    "PICKUP",
+    "TRIP",
+    "BREAKER_OPEN",
+    "DROPOUT",
+    "DROPOUT",
+    "DROPOUT",
+    "FAULT_CLEARED",
+    "RECORD",
+    "RECLOSE",
+    "BREAKER_CLOSED"
+   ],
+   "last_trip_node": {
+    "element": "51",
+    "phase": "B",
+    "i_a": 2408.8,
+    "t_fault_ns": 101800000000,
+    "t_pickup_ns": 101821000000,
+    "t_trip_ns": 102203750000,
+    "operate_ms": 403.75,
+    "sample_to_goose_us": 39.6,
+    "goose_out_mono_ns": 2223395114974
+   },
+   "trip_source": "events",
+   "trip_event": {
+    "seq": 68,
+    "t_ns": 102203750000,
+    "type": "TRIP",
+    "element": "51",
+    "phase": "B",
+    "i_a": 2408.8,
+    "sample_to_goose_us": 39.6,
+    "t_fault_ns": 101800000000,
+    "operate_ms": 403.75,
+    "held_ms": 0.0
+   },
+   "element": "51",
+   "i_a": 2408.8,
+   "operate_ms": 403.75,
+   "held_ms": 0.0,
+   "timed_ms": 403.75,
+   "curve_ms": 382.9,
+   "sample_to_goose_us_emulated": 39.6,
+   "fault_to_breaker_open_ms": 444.25,
+   "breaker_ops": {
+    "open_own": 1,
+    "close_own": 1,
+    "last_relay": "a"
+   },
+   "checks": [
+    {
+     "check": "the relay tripped and the breaker reclosed",
+     "ok": true
+    },
+    {
+     "check": "tripped by 51 on the curve (timed within 2 % + 30 ms)",
+     "ok": true
+    },
+    {
+     "check": "the breaker opened once and closed once (no double trip)",
+     "ok": true
+    },
+    {
+     "check": "the relay that tripped is the active one afterwards",
+     "ok": true
+    }
+   ],
+   "ok": true
+  },
+  {
+   "run": 7,
+   "kill": false,
+   "active_before": "a",
+   "tripped_by": "a",
+   "events": [
+    "PICKUP",
+    "PICKUP",
+    "PICKUP",
+    "TRIP",
+    "BREAKER_OPEN",
+    "DROPOUT",
+    "DROPOUT",
+    "DROPOUT",
+    "FAULT_CLEARED",
+    "RECORD",
+    "RECLOSE",
+    "BREAKER_CLOSED"
+   ],
+   "last_trip_node": {
+    "element": "51",
+    "phase": "B",
+    "i_a": 2408.8,
+    "t_fault_ns": 116420000000,
+    "t_pickup_ns": 116441000000,
+    "t_trip_ns": 116823750000,
+    "operate_ms": 403.75,
+    "sample_to_goose_us": 35.5,
+    "goose_out_mono_ns": 2238015112729
+   },
+   "trip_source": "events",
+   "trip_event": {
+    "seq": 81,
+    "t_ns": 116823750000,
+    "type": "TRIP",
+    "element": "51",
+    "phase": "B",
+    "i_a": 2408.8,
+    "sample_to_goose_us": 35.5,
+    "t_fault_ns": 116420000000,
+    "operate_ms": 403.75,
+    "held_ms": 0.0
+   },
+   "element": "51",
+   "i_a": 2408.8,
+   "operate_ms": 403.75,
+   "held_ms": 0.0,
+   "timed_ms": 403.75,
+   "curve_ms": 382.9,
+   "sample_to_goose_us_emulated": 35.5,
+   "fault_to_breaker_open_ms": 444.25,
+   "breaker_ops": {
+    "open_own": 1,
+    "close_own": 1,
+    "last_relay": "a"
+   },
+   "checks": [
+    {
+     "check": "the relay tripped and the breaker reclosed",
+     "ok": true
+    },
+    {
+     "check": "tripped by 51 on the curve (timed within 2 % + 30 ms)",
+     "ok": true
+    },
+    {
+     "check": "the breaker opened once and closed once (no double trip)",
+     "ok": true
+    },
+    {
+     "check": "the relay that tripped is the active one afterwards",
+     "ok": true
+    }
+   ],
+   "ok": true
+  },
+  {
+   "run": 8,
+   "kill": false,
+   "active_before": "a",
+   "tripped_by": "a",
+   "events": [
+    "PICKUP",
+    "PICKUP",
+    "PICKUP",
+    "TRIP",
+    "BREAKER_OPEN",
+    "DROPOUT",
+    "DROPOUT",
+    "DROPOUT",
+    "FAULT_CLEARED",
+    "RECORD",
+    "RECLOSE",
+    "BREAKER_CLOSED"
+   ],
+   "last_trip_node": {
+    "element": "51",
+    "phase": "B",
+    "i_a": 2408.7,
+    "t_fault_ns": 131180000000,
+    "t_pickup_ns": 131201000000,
+    "t_trip_ns": 131583750000,
+    "operate_ms": 403.75,
+    "sample_to_goose_us": 36.2,
+    "goose_out_mono_ns": 2252775111056
+   },
+   "trip_source": "events",
+   "trip_event": {
+    "seq": 94,
+    "t_ns": 131583750000,
+    "type": "TRIP",
+    "element": "51",
+    "phase": "B",
+    "i_a": 2408.7,
+    "sample_to_goose_us": 36.2,
+    "t_fault_ns": 131180000000,
+    "operate_ms": 403.75,
+    "held_ms": 0.0
+   },
+   "element": "51",
+   "i_a": 2408.7,
+   "operate_ms": 403.75,
+   "held_ms": 0.0,
+   "timed_ms": 403.75,
+   "curve_ms": 382.9,
+   "sample_to_goose_us_emulated": 36.2,
+   "fault_to_breaker_open_ms": 444.25,
+   "breaker_ops": {
+    "open_own": 1,
+    "close_own": 1,
+    "last_relay": "a"
+   },
+   "checks": [
+    {
+     "check": "the relay tripped and the breaker reclosed",
+     "ok": true
+    },
+    {
+     "check": "tripped by 51 on the curve (timed within 2 % + 30 ms)",
+     "ok": true
+    },
+    {
+     "check": "the breaker opened once and closed once (no double trip)",
+     "ok": true
+    },
+    {
+     "check": "the relay that tripped is the active one afterwards",
+     "ok": true
+    }
+   ],
+   "ok": true
+  },
+  {
+   "run": 9,
+   "kill": false,
+   "active_before": "a",
+   "tripped_by": "a",
+   "events": [
+    "PICKUP",
+    "PICKUP",
+    "PICKUP",
+    "TRIP",
+    "BREAKER_OPEN",
+    "DROPOUT",
+    "DROPOUT",
+    "DROPOUT",
+    "FAULT_CLEARED",
+    "RECORD",
+    "RECLOSE",
+    "BREAKER_CLOSED"
+   ],
+   "last_trip_node": {
+    "element": "51",
+    "phase": "B",
+    "i_a": 2408.7,
+    "t_fault_ns": 146040000000,
+    "t_pickup_ns": 146061000000,
+    "t_trip_ns": 146443750000,
+    "operate_ms": 403.75,
+    "sample_to_goose_us": 42.9,
+    "goose_out_mono_ns": 2267635118986
+   },
+   "trip_source": "events",
+   "trip_event": {
+    "seq": 107,
+    "t_ns": 146443750000,
+    "type": "TRIP",
+    "element": "51",
+    "phase": "B",
+    "i_a": 2408.7,
+    "sample_to_goose_us": 42.9,
+    "t_fault_ns": 146040000000,
+    "operate_ms": 403.75,
+    "held_ms": 0.0
+   },
+   "element": "51",
+   "i_a": 2408.7,
+   "operate_ms": 403.75,
+   "held_ms": 0.0,
+   "timed_ms": 403.75,
+   "curve_ms": 382.9,
+   "sample_to_goose_us_emulated": 42.9,
+   "fault_to_breaker_open_ms": 444.25,
+   "breaker_ops": {
+    "open_own": 1,
+    "close_own": 1,
+    "last_relay": "a"
+   },
+   "checks": [
+    {
+     "check": "the relay tripped and the breaker reclosed",
+     "ok": true
+    },
+    {
+     "check": "tripped by 51 on the curve (timed within 2 % + 30 ms)",
+     "ok": true
+    },
+    {
+     "check": "the breaker opened once and closed once (no double trip)",
+     "ok": true
+    },
+    {
+     "check": "the relay that tripped is the active one afterwards",
+     "ok": true
+    }
+   ],
+   "ok": true
+  },
+  {
+   "run": 10,
+   "kill": false,
+   "active_before": "a",
+   "tripped_by": "a",
+   "events": [
+    "PICKUP",
+    "PICKUP",
+    "PICKUP",
+    "TRIP",
+    "BREAKER_OPEN",
+    "DROPOUT",
+    "DROPOUT",
+    "DROPOUT",
+    "FAULT_CLEARED",
+    "RECORD",
+    "RECLOSE",
+    "BREAKER_CLOSED"
+   ],
+   "last_trip_node": {
+    "element": "51",
+    "phase": "B",
+    "i_a": 2408.6,
+    "t_fault_ns": 160620000000,
+    "t_pickup_ns": 160641000000,
+    "t_trip_ns": 161023750000,
+    "operate_ms": 403.75,
+    "sample_to_goose_us": 36.7,
+    "goose_out_mono_ns": 2282215114244
+   },
+   "trip_source": "events",
+   "trip_event": {
+    "seq": 120,
+    "t_ns": 161023750000,
+    "type": "TRIP",
+    "element": "51",
+    "phase": "B",
+    "i_a": 2408.6,
+    "sample_to_goose_us": 36.7,
+    "t_fault_ns": 160620000000,
+    "operate_ms": 403.75,
+    "held_ms": 0.0
+   },
+   "element": "51",
+   "i_a": 2408.6,
+   "operate_ms": 403.75,
+   "held_ms": 0.0,
+   "timed_ms": 403.75,
+   "curve_ms": 382.9,
+   "sample_to_goose_us_emulated": 36.7,
+   "fault_to_breaker_open_ms": 444.25,
+   "breaker_ops": {
+    "open_own": 1,
+    "close_own": 1,
+    "last_relay": "a"
+   },
+   "checks": [
+    {
+     "check": "the relay tripped and the breaker reclosed",
+     "ok": true
+    },
+    {
+     "check": "tripped by 51 on the curve (timed within 2 % + 30 ms)",
+     "ok": true
+    },
+    {
+     "check": "the breaker opened once and closed once (no double trip)",
+     "ok": true
+    },
+    {
+     "check": "the relay that tripped is the active one afterwards",
+     "ok": true
+    }
+   ],
+   "ok": true
+  },
+  {
+   "run": 11,
+   "kill": true,
+   "active_before": "a",
+   "tripped_by": "b",
+   "events": [
+    "PICKUP",
+    "PICKUP",
+    "PICKUP",
+    "TRIP",
+    "BREAKER_OPEN",
+    "DROPOUT",
+    "DROPOUT",
+    "DROPOUT",
+    "FAULT_CLEARED",
+    "RECORD",
+    "RECLOSE",
+    "BREAKER_CLOSED"
+   ],
+   "last_trip_node": {
+    "element": "51",
+    "phase": "B",
+    "i_a": 2408.7,
+    "t_fault_ns": 175340000000,
+    "t_pickup_ns": 175361000000,
+    "t_trip_ns": 175743750000,
+    "operate_ms": 403.75,
+    "sample_to_goose_us": 32.7,
+    "goose_out_mono_ns": 2296935108756
+   },
+   "trip_source": "events",
+   "trip_event": {
+    "seq": 133,
+    "t_ns": 175743750000,
+    "type": "TRIP",
+    "element": "51",
+    "phase": "B",
+    "i_a": 2408.7,
+    "sample_to_goose_us": 32.7,
+    "t_fault_ns": 175340000000,
+    "operate_ms": 403.75,
+    "held_ms": 0.0
+   },
+   "element": "51",
+   "i_a": 2408.7,
+   "operate_ms": 403.75,
+   "held_ms": 0.0,
+   "timed_ms": 403.75,
+   "curve_ms": 382.9,
+   "sample_to_goose_us_emulated": 32.7,
+   "fault_to_breaker_open_ms": 444.25,
+   "failover": {
+    "pid": 210345,
+    "kill_mono_ns": 2293748712501,
+    "kill_rc": 0,
+    "detect_mono_ns": 2293761145985,
+    "goose_mono_ns": 2293761199131,
+    "kill_to_detect_us": 12433.5,
+    "kill_to_goose_us": 12486.6,
+    "reason": "peer_died"
+   },
+   "breaker_ops": {
+    "open_own": 1,
+    "close_own": 1,
+    "last_relay": "b"
+   },
+   "rejoined": {
+    "role": "standby",
+    "pid": 210983,
+    "old_pid": 210345,
+    "goose_tx": 0,
+    "watching": 1
+   },
+   "checks": [
+    {
+     "check": "the relay tripped and the breaker reclosed",
+     "ok": true
+    },
+    {
+     "check": "tripped by 51 on the curve (timed within 2 % + 30 ms)",
+     "ok": true
+    },
+    {
+     "check": "the standby saw the active relay die (kernel death notice)",
+     "ok": true
+    },
+    {
+     "check": "the standby's first GOOSE left after the kill",
+     "ok": true
+    },
+    {
+     "check": "the breaker opened once and closed once (no double trip)",
+     "ok": true
+    },
+    {
+     "check": "the relay that tripped is the active one afterwards",
+     "ok": true
+    },
+    {
+     "check": "the killed relay was restarted and rejoined as the standby",
+     "ok": true
+    },
+    {
+     "check": "the rejoined standby has sent no GOOSE",
+     "ok": true
+    }
+   ],
+   "ok": true
+  },
+  {
+   "run": 12,
+   "kill": true,
+   "active_before": "b",
+   "tripped_by": "a",
+   "events": [
+    "PICKUP",
+    "PICKUP",
+    "PICKUP",
+    "TRIP",
+    "BREAKER_OPEN",
+    "DROPOUT",
+    "DROPOUT",
+    "DROPOUT",
+    "FAULT_CLEARED",
+    "RECORD",
+    "RECLOSE",
+    "BREAKER_CLOSED"
+   ],
+   "last_trip_node": {
+    "element": "51",
+    "phase": "B",
+    "i_a": 2408.7,
+    "t_fault_ns": 15120000000,
+    "t_pickup_ns": 15141000000,
+    "t_trip_ns": 15523750000,
+    "operate_ms": 403.75,
+    "sample_to_goose_us": 37.3,
+    "goose_out_mono_ns": 2311715114860
+   },
+   "trip_source": "events",
+   "trip_event": {
+    "seq": 12,
+    "t_ns": 15523750000,
+    "type": "TRIP",
+    "element": "51",
+    "phase": "B",
+    "i_a": 2408.7,
+    "sample_to_goose_us": 37.3,
+    "t_fault_ns": 15120000000,
+    "operate_ms": 403.75,
+    "held_ms": 0.0
+   },
+   "element": "51",
+   "i_a": 2408.7,
+   "operate_ms": 403.75,
+   "held_ms": 0.0,
+   "timed_ms": 403.75,
+   "curve_ms": 382.9,
+   "sample_to_goose_us_emulated": 37.3,
+   "fault_to_breaker_open_ms": 444.25,
+   "failover": {
+    "pid": 210356,
+    "kill_mono_ns": 2308539792467,
+    "kill_rc": 0,
+    "detect_mono_ns": 2308558045416,
+    "goose_mono_ns": 2308558109918,
+    "kill_to_detect_us": 18252.9,
+    "kill_to_goose_us": 18317.5,
+    "reason": "peer_died"
+   },
+   "breaker_ops": {
+    "open_own": 1,
+    "close_own": 1,
+    "last_relay": "a"
+   },
+   "rejoined": {
+    "role": "standby",
+    "pid": 211051,
+    "old_pid": 210356,
+    "goose_tx": 0,
+    "watching": 1
+   },
+   "checks": [
+    {
+     "check": "the relay tripped and the breaker reclosed",
+     "ok": true
+    },
+    {
+     "check": "tripped by 51 on the curve (timed within 2 % + 30 ms)",
+     "ok": true
+    },
+    {
+     "check": "the standby saw the active relay die (kernel death notice)",
+     "ok": true
+    },
+    {
+     "check": "the standby's first GOOSE left after the kill",
+     "ok": true
+    },
+    {
+     "check": "the breaker opened once and closed once (no double trip)",
+     "ok": true
+    },
+    {
+     "check": "the relay that tripped is the active one afterwards",
+     "ok": true
+    },
+    {
+     "check": "the killed relay was restarted and rejoined as the standby",
+     "ok": true
+    },
+    {
+     "check": "the rejoined standby has sent no GOOSE",
+     "ok": true
+    }
+   ],
+   "ok": true
+  },
+  {
+   "run": 13,
+   "kill": true,
+   "active_before": "a",
+   "tripped_by": "b",
+   "events": [
+    "PICKUP",
+    "PICKUP",
+    "PICKUP",
+    "TRIP",
+    "BREAKER_OPEN",
+    "DROPOUT",
+    "DROPOUT",
+    "DROPOUT",
+    "FAULT_CLEARED",
+    "RECORD",
+    "RECLOSE",
+    "BREAKER_CLOSED"
+   ],
+   "last_trip_node": {
+    "element": "51",
+    "phase": "B",
+    "i_a": 2408.7,
+    "t_fault_ns": 15220000000,
+    "t_pickup_ns": 15241000000,
+    "t_trip_ns": 15623750000,
+    "operate_ms": 403.75,
+    "sample_to_goose_us": 29.3,
+    "goose_out_mono_ns": 2326815106697
+   },
+   "trip_source": "events",
+   "trip_event": {
+    "seq": 12,
+    "t_ns": 15623750000,
+    "type": "TRIP",
+    "element": "51",
+    "phase": "B",
+    "i_a": 2408.7,
+    "sample_to_goose_us": 29.3,
+    "t_fault_ns": 15220000000,
+    "operate_ms": 403.75,
+    "held_ms": 0.0
+   },
+   "element": "51",
+   "i_a": 2408.7,
+   "operate_ms": 403.75,
+   "held_ms": 0.0,
+   "timed_ms": 403.75,
+   "curve_ms": 382.9,
+   "sample_to_goose_us_emulated": 29.3,
+   "fault_to_breaker_open_ms": 444.25,
+   "failover": {
+    "pid": 210983,
+    "kill_mono_ns": 2323631914110,
+    "kill_rc": 0,
+    "detect_mono_ns": 2323651720740,
+    "goose_mono_ns": 2323651763753,
+    "kill_to_detect_us": 19806.6,
+    "kill_to_goose_us": 19849.6,
+    "reason": "peer_silent"
+   },
+   "breaker_ops": {
+    "open_own": 1,
+    "close_own": 1,
+    "last_relay": "b"
+   },
+   "rejoined": {
+    "role": "standby",
+    "pid": 211119,
+    "old_pid": 210983,
+    "goose_tx": 0,
+    "watching": 1
+   },
+   "checks": [
+    {
+     "check": "the relay tripped and the breaker reclosed",
+     "ok": true
+    },
+    {
+     "check": "tripped by 51 on the curve (timed within 2 % + 30 ms)",
+     "ok": true
+    },
+    {
+     "check": "the standby saw the active relay die (kernel death notice)",
+     "ok": false
+    },
+    {
+     "check": "the standby's first GOOSE left after the kill",
+     "ok": true
+    },
+    {
+     "check": "the breaker opened once and closed once (no double trip)",
+     "ok": true
+    },
+    {
+     "check": "the relay that tripped is the active one afterwards",
+     "ok": true
+    },
+    {
+     "check": "the killed relay was restarted and rejoined as the standby",
+     "ok": true
+    },
+    {
+     "check": "the rejoined standby has sent no GOOSE",
+     "ok": true
+    }
+   ],
+   "ok": false
+  },
+  {
+   "run": 14,
+   "kill": true,
+   "active_before": "b",
+   "tripped_by": "a",
+   "events": [
+    "PICKUP",
+    "PICKUP",
+    "PICKUP",
+    "TRIP",
+    "BREAKER_OPEN",
+    "DROPOUT",
+    "DROPOUT",
+    "DROPOUT",
+    "FAULT_CLEARED",
+    "RECORD",
+    "RECLOSE",
+    "BREAKER_CLOSED"
+   ],
+   "last_trip_node": {
+    "element": "51",
+    "phase": "B",
+    "i_a": 2408.6,
+    "t_fault_ns": 15540000000,
+    "t_pickup_ns": 15561000000,
+    "t_trip_ns": 15943750000,
+    "operate_ms": 403.75,
+    "sample_to_goose_us": 42.0,
+    "goose_out_mono_ns": 2342135119681
+   },
+   "trip_source": "events",
+   "trip_event": {
+    "seq": 12,
+    "t_ns": 15943750000,
+    "type": "TRIP",
+    "element": "51",
+    "phase": "B",
+    "i_a": 2408.6,
+    "sample_to_goose_us": 42.0,
+    "t_fault_ns": 15540000000,
+    "operate_ms": 403.75,
+    "held_ms": 0.0
+   },
+   "element": "51",
+   "i_a": 2408.6,
+   "operate_ms": 403.75,
+   "held_ms": 0.0,
+   "timed_ms": 403.75,
+   "curve_ms": 382.9,
+   "sample_to_goose_us_emulated": 42.0,
+   "fault_to_breaker_open_ms": 444.25,
+   "failover": {
+    "pid": 211051,
+    "kill_mono_ns": 2338957029786,
+    "kill_rc": 0,
+    "detect_mono_ns": 2338976974818,
+    "goose_mono_ns": 2338977022674,
+    "kill_to_detect_us": 19945.0,
+    "kill_to_goose_us": 19992.9,
+    "reason": "peer_silent"
+   },
+   "breaker_ops": {
+    "open_own": 1,
+    "close_own": 1,
+    "last_relay": "a"
+   },
+   "rejoined": {
+    "role": "standby",
+    "pid": 211187,
+    "old_pid": 211051,
+    "goose_tx": 0,
+    "watching": 1
+   },
+   "checks": [
+    {
+     "check": "the relay tripped and the breaker reclosed",
+     "ok": true
+    },
+    {
+     "check": "tripped by 51 on the curve (timed within 2 % + 30 ms)",
+     "ok": true
+    },
+    {
+     "check": "the standby saw the active relay die (kernel death notice)",
+     "ok": false
+    },
+    {
+     "check": "the standby's first GOOSE left after the kill",
+     "ok": true
+    },
+    {
+     "check": "the breaker opened once and closed once (no double trip)",
+     "ok": true
+    },
+    {
+     "check": "the relay that tripped is the active one afterwards",
+     "ok": true
+    },
+    {
+     "check": "the killed relay was restarted and rejoined as the standby",
+     "ok": true
+    },
+    {
+     "check": "the rejoined standby has sent no GOOSE",
+     "ok": true
+    }
+   ],
+   "ok": false
+  },
+  {
+   "run": 15,
+   "kill": true,
+   "active_before": "a",
+   "tripped_by": "b",
+   "events": [
+    "PICKUP",
+    "PICKUP",
+    "PICKUP",
+    "TRIP",
+    "BREAKER_OPEN",
+    "DROPOUT",
+    "DROPOUT",
+    "DROPOUT",
+    "FAULT_CLEARED",
+    "RECORD",
+    "RECLOSE",
+    "BREAKER_CLOSED"
+   ],
+   "last_trip_node": {
+    "element": "51",
+    "phase": "B",
+    "i_a": 2408.7,
+    "t_fault_ns": 15000000000,
+    "t_pickup_ns": 15021000000,
+    "t_trip_ns": 15403750000,
+    "operate_ms": 403.75,
+    "sample_to_goose_us": 31.8,
+    "goose_out_mono_ns": 2356595109223
+   },
+   "trip_source": "events",
+   "trip_event": {
+    "seq": 12,
+    "t_ns": 15403750000,
+    "type": "TRIP",
+    "element": "51",
+    "phase": "B",
+    "i_a": 2408.7,
+    "sample_to_goose_us": 31.8,
+    "t_fault_ns": 15000000000,
+    "operate_ms": 403.75,
+    "held_ms": 0.0
+   },
+   "element": "51",
+   "i_a": 2408.7,
+   "operate_ms": 403.75,
+   "held_ms": 0.0,
+   "timed_ms": 403.75,
+   "curve_ms": 382.9,
+   "sample_to_goose_us_emulated": 31.8,
+   "fault_to_breaker_open_ms": 444.25,
+   "failover": {
+    "pid": 211119,
+    "kill_mono_ns": 2353413478018,
+    "kill_rc": 0,
+    "detect_mono_ns": 2353433046553,
+    "goose_mono_ns": 2353433100747,
+    "kill_to_detect_us": 19568.5,
+    "kill_to_goose_us": 19622.7,
+    "reason": "peer_died"
+   },
+   "breaker_ops": {
+    "open_own": 1,
+    "close_own": 1,
+    "last_relay": "b"
+   },
+   "rejoined": {
+    "role": "standby",
+    "pid": 211245,
+    "old_pid": 211119,
+    "goose_tx": 0,
+    "watching": 1
+   },
+   "checks": [
+    {
+     "check": "the relay tripped and the breaker reclosed",
+     "ok": true
+    },
+    {
+     "check": "tripped by 51 on the curve (timed within 2 % + 30 ms)",
+     "ok": true
+    },
+    {
+     "check": "the standby saw the active relay die (kernel death notice)",
+     "ok": true
+    },
+    {
+     "check": "the standby's first GOOSE left after the kill",
+     "ok": true
+    },
+    {
+     "check": "the breaker opened once and closed once (no double trip)",
+     "ok": true
+    },
+    {
+     "check": "the relay that tripped is the active one afterwards",
+     "ok": true
+    },
+    {
+     "check": "the killed relay was restarted and rejoined as the standby",
+     "ok": true
+    },
+    {
+     "check": "the rejoined standby has sent no GOOSE",
+     "ok": true
+    }
+   ],
+   "ok": true
+  },
+  {
+   "run": 16,
+   "kill": true,
+   "active_before": "b",
+   "tripped_by": "a",
+   "events": [
+    "PICKUP",
+    "PICKUP",
+    "PICKUP",
+    "TRIP",
+    "BREAKER_OPEN",
+    "DROPOUT",
+    "DROPOUT",
+    "DROPOUT",
+    "FAULT_CLEARED",
+    "RECORD",
+    "RECLOSE",
+    "BREAKER_CLOSED"
+   ],
+   "last_trip_node": {
+    "element": "51",
+    "phase": "B",
+    "i_a": 2408.7,
+    "t_fault_ns": 14620000000,
+    "t_pickup_ns": 14641000000,
+    "t_trip_ns": 15023750000,
+    "operate_ms": 403.75,
+    "sample_to_goose_us": 37.4,
+    "goose_out_mono_ns": 2371215115065
+   },
+   "trip_source": "events",
+   "trip_event": {
+    "seq": 12,
+    "t_ns": 15023750000,
+    "type": "TRIP",
+    "element": "51",
+    "phase": "B",
+    "i_a": 2408.7,
+    "sample_to_goose_us": 37.4,
+    "t_fault_ns": 14620000000,
+    "operate_ms": 403.75,
+    "held_ms": 0.0
+   },
+   "element": "51",
+   "i_a": 2408.7,
+   "operate_ms": 403.75,
+   "held_ms": 0.0,
+   "timed_ms": 403.75,
+   "curve_ms": 382.9,
+   "sample_to_goose_us_emulated": 37.4,
+   "fault_to_breaker_open_ms": 444.25,
+   "failover": {
+    "pid": 211187,
+    "kill_mono_ns": 2368037454940,
+    "kill_rc": 0,
+    "detect_mono_ns": 2368056032571,
+    "goose_mono_ns": 2368056094730,
+    "kill_to_detect_us": 18577.6,
+    "kill_to_goose_us": 18639.8,
+    "reason": "peer_died"
+   },
+   "breaker_ops": {
+    "open_own": 1,
+    "close_own": 1,
+    "last_relay": "a"
+   },
+   "rejoined": {
+    "role": "standby",
+    "pid": 211313,
+    "old_pid": 211187,
+    "goose_tx": 0,
+    "watching": 1
+   },
+   "checks": [
+    {
+     "check": "the relay tripped and the breaker reclosed",
+     "ok": true
+    },
+    {
+     "check": "tripped by 51 on the curve (timed within 2 % + 30 ms)",
+     "ok": true
+    },
+    {
+     "check": "the standby saw the active relay die (kernel death notice)",
+     "ok": true
+    },
+    {
+     "check": "the standby's first GOOSE left after the kill",
+     "ok": true
+    },
+    {
+     "check": "the breaker opened once and closed once (no double trip)",
+     "ok": true
+    },
+    {
+     "check": "the relay that tripped is the active one afterwards",
+     "ok": true
+    },
+    {
+     "check": "the killed relay was restarted and rejoined as the standby",
+     "ok": true
+    },
+    {
+     "check": "the rejoined standby has sent no GOOSE",
+     "ok": true
+    }
+   ],
+   "ok": true
+  },
+  {
+   "run": 17,
+   "kill": true,
+   "active_before": "a",
+   "tripped_by": "b",
+   "events": [
+    "PICKUP",
+    "PICKUP",
+    "PICKUP",
+    "TRIP",
+    "BREAKER_OPEN",
+    "DROPOUT",
+    "DROPOUT",
+    "DROPOUT",
+    "FAULT_CLEARED",
+    "RECORD",
+    "RECLOSE",
+    "BREAKER_CLOSED"
+   ],
+   "last_trip_node": {
+    "element": "51",
+    "phase": "B",
+    "i_a": 2408.6,
+    "t_fault_ns": 14460000000,
+    "t_pickup_ns": 14481000000,
+    "t_trip_ns": 14863750000,
+    "operate_ms": 403.75,
+    "sample_to_goose_us": 33.4,
+    "goose_out_mono_ns": 2386055111400
+   },
+   "trip_source": "events",
+   "trip_event": {
+    "seq": 12,
+    "t_ns": 14863750000,
+    "type": "TRIP",
+    "element": "51",
+    "phase": "B",
+    "i_a": 2408.6,
+    "sample_to_goose_us": 33.4,
+    "t_fault_ns": 14460000000,
+    "operate_ms": 403.75,
+    "held_ms": 0.0
+   },
+   "element": "51",
+   "i_a": 2408.6,
+   "operate_ms": 403.75,
+   "held_ms": 0.0,
+   "timed_ms": 403.75,
+   "curve_ms": 382.9,
+   "sample_to_goose_us_emulated": 33.4,
+   "fault_to_breaker_open_ms": 444.25,
+   "failover": {
+    "pid": 211245,
+    "kill_mono_ns": 2382876584772,
+    "kill_rc": 0,
+    "detect_mono_ns": 2382896043011,
+    "goose_mono_ns": 2382896101190,
+    "kill_to_detect_us": 19458.2,
+    "kill_to_goose_us": 19516.4,
+    "reason": "peer_died"
+   },
+   "breaker_ops": {
+    "open_own": 1,
+    "close_own": 1,
+    "last_relay": "b"
+   },
+   "rejoined": {
+    "role": "standby",
+    "pid": 211376,
+    "old_pid": 211245,
+    "goose_tx": 0,
+    "watching": 1
+   },
+   "checks": [
+    {
+     "check": "the relay tripped and the breaker reclosed",
+     "ok": true
+    },
+    {
+     "check": "tripped by 51 on the curve (timed within 2 % + 30 ms)",
+     "ok": true
+    },
+    {
+     "check": "the standby saw the active relay die (kernel death notice)",
+     "ok": true
+    },
+    {
+     "check": "the standby's first GOOSE left after the kill",
+     "ok": true
+    },
+    {
+     "check": "the breaker opened once and closed once (no double trip)",
+     "ok": true
+    },
+    {
+     "check": "the relay that tripped is the active one afterwards",
+     "ok": true
+    },
+    {
+     "check": "the killed relay was restarted and rejoined as the standby",
+     "ok": true
+    },
+    {
+     "check": "the rejoined standby has sent no GOOSE",
+     "ok": true
+    }
+   ],
+   "ok": true
+  },
+  {
+   "run": 18,
+   "kill": true,
+   "active_before": "b",
+   "tripped_by": "a",
+   "events": [
+    "PICKUP",
+    "PICKUP",
+    "PICKUP",
+    "TRIP",
+    "BREAKER_OPEN",
+    "DROPOUT",
+    "DROPOUT",
+    "DROPOUT",
+    "FAULT_CLEARED",
+    "RECORD",
+    "RECLOSE",
+    "BREAKER_CLOSED"
+   ],
+   "last_trip_node": {
+    "element": "51",
+    "phase": "B",
+    "i_a": 2408.7,
+    "t_fault_ns": 14700000000,
+    "t_pickup_ns": 14721000000,
+    "t_trip_ns": 15103750000,
+    "operate_ms": 403.75,
+    "sample_to_goose_us": 39.4,
+    "goose_out_mono_ns": 2400295115560
+   },
+   "trip_source": "events",
+   "trip_event": {
+    "seq": 12,
+    "t_ns": 15103750000,
+    "type": "TRIP",
+    "element": "51",
+    "phase": "B",
+    "i_a": 2408.7,
+    "sample_to_goose_us": 39.4,
+    "t_fault_ns": 14700000000,
+    "operate_ms": 403.75,
+    "held_ms": 0.0
+   },
+   "element": "51",
+   "i_a": 2408.7,
+   "operate_ms": 403.75,
+   "held_ms": 0.0,
+   "timed_ms": 403.75,
+   "curve_ms": 382.9,
+   "sample_to_goose_us_emulated": 39.4,
+   "fault_to_breaker_open_ms": 444.25,
+   "failover": {
+    "pid": 211313,
+    "kill_mono_ns": 2397116365215,
+    "kill_rc": 0,
+    "detect_mono_ns": 2397135969806,
+    "goose_mono_ns": 2397136025854,
+    "kill_to_detect_us": 19604.6,
+    "kill_to_goose_us": 19660.6,
+    "reason": "peer_silent"
+   },
+   "breaker_ops": {
+    "open_own": 1,
+    "close_own": 1,
+    "last_relay": "a"
+   },
+   "rejoined": {
+    "role": "standby",
+    "pid": 211439,
+    "old_pid": 211313,
+    "goose_tx": 0,
+    "watching": 1
+   },
+   "checks": [
+    {
+     "check": "the relay tripped and the breaker reclosed",
+     "ok": true
+    },
+    {
+     "check": "tripped by 51 on the curve (timed within 2 % + 30 ms)",
+     "ok": true
+    },
+    {
+     "check": "the standby saw the active relay die (kernel death notice)",
+     "ok": false
+    },
+    {
+     "check": "the standby's first GOOSE left after the kill",
+     "ok": true
+    },
+    {
+     "check": "the breaker opened once and closed once (no double trip)",
+     "ok": true
+    },
+    {
+     "check": "the relay that tripped is the active one afterwards",
+     "ok": true
+    },
+    {
+     "check": "the killed relay was restarted and rejoined as the standby",
+     "ok": true
+    },
+    {
+     "check": "the rejoined standby has sent no GOOSE",
+     "ok": true
+    }
+   ],
+   "ok": false
+  },
+  {
+   "run": 19,
+   "kill": true,
+   "active_before": "a",
+   "tripped_by": "b",
+   "events": [
+    "PICKUP",
+    "PICKUP",
+    "PICKUP",
+    "TRIP",
+    "BREAKER_OPEN",
+    "DROPOUT",
+    "DROPOUT",
+    "DROPOUT",
+    "FAULT_CLEARED",
+    "RECORD",
+    "RECLOSE",
+    "BREAKER_CLOSED"
+   ],
+   "last_trip_node": {
+    "element": "51",
+    "phase": "B",
+    "i_a": 2408.7,
+    "t_fault_ns": 14560000000,
+    "t_pickup_ns": 14581000000,
+    "t_trip_ns": 14963750000,
+    "operate_ms": 403.75,
+    "sample_to_goose_us": 27.5,
+    "goose_out_mono_ns": 2415155101622
+   },
+   "trip_source": "events",
+   "trip_event": {
+    "seq": 12,
+    "t_ns": 14963750000,
+    "type": "TRIP",
+    "element": "51",
+    "phase": "B",
+    "i_a": 2408.7,
+    "sample_to_goose_us": 27.5,
+    "t_fault_ns": 14560000000,
+    "operate_ms": 403.75,
+    "held_ms": 0.0
+   },
+   "element": "51",
+   "i_a": 2408.7,
+   "operate_ms": 403.75,
+   "held_ms": 0.0,
+   "timed_ms": 403.75,
+   "curve_ms": 382.9,
+   "sample_to_goose_us_emulated": 27.5,
+   "fault_to_breaker_open_ms": 444.25,
+   "failover": {
+    "pid": 211376,
+    "kill_mono_ns": 2411973649537,
+    "kill_rc": 0,
+    "detect_mono_ns": 2411993986782,
+    "goose_mono_ns": 2411994037045,
+    "kill_to_detect_us": 20337.2,
+    "kill_to_goose_us": 20387.5,
+    "reason": "peer_silent"
+   },
+   "breaker_ops": {
+    "open_own": 1,
+    "close_own": 1,
+    "last_relay": "b"
+   },
+   "rejoined": {
+    "role": "standby",
+    "pid": 211504,
+    "old_pid": 211376,
+    "goose_tx": 0,
+    "watching": 1
+   },
+   "checks": [
+    {
+     "check": "the relay tripped and the breaker reclosed",
+     "ok": true
+    },
+    {
+     "check": "tripped by 51 on the curve (timed within 2 % + 30 ms)",
+     "ok": true
+    },
+    {
+     "check": "the standby saw the active relay die (kernel death notice)",
+     "ok": false
+    },
+    {
+     "check": "the standby's first GOOSE left after the kill",
+     "ok": true
+    },
+    {
+     "check": "the breaker opened once and closed once (no double trip)",
+     "ok": true
+    },
+    {
+     "check": "the relay that tripped is the active one afterwards",
+     "ok": true
+    },
+    {
+     "check": "the killed relay was restarted and rejoined as the standby",
+     "ok": true
+    },
+    {
+     "check": "the rejoined standby has sent no GOOSE",
+     "ok": true
+    }
+   ],
+   "ok": false
+  },
+  {
+   "run": 20,
+   "kill": true,
+   "active_before": "b",
+   "tripped_by": "a",
+   "events": [
+    "PICKUP",
+    "PICKUP",
+    "PICKUP",
+    "TRIP",
+    "BREAKER_OPEN",
+    "DROPOUT",
+    "DROPOUT",
+    "DROPOUT",
+    "FAULT_CLEARED",
+    "RECORD",
+    "RECLOSE",
+    "BREAKER_CLOSED"
+   ],
+   "last_trip_node": {
+    "element": "51",
+    "phase": "B",
+    "i_a": 2408.7,
+    "t_fault_ns": 15780000000,
+    "t_pickup_ns": 15801000000,
+    "t_trip_ns": 16183750000,
+    "operate_ms": 403.75,
+    "sample_to_goose_us": 41.9,
+    "goose_out_mono_ns": 2430375117008
+   },
+   "trip_source": "events",
+   "trip_event": {
+    "seq": 12,
+    "t_ns": 16183750000,
+    "type": "TRIP",
+    "element": "51",
+    "phase": "B",
+    "i_a": 2408.7,
+    "sample_to_goose_us": 41.9,
+    "t_fault_ns": 15780000000,
+    "operate_ms": 403.75,
+    "held_ms": 0.0
+   },
+   "element": "51",
+   "i_a": 2408.7,
+   "operate_ms": 403.75,
+   "held_ms": 0.0,
+   "timed_ms": 403.75,
+   "curve_ms": 382.9,
+   "sample_to_goose_us_emulated": 41.9,
+   "fault_to_breaker_open_ms": 444.25,
+   "failover": {
+    "pid": 211439,
+    "kill_mono_ns": 2427204660584,
+    "kill_rc": 0,
+    "detect_mono_ns": 2427223040911,
+    "goose_mono_ns": 2427223105219,
+    "kill_to_detect_us": 18380.3,
+    "kill_to_goose_us": 18444.6,
+    "reason": "peer_died"
+   },
+   "breaker_ops": {
+    "open_own": 1,
+    "close_own": 1,
+    "last_relay": "a"
+   },
+   "rejoined": {
+    "role": "standby",
+    "pid": 211572,
+    "old_pid": 211439,
+    "goose_tx": 0,
+    "watching": 1
+   },
+   "checks": [
+    {
+     "check": "the relay tripped and the breaker reclosed",
+     "ok": true
+    },
+    {
+     "check": "tripped by 51 on the curve (timed within 2 % + 30 ms)",
+     "ok": true
+    },
+    {
+     "check": "the standby saw the active relay die (kernel death notice)",
+     "ok": true
+    },
+    {
+     "check": "the standby's first GOOSE left after the kill",
+     "ok": true
+    },
+    {
+     "check": "the breaker opened once and closed once (no double trip)",
+     "ok": true
+    },
+    {
+     "check": "the relay that tripped is the active one afterwards",
+     "ok": true
+    },
+    {
+     "check": "the killed relay was restarted and rejoined as the standby",
+     "ok": true
+    },
+    {
+     "check": "the rejoined standby has sent no GOOSE",
+     "ok": true
+    }
+   ],
+   "ok": true
+  }
+ ],
+ "redundancy_start": {
+  "a": {
+   "instance": "a",
+   "role": "active",
+   "prefer_active": 1,
+   "peer": "b",
+   "peer_pid": -1,
+   "watching": 0,
+   "death_notice": 1,
+   "hb_every": 4,
+   "hb_miss": 8,
+   "hb_ms": 20,
+   "lag_max": 0,
+   "hb_tx": 22844,
+   "hb_rx": 0,
+   "takeovers": 1,
+   "stepdowns": 0,
+   "last_takeover": {
+    "reason": "no_active_peer",
+    "death_source": "none",
+    "detect_mono_ns": 2118385005724,
+    "goose_mono_ns": 2118385044818,
+    "detect_to_goose_us": 39.1,
+    "trip": 0,
+    "age_ms": 22948.4
+   }
+  },
+  "b": {
+   "instance": "b",
+   "role": "standby",
+   "prefer_active": 0,
+   "peer": "a",
+   "peer_pid": 210345,
+   "watching": 1,
+   "death_notice": 1,
+   "hb_every": 4,
+   "hb_miss": 8,
+   "hb_ms": 20,
+   "lag_max": 4,
+   "hb_tx": 0,
+   "hb_rx": 22845,
+   "takeovers": 0,
+   "stepdowns": 0,
+   "last_takeover": null
+  }
+ },
+ "redundancy_end": {
+  "a": {
+   "instance": "a",
+   "role": "active",
+   "prefer_active": 1,
+   "peer": "b",
+   "peer_pid": 211439,
+   "watching": 0,
+   "death_notice": 1,
+   "hb_every": 4,
+   "hb_miss": 8,
+   "hb_ms": 20,
+   "lag_max": 75,
+   "hb_tx": 7339,
+   "hb_rx": 14992,
+   "takeovers": 1,
+   "stepdowns": 0,
+   "last_takeover": {
+    "reason": "peer_died",
+    "death_source": "socket",
+    "detect_mono_ns": 2427223040911,
+    "goose_mono_ns": 2427223105219,
+    "detect_to_goose_us": 64.3,
+    "trip": 0,
+    "age_ms": 7559.5
+   }
+  },
+  "b": {
+   "instance": "b",
+   "role": "standby",
+   "prefer_active": 0,
+   "peer": "a",
+   "peer_pid": 211504,
+   "watching": 1,
+   "death_notice": 1,
+   "hb_every": 4,
+   "hb_miss": 8,
+   "hb_ms": 20,
+   "lag_max": 4,
+   "hb_tx": 0,
+   "hb_rx": 7340,
+   "takeovers": 0,
+   "stepdowns": 0,
+   "last_takeover": null
+  }
+ },
+ "breaker_end": {
+  "ops": {
+   "open_own": 20,
+   "close_own": 20,
+   "open_upstream": 0,
+   "close_upstream": 0,
+   "failed": 0
+  },
+  "relay_goose": {
+   "valid": 1,
+   "rx": 621,
+   "st_num": 6,
+   "age_ms": 734.3,
+   "trip": 0,
+   "close": 0,
+   "bf_trip": 0,
+   "element": 0,
+   "lockout": 0
+  },
+  "relay_goose_b": {
+   "valid": 0,
+   "rx": 223,
+   "st_num": 6,
+   "age_ms": 7954.3,
+   "trip": 0,
+   "close": 0,
+   "bf_trip": 0,
+   "element": 0,
+   "lockout": 0
+  },
+  "auth": {
+   "enabled": 1,
+   "key_id": 1,
+   "mac": "HMAC-SHA256-128",
+   "window_ms": 2000,
+   "signed": 656,
+   "sign_us": {
+    "p50": 5,
+    "p99": 6,
+    "max": 6.0,
+    "mean": 4.69,
+    "n": 656
+   },
+   "checked": 844,
+   "accepted": 844,
+   "refused": {
+    "no_mac": 0,
+    "bad_mac": 0,
+    "replay": 0,
+    "stale": 0,
+    "bad_key": 0
+   },
+   "verify_us": {
+    "p50": 6,
+    "p99": 18,
+    "max": 26.2,
+    "mean": 6.27,
+    "n": 844
+   },
+   "last_refused": null
+  }
+ }
+}

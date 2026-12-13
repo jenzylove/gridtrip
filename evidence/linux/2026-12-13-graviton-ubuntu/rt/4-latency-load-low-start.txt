@@ -1,0 +1,16 @@
+ 157893  157893  RR     10   0 gt-plant        ./gt-plant -i ens5
+ 157893  157895  TS      -   1 slog            ./gt-plant -i ens5
+ 157893  157896  FF     62   1 brk-server      ./gt-plant -i ens5
+ 157893  157897  FF     60   2 sample          ./gt-plant -i ens5
+ 157898  157898  RR     10   1 gt-relay        ./gt-relay -i ens5
+ 157898  157900  TS      -   3 slog            ./gt-relay -i ens5
+ 157898  157901  FF     61   0 goose-retx      ./gt-relay -i ens5
+ 157898  157902  FF     10   0 comtrade        ./gt-relay -i ens5
+ 157898  157903  FF     62   0 goose-rx        ./gt-relay -i ens5
+ 157898  157904  FF     63   3 sv              ./gt-relay -i ens5
+ 157905  157905  RR     10   1 gt-breaker      ./gt-breaker -i ens5
+ 157905  157907  TS      -   2 slog            ./gt-breaker -i ens5
+ 157905  157908  FF     61   0 plant-mon       ./gt-breaker -i ens5
+ 157905  157909  FF     62   1 goose-rx        ./gt-breaker -i ens5
+ 157905  157910  FF     60   1 goose-retx      ./gt-breaker -i ens5
+started

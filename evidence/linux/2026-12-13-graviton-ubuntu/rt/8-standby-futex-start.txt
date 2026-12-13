@@ -1,0 +1,34 @@
+ 213086  213086  RR     10   0 gt-plant        ./gt-plant -i ens5
+ 213086  213088  TS      -   0 slog            ./gt-plant -i ens5
+ 213086  213089  FF     62   0 brk-server      ./gt-plant -i ens5
+ 213086  213090  FF     60   2 sample          ./gt-plant -i ens5
+ 213091  213091  TS      -   0 gt-keep         ./gt-keep -d 200 -- ./gt-relay -i ens5 -R primary -K /data/gridtrip/keys/goose.key
+ 213093  213093  RR     10   0 gt-relay        ./gt-relay -i ens5 -R primary -K /data/gridtrip/keys/goose.key
+ 213093  213094  TS      -   1 slog            ./gt-relay -i ens5 -R primary -K /data/gridtrip/keys/goose.key
+ 213093  213095  FF     61   0 goose-retx      ./gt-relay -i ens5 -R primary -K /data/gridtrip/keys/goose.key
+ 213093  213096  FF     62   1 peer-alive      ./gt-relay -i ens5 -R primary -K /data/gridtrip/keys/goose.key
+ 213093  213097  FF     62   1 peer-futex      ./gt-relay -i ens5 -R primary -K /data/gridtrip/keys/goose.key
+ 213093  213098  FF     62   1 peer-srv        ./gt-relay -i ens5 -R primary -K /data/gridtrip/keys/goose.key
+ 213093  213099  FF     62   1 peer-hb         ./gt-relay -i ens5 -R primary -K /data/gridtrip/keys/goose.key
+ 213093  213100  FF     62   1 peer-watch      ./gt-relay -i ens5 -R primary -K /data/gridtrip/keys/goose.key
+ 213093  213101  FF     10   1 comtrade        ./gt-relay -i ens5 -R primary -K /data/gridtrip/keys/goose.key
+ 213093  213102  FF     62   1 goose-rx        ./gt-relay -i ens5 -R primary -K /data/gridtrip/keys/goose.key
+ 213093  213103  FF     63   3 sv              ./gt-relay -i ens5 -R primary -K /data/gridtrip/keys/goose.key
+ 213104  213104  TS      -   2 gt-keep         ./gt-keep -d 200 -- ./gt-relay -i ens5 -R standby -c 1 -K /data/gridtrip/keys/goose.key
+ 213106  213106  RR     10   0 gt-relay        ./gt-relay -i ens5 -R standby -c 1 -K /data/gridtrip/keys/goose.key
+ 213106  213107  TS      -   1 slog            ./gt-relay -i ens5 -R standby -c 1 -K /data/gridtrip/keys/goose.key
+ 213106  213108  FF     61   0 goose-retx      ./gt-relay -i ens5 -R standby -c 1 -K /data/gridtrip/keys/goose.key
+ 213106  213109  FF     62   0 peer-alive      ./gt-relay -i ens5 -R standby -c 1 -K /data/gridtrip/keys/goose.key
+ 213106  213110  FF     62   0 peer-futex      ./gt-relay -i ens5 -R standby -c 1 -K /data/gridtrip/keys/goose.key
+ 213106  213111  FF     62   0 peer-srv        ./gt-relay -i ens5 -R standby -c 1 -K /data/gridtrip/keys/goose.key
+ 213106  213112  FF     62   0 peer-hb         ./gt-relay -i ens5 -R standby -c 1 -K /data/gridtrip/keys/goose.key
+ 213106  213113  FF     62   0 peer-watch      ./gt-relay -i ens5 -R standby -c 1 -K /data/gridtrip/keys/goose.key
+ 213106  213114  FF     10   0 comtrade        ./gt-relay -i ens5 -R standby -c 1 -K /data/gridtrip/keys/goose.key
+ 213106  213115  FF     62   1 goose-rx        ./gt-relay -i ens5 -R standby -c 1 -K /data/gridtrip/keys/goose.key
+ 213106  213116  FF     63   1 sv              ./gt-relay -i ens5 -R standby -c 1 -K /data/gridtrip/keys/goose.key
+ 213117  213117  RR     10   0 gt-breaker      ./gt-breaker -i ens5 -K /data/gridtrip/keys/goose.key
+ 213117  213119  TS      -   1 slog            ./gt-breaker -i ens5 -K /data/gridtrip/keys/goose.key
+ 213117  213120  FF     61   0 plant-mon       ./gt-breaker -i ens5 -K /data/gridtrip/keys/goose.key
+ 213117  213121  FF     62   0 goose-rx        ./gt-breaker -i ens5 -K /data/gridtrip/keys/goose.key
+ 213117  213122  FF     60   1 goose-retx      ./gt-breaker -i ens5 -K /data/gridtrip/keys/goose.key
+started
