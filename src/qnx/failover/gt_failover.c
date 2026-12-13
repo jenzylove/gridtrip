@@ -1,7 +1,11 @@
 /*
  * gt-failover: kills a relay with SIGKILL and times the standby's takeover.
  *
- *   gt-failover [-F plant_command] [-d delay_ms] [-w node] <pid>
+ *   gt-failover [-F plant_command] [-d delay_ms] [-w node] [-s] <pid>
+ *
+ * -s sends SIGSTOP instead of SIGKILL: the relay is frozen, alive but hung
+ * (the kernel notice does not report it; only the heartbeat hang check can).
+ * The output then has "signal":"STOP"; the kill_ fields are the stop time.
  *
  * With -F, first writes plant_command (for example a fault) to
  * /dev/gridtrip/plant, so the kill lands at the fault's inception, and adds
@@ -55,15 +59,16 @@ static int64_t jint(const char *from, const char *key)
 
 int main(int argc, char **argv)
 {
-    int delay_ms = 0, c;
+    int delay_ms = 0, c, sig = SIGKILL;
     const char *node = NULL, *plant_cmd = NULL;
-    while ((c = getopt(argc, argv, "d:w:F:")) != -1) {
+    while ((c = getopt(argc, argv, "d:w:F:s")) != -1) {
         if (c == 'd') delay_ms = atoi(optarg);
         else if (c == 'w') node = optarg;
         else if (c == 'F') plant_cmd = optarg;
-        else { fprintf(stderr, "usage: gt-failover [-F plant_command] [-d delay_ms] [-w node] <pid>\n"); return 2; }
+        else if (c == 's') sig = SIGSTOP;
+        else { fprintf(stderr, "usage: gt-failover [-F plant_command] [-d delay_ms] [-w node] [-s] <pid>\n"); return 2; }
     }
-    if (optind >= argc) { fprintf(stderr, "usage: gt-failover [-F plant_command] [-d delay_ms] [-w node] <pid>\n"); return 2; }
+    if (optind >= argc) { fprintf(stderr, "usage: gt-failover [-F plant_command] [-d delay_ms] [-w node] [-s] <pid>\n"); return 2; }
     pid_t pid = (pid_t)atoi(argv[optind]);
     int64_t t_fault = -1, t_fault_done = -1;
     if (plant_cmd) {
@@ -81,9 +86,9 @@ int main(int argc, char **argv)
     }
     if (delay_ms > 0) usleep((useconds_t)delay_ms * 1000);
     int64_t t_kill = mono_ns();
-    int rc = kill(pid, SIGKILL);
+    int rc = kill(pid, sig);
     int err = errno;
-    printf("{\"pid\":%d,\"kill_mono_ns\":%" PRId64 ",\"kill_rc\":%d", (int)pid, t_kill, rc == 0 ? 0 : err);
+    printf("{\"pid\":%d,\"signal\":\"%s\",\"kill_mono_ns\":%" PRId64 ",\"kill_rc\":%d", (int)pid, sig == SIGSTOP ? "STOP" : "KILL", t_kill, rc == 0 ? 0 : err);
     if (plant_cmd) printf(",\"fault_mono_ns\":%" PRId64 ",\"fault_written_mono_ns\":%" PRId64 ",\"fault_written_to_kill_us\":%.1f",
                           t_fault, t_fault_done, (t_kill - t_fault_done) / 1000.0);
     if (rc == 0 && node) {
