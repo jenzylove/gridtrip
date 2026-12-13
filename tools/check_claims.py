@@ -631,7 +631,9 @@ def c_hw_scenarios():
              float(sum(1 for r in runs if r["operate_ms"] == want and r["held_ms"] == 0))),
             ("51 runs", claimed(README, r"\*\*[\d.]+ ms in \d+ of (\d+), no holds"), float(len(runs))),
             ("samples lost", 0.0, float(sv["lost"])), ("holds", 0.0, float(sv["holds"])),
-            ("samples received", rx(row, r"0 lost of ([\d,]+)"), float(sv["frames"])),
+            ("samples received", rx(row, r"0 lost of the ([\d,]+)"), float(sv["frames"])),
+            ("samples the relay counted (0 samples row)", rx(row3, r"The relay counted ([\d,]+)"), float(sv["frames"])),
+            ("plant samples sent (0 samples row)", rx(row3, r"it sent ([\d,]+)"), float(pl["samples"])),
             ("scenarios passed", rx(row2, r"\*\*(\d+) of"), float(d["summary"]["pass"])),
             ("scenarios", rx(row2, r"\*\*\d+ of (\d+)"), float(d["summary"]["total"])),
             ("instant, temporary fault ms", rx(row2, r"Instant trips at ([\d.]+) ms"), trip("temporary_3ph_reclose", "TRIP", "50")),
@@ -906,10 +908,12 @@ def c_hw_landing():
     t = float(m.group(1))
     out += [("band: timed runs at that time with no hold", float(m.group(2)), float(sum(1 for r in runs if r["operate_ms"] == t and r["held_ms"] == 0))),
             ("band: timed runs", float(m.group(3)), float(len(runs)))]
-    m = need(r"<b>0 lost</b><span>Samples skipped or lost: (\d+) of ([\d,]+)\.")
+    m = need(r"<b>0 lost</b><span>The plant sent ([\d,]+) samples and skipped (\d+)\. The relay, started after it, counted ([\d,]+) and lost (\d+)\.")
     pl, sv = sc["end_state"]["plant_timing_emulated"], sc["end_state"]["relay_sv"]
-    out += [("band: samples skipped or lost", float(m.group(1)), float(pl["skipped"] + sv["lost"])),
-            ("band: samples sent", float(m.group(2).replace(",", "")), float(pl["samples"]))]
+    out += [("band: samples sent", float(m.group(1).replace(",", "")), float(pl["samples"])),
+            ("band: plant skipped", float(m.group(2)), float(pl["skipped"])),
+            ("band: samples the relay counted", float(m.group(3).replace(",", "")), float(sv["frames"])),
+            ("band: relay lost", float(m.group(4)), float(sv["lost"]))]
     # FAQ
     m = need(r"The timed trip lands at ([\d.]+) ms under QEMU and on Graviton3 alike.*?On Graviton3 the whole signed path from sample to breaker took ([\d.]+) µs median\. The kernel told the standby a relay died in ([\d.]+) ms")
     out += [("FAQ: timed trip on Graviton3 ms, every run", float(m.group(1)), float(runs[0]["operate_ms"]) if len({r["operate_ms"] for r in runs}) == 1 else -1.0),
