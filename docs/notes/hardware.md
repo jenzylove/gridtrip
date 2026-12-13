@@ -44,7 +44,7 @@ Not run here: the security policy attack runs (no secure boot on this image), th
 
 ## Run log
 
-Times are UTC on 13 December 2026. The step log written by the run scripts: [runlog.txt](../../evidence/hw/2026-12-14-graviton/runlog.txt). Field names in the JSON that end in `_emulated` come from the shared runners; in these files `timing_note` says "Measured on hardware", and the numbers are hardware numbers.
+Times are UTC on 13 December 2026. The step log written by the run scripts: [runlog.txt](../../evidence/hw/2026-12-14-graviton/runlog.txt). The folder is named 2026-12-14 by mistake: every run in it was on 13 December 2026 UTC. runlog.txt starts at run 3a, 11:05:33 UTC, and ends with run 7b, 13:23:53 UTC; before it, the scenario set's JSON says it was generated at 11:05 UTC that day, and the plant spike was committed at 10:59 UTC that day. The name is kept so links keep working. Field names in the JSON that end in `_emulated` come from the shared runners; in these files `timing_note` says "Measured on hardware", and the numbers are hardware numbers.
 
 | Run | Started | Result | Evidence |
 |---|---|---|---|
