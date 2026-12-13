@@ -172,6 +172,7 @@
         </g>
         <text x="500" y="296" class="sub hint" text-anchor="middle" id="mimicHint"></text>
       </svg>
+      <div class="fclock" id="fclock" hidden><b id="fclockV">0</b><span id="fclockL">ms since the fault</span></div>
       <p class="cur-line" id="curLine" hidden><b>CT1</b> <i class="pa">A</i> <span id="m-c1A"></span> <i class="pb">B</i> <span id="m-c1B"></span> <i class="pc">C</i> <span id="m-c1C"></span><br><b>CT2</b> <i class="pa">A</i> <span id="m-c2A"></span> <i class="pb">B</i> <span id="m-c2B"></span> <i class="pc">C</i> <span id="m-c2C"></span></p>
       <div class="rp-trace" id="rpTraceBox" hidden><canvas id="rpTrace"></canvas><span class="rp-trace-l">CT currents, from the record</span></div>
       <div class="replay" id="replay" hidden>
@@ -187,6 +188,7 @@
 
     <!-- relay faceplate as one slim strip -->
     <section class="strip" id="strip" aria-label="Relay indicators">
+      <button type="button" class="details-btn" id="stripToggle" hidden>Relay details</button>
       <div class="grp">
         <span class="gl">Pickup</span>
         <span class="dots"><i class="led amber" data-led="pu0"></i><i class="led amber" data-led="pu1"></i><i class="led amber" data-led="pu2"></i></span>
@@ -226,13 +228,30 @@
         <span class="auth-txt" id="authTxt">Forged trips refused: 0</span>
       </div>
       <p class="strip-note" id="stripNote" hidden></p>
+      <p class="strip-gloss">50 instant trip, 51 timed trip, 50BF breaker failure backup, 79 auto reclose (tries power again). R1 and R2 are the relays, Q0, Q1 and Q2 the breakers.</p>
       <button class="reset" id="resetBtn" type="button"><span class="reset-cap"></span><span class="reset-text">Reset lockout</span></button>
     </section>
 
     <!-- fault bench -->
-    <section class="bench runsel" id="runSel" aria-label="Recorded runs" hidden>
-      <h2 class="zlabel"><span>Recorded runs</span><span class="dim">played back from QNX</span></h2>
-      <ol class="runs" id="runList"></ol>
+    <section class="bench runsel" id="runSel" aria-label="Tests" hidden>
+      <div class="test" id="testCard">
+        <p class="test-k">Test</p>
+        <h2 class="test-name" id="testName"></h2>
+        <p class="test-expect" id="testExpect"></p>
+        <p class="check-k">What should happen</p>
+        <ol class="checks" id="checkList"></ol>
+        <button type="button" class="big-btn play-btn" id="playBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg><span>Play</span></button>
+        <p class="test-watch" id="testWatch"></p>
+        <div class="verdict" id="verdict" hidden>
+          <p class="verdict-txt" id="verdictTxt"></p>
+          <p class="verdict-links"><a id="lnkSession" target="_blank" rel="noopener">Recorded data of this run</a><a id="lnkEvidence" target="_blank" rel="noopener">Evidence file</a></p>
+          <button type="button" class="rp-btn" id="playAgain"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Play again</button>
+        </div>
+      </div>
+      <div class="others">
+        <button type="button" class="rp-btn" id="otherTests">Pick another test</button>
+        <ol class="runs" id="runList" hidden></ol>
+      </div>
       <p class="run-step" id="runStep" role="status"></p>
       <p class="run-note">These runs were recorded live on QNX 8.0. Run GridTrip on QNX to apply your own faults.</p>
     </section>
@@ -303,8 +322,13 @@
       <button type="button" class="rp-btn" id="storyReplay" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Replay</button>
       <p class="story" id="story">Nothing has happened yet. Apply a fault and the relay's record, its time on the curve and every event land here.</p>
     </div>
-    <div class="hap-body" id="hapBody" hidden>
-      <div class="pane scope">
+    <div class="hap-tabs" id="hapTabs" role="tablist" hidden>
+      <button type="button" role="tab" data-pane="scope" class="on">What the relay saw</button>
+      <button type="button" role="tab" data-pane="curve">How fast, against the curve</button>
+      <button type="button" role="tab" data-pane="events">Every event</button>
+    </div>
+    <div class="hap-body tabbed" id="hapBody" hidden>
+      <div class="pane scope on">
         <div class="pane-h"><span class="pl"><b>1</b> What the relay saw</span>
           <label class="recsel"><span class="sr">Record</span><select id="recSelect"><option value="">No records yet</option></select></label></div>
         <div class="canvas-wrap"><canvas id="wave"></canvas><canvas id="waveHead" class="overlay"></canvas><p class="empty" id="waveEmpty">The record of this fault is being written.</p></div>
@@ -339,6 +363,15 @@
   </div>
 </aside>
 <div class="scrim" id="scrim" hidden></div>
+<div class="intro" id="intro" hidden role="dialog" aria-label="Welcome">
+  <div class="intro-box">
+    <p class="intro-l">This is a protection relay running on QNX.</p>
+    <p class="intro-l">Pick a test. Press Play.</p>
+    <p class="intro-l">Watch the checklist.</p>
+    <button type="button" class="big-btn play-btn" id="introStart">Start with the recommended test</button>
+    <button type="button" class="rp-btn intro-pick" id="introPick">Pick another test</button>
+  </div>
+</div>
 <div class="picker" id="pbPicker" hidden role="dialog" aria-label="Recorded runs">
   <div class="picker-box">
     <div class="picker-head">

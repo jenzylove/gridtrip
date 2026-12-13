@@ -402,6 +402,7 @@
   let tripSince = 0, trip2Since = 0;
   const tripSince2 = () => trip2Since ? Date.now() - trip2Since : 0;
   function renderStatus() {
+    if (PB.on && PB.s && !PB.started) { paintStatus('Ready. Press Play to start the test.', T.run ? T.run.expect || '' : '', 'green', false, false); return; }
     const R = relayNode();
     const P = partUp('plant') && S.plant ? S.plant : null;
     if (R && R.trip) { if (!tripSince) tripSince = Date.now(); } else tripSince = 0;
@@ -550,9 +551,11 @@
   function renderHappened() {
     const R = relayNode();
     const show = seqs.some((s) => hasTrip(s)) || (!PB.on && R && num(R.trips) > 0) || trips.length > 0;
+    if (PB.on) $('happened').hidden = !PB.verdict;
     if (show !== hapShown) {
       hapShown = show;
       $('hapBody').hidden = !show;
+      $('hapTabs').hidden = !show;
       if (show) { requestAnimationFrame(() => { drawWave(); drawCurve(); }); renderEvents(); }
     }
     $('story').textContent = storyLine();
@@ -1633,8 +1636,8 @@
   // comes from the recording; a click that the recording does not contain gets a
   // plain sentence, never a made up answer.
   const REPO = 'https://github.com/jenzylove/gridtrip#readme';
-  const PB = { on: false, s: null, index: null, start: 0, evI: 0, onLine: null, stepI: 0, ended: false };
-  const pbNow = () => Math.min(Date.now() - PB.start, PB.s ? PB.s.duration_ms : 0);
+  const PB = { on: false, s: null, index: null, start: 0, evI: 0, onLine: null, stepI: 0, ended: false, started: false, verdict: false };
+  const pbNow = () => !PB.started ? 0 : Math.min(Date.now() - PB.start, PB.s ? PB.s.duration_ms : 0);
   function lastAt(arr, t) {      // last item with item.t <= t (arr sorted by t)
     let lo = 0, hi = arr.length - 1, k = -1;
     while (lo <= hi) { const m = (lo + hi) >> 1; if (arr[m].t <= t) { k = m; lo = m + 1; } else hi = m - 1; }
@@ -1672,7 +1675,9 @@
     const d = PB.s.duration_ms;
     $('pbTime').textContent = fmtClock(t) + ' / ' + fmtClock(d);
     $('pbFill').style.width = (100 * t / d).toFixed(2) + '%';
-    if (t >= d && !PB.ended) { PB.ended = true; $('pbState').textContent = 'End of the recording.'; $('pbAgain').hidden = false; }
+    tickChecks(t, false);
+    tickClock(t);
+    if (t >= d && !PB.ended) { PB.ended = true; $('pbState').textContent = 'End of the recording.'; $('pbAgain').hidden = false; finishTest(); }
   }
   const fmtClock = (ms) => { const s = Math.floor(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
   // the recorded operator steps show on the bench as they happened
@@ -1725,10 +1730,10 @@
       const li = document.createElement('li');
       const a = document.createElement('a');
       a.className = 'run' + (r.id === active ? ' on' : '');
-      a.href = '?playback&s=' + encodeURIComponent(r.id);
+      a.href = '?playback&s=' + encodeURIComponent(r.id) + '&ready=1';
       if (r.id === active) a.setAttribute('aria-current', 'true');
-      const b = document.createElement('b'); b.textContent = r.title;
-      const sp = document.createElement('span'); sp.textContent = RUN_SEE[r.id] || String(r.description || '').split('. ')[0] + '.';
+      const b = document.createElement('b'); b.textContent = r.test || r.title;
+      const sp = document.createElement('span'); sp.textContent = r.expect ? r.expect.split('. ')[0].replace(/\.$/, '') + '.' : (RUN_SEE[r.id] || '');
       a.append(b, sp); li.appendChild(a); return li;
     }));
   }
@@ -1748,8 +1753,14 @@
     buildPicker(runs);
     if (runs[0]) $('pbDate').textContent = new Date(runs[0].recorded_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
     const want = q.get('s');
-    /* with no run named, start the first run at once so the first thing a visitor sees is the loop moving */
-    const run = want ? runs.find((r) => r.id === want) : runs[0];
+    /* with no run named, load the recommended test; nothing plays until the viewer presses Play */
+    const rec = PB.index && PB.index.recommended;
+    const run = want ? runs.find((r) => r.id === want) : (runs.find((r) => r.id === rec) || runs[0]);
+    $('strip').classList.add('collapsed');
+    $('stripToggle').hidden = false;
+    $('happened').hidden = true;
+    $('rpLive').textContent = 'Close replay';
+    if (!want && !q.has('ready')) $('intro').hidden = false;
     buildRunSel(runs, run ? run.id : '');
     if (!run) { openPicker(true); $('pbTitle').textContent = runs.length ? 'Pick a recorded run' : 'No recorded runs are published here.'; return true; }
     let s = null;
@@ -1760,11 +1771,19 @@
     const r0 = s.states && s.states[0] && s.states[0].d && s.states[0].d.relay ? Number(s.states[0].d.relay.t_ns) : null;
     PB.t0ns = isFinite(r0) ? r0 : null;
     PB.oldRecs = new Set(s.record_lists && s.record_lists[0] ? s.record_lists[0].names || s.record_lists[0].list.map((x) => x.name) : []);
-    $('pbTitle').textContent = s.title;
+    $('pbTitle').textContent = run.test || s.title;
     const d = new Date(s.recorded_at);
     $('pbDate').textContent = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-    PB.start = Date.now();
-    setInterval(pbTick, 30);
+    prepTest(run, s);
+    $('testName').textContent = run.test || s.title;
+    $('testExpect').textContent = run.expect || s.description || '';
+    buildChecks();
+    if (T.faultPb != null) {
+      $('testWatch').textContent = 'Watch the line at ' + fmtClock(T.faultPb) + ', when the ' + (T.tripT == null && T.lines.some((x) => x.o.type === 'INRUSH_BLOCK') ? 'transformer comes on' : 'fault comes') + '.';
+      const mk = document.createElement('span'); mk.className = 'pb-mark'; mk.style.left = (100 * T.faultPb / s.duration_ms).toFixed(2) + '%'; $('pbFill').parentElement.appendChild(mk);
+    }
+    $('pbTime').textContent = '0:00 / ' + fmtClock(s.duration_ms);
+    if (q.has('play')) startPlay();
     return true;
   }
   function buildPicker(runs) {
@@ -1772,9 +1791,9 @@
     ol.replaceChildren(...runs.map((r) => {
       const li = document.createElement('li');
       const a = document.createElement('a');
-      a.href = '?playback&s=' + encodeURIComponent(r.id);
-      const h = document.createElement('b'); h.textContent = r.title;
-      const p = document.createElement('span'); p.textContent = r.description;
+      a.href = '?playback&s=' + encodeURIComponent(r.id) + '&ready=1';
+      const h = document.createElement('b'); h.textContent = r.test || r.title;
+      const p = document.createElement('span'); p.textContent = r.expect || r.description;
       const m = document.createElement('i'); m.textContent = fmtClock(r.duration_ms) + ', recorded ' + new Date(r.recorded_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }) + ' on ' + r.target;
       a.append(h, p, m); li.appendChild(a); return li;
     }));
@@ -1783,6 +1802,256 @@
   $('pbRuns').addEventListener('click', () => openPicker(true));
   $('pbClose').addEventListener('click', () => openPicker(false));
   $('pbAgain').addEventListener('click', () => location.reload());
+
+  /* -------------------------------------------------- tests (playback) */
+  // Each recorded run is a test: a plain name, what should happen, and a checklist
+  // (web/sessions/index.json). The items are judged from the run's own recorded
+  // events and states as the playback reaches them: the measured value comes from
+  // the data and so does PASS or FAIL.
+  const T = { run: null, lines: [], states: [], faultT: null, tripT: null, faultPb: null, items: [], ended: false };
+  const devOf = (src) => src === '2' ? '2' : '1';
+  function prepTest(run, s) {
+    T.run = run;
+    const t0 = PB.t0ns;
+    T.lines = s.events.map((e) => { let o = null; try { o = JSON.parse(e.line); } catch (x) { o = null; } return o ? { t: e.t, o, dev: devOf(e.src || o.src || '') } : null; })
+      .filter((x) => x && (t0 == null || Number(x.o.t_ns) >= t0));
+    T.states = s.states;
+    // the fault start: what the relay reports with its first trip, else the plant's inception, else the first sign
+    const tr = T.lines.find((x) => (x.o.type === 'TRIP' || x.o.type === 'BF_TRIP') && num(x.o.t_fault_ns) != null && num(x.o.t_fault_ns) >= 0);
+    let ft = tr ? num(tr.o.t_fault_ns) : null;
+    if (ft == null) for (const st of T.states) { const v = st.d.plant ? num(st.d.plant.fault_t_ns) : null; if (v != null && v >= 0) { ft = v; break; } }
+    if (ft == null) { const f = T.lines.find((x) => x.o.type === 'INRUSH_BLOCK' || x.o.type === 'PICKUP'); if (f) ft = num(f.o.t_ns); }
+    T.faultT = ft;
+    const firstTrip = T.lines.find((x) => x.o.type === 'TRIP');
+    T.tripT = firstTrip ? num(firstTrip.o.t_ns) : null;
+    // when the fault started on the playback clock: event lines arrive in real time, so the first trip (or the first sign) places it
+    const anchor = firstTrip || T.lines.find((x) => x.o.type === 'INRUSH_BLOCK' || x.o.type === 'PICKUP');
+    T.faultPb = ft != null && anchor ? Math.max(0, anchor.t - (num(anchor.o.t_ns) - ft) / 1e6) : null;
+    T.items = (run.checks || []).map((c) => ({ c, st: 'pending', val: '' }));
+  }
+  // playback time (ms) of a model time, and back, on the relay's clock (the events' clock) in the recorded states
+  const clkOf = (d) => { for (const n of [d.relay, d.relay_b, d.relay2]) if (n && num(n.t_ns) != null) return num(n.t_ns); return null; };
+  function modelOfPb(pb) {
+    if (T.faultT != null && T.faultPb != null) return T.faultT + (pb - T.faultPb) * 1e6;   // the plant runs in real time
+    const a = T.states; if (!a.length) return null;
+    let k = 0; while (k + 1 < a.length && a[k + 1].t <= pb) k++;
+    const p0 = a[k], p1 = a[Math.min(k + 1, a.length - 1)];
+    const m0 = clkOf(p0.d), m1 = clkOf(p1.d);
+    if (m0 == null) return null;
+    if (m1 == null || p1.t === p0.t) return m0 + (pb - p0.t) * 1e6;
+    return m0 + (m1 - m0) * Math.min(1.5, (pb - p0.t) / (p1.t - p0.t));
+  }
+  function pbOfModel(m) {
+    const a = T.states;
+    for (let k = 0; k < a.length; k++) { const v = clkOf(a[k].d); if (v != null && v >= m) return Math.max(0, a[k].t - (v - m) / 1e6); }
+    return null;
+  }
+  const relOf = (ns) => T.faultT != null ? (ns - T.faultT) / 1e6 : null;
+  const msTxt = (ms) => ms == null ? '' : Math.abs(ms) < 1000 ? (Math.abs(ms) < 100 ? +ms.toFixed(1) : Math.round(ms)) + ' ms' : (ms / 1000).toFixed(2) + ' s';
+  function refusedSum(d) { let n = 0; for (const b of [d.breaker, d.breaker2]) if (b && b.auth && b.auth.refused) for (const k of Object.keys(b.auth.refused)) n += num(b.auth.refused[k]) || 0; return n; }
+
+  // judge one item at playback time pb; returns [state, measured]
+  function judge(c, pb, final) {
+    const r = c.rule || {};
+    const L = T.lines.filter((x) => x.t <= pb);
+    const SS = T.states.filter((x) => x.t <= pb);
+    const match = (x, type) => x.o.type === type && (!r.dev || x.dev === r.dev) && (!r.el || String(x.o.element) === r.el);
+    const pend = (why) => [final ? 'fail' : 'pending', final ? why : ''];
+    switch (r.k) {
+      case 'trip': {
+        const x = L.find((y) => match(y, 'TRIP'));
+        if (!x) return pend('no trip');
+        const op = num(x.o.operate_ms) != null ? num(x.o.operate_ms) : relOf(num(x.o.t_ns));
+        if (r.curve_tol) {
+          const st = (SS[SS.length - 1] || T.states[0]).d;
+          const node = st.relay || st.relay_b || {};
+          const set = node.settings || {};
+          const p = num(set.pickup51_a), tms = num(set.tms), i = num(x.o.i_a);
+          if (p && tms && i) {
+            const tc = iecTime(set.curve, tms, i / p) * 1000;
+            const dev = Math.abs(op - tc) / tc;
+            return [dev <= r.curve_tol ? 'pass' : 'fail', msTxt(op) + ', curve ' + msTxt(tc)];
+          }
+          return ['pass', msTxt(op)];
+        }
+        if (r.max_ms != null) return [op != null && op <= r.max_ms ? 'pass' : 'fail', msTxt(op)];
+        return ['pass', msTxt(op)];
+      }
+      case 'no_trip': {
+        const x = L.find((y) => match(y, 'TRIP'));
+        if (x) return ['fail', 'tripped at ' + msTxt(relOf(num(x.o.t_ns)))];
+        return final ? ['pass', 'none'] : ['pending', ''];
+      }
+      case 'no_open': {
+        const x = L.find((y) => y.dev === '1' && y.o.type === 'BREAKER_OPEN');
+        if (x) return ['fail', 'opened'];
+        return final ? ['pass', 'stayed closed'] : ['pending', ''];
+      }
+      case 'cleared': {
+        const x = L.find((y) => y.dev === '1' && y.o.type === 'FAULT_CLEARED');
+        if (!x) return pend('not cleared');
+        const ms = relOf(num(x.o.t_ns));
+        return [r.max_ms == null || ms <= r.max_ms ? 'pass' : 'fail', msTxt(ms)];
+      }
+      case 'event': {
+        const x = L.find((y) => match(y, r.type));
+        if (!x) return pend('did not happen');
+        const ms = relOf(num(x.o.t_ns));
+        if (r.max_ms != null) return [ms != null && ms <= r.max_ms ? 'pass' : 'fail', msTxt(ms)];
+        return ['pass', ms != null ? 'at ' + msTxt(ms) : 'yes'];
+      }
+      case 'count': {
+        const n = L.filter((y) => match(y, r.type)).length;
+        if (n >= r.min) return ['pass', String(n)];
+        return final ? ['fail', String(n)] : ['pending', n ? String(n) + ' so far' : ''];
+      }
+      case 'restore_after_clear': {
+        const x = L.find((y) => y.dev === '1' && y.o.type === 'FAULT_CLEARED');
+        const y = x && L.find((z) => z.dev === '1' && z.o.type === 'BREAKER_CLOSED' && num(z.o.t_ns) > num(x.o.t_ns));
+        if (!y) return pend('power did not come back');
+        const ms = (num(y.o.t_ns) - num(x.o.t_ns)) / 1e6;
+        return [ms <= r.max_ms ? 'pass' : 'fail', msTxt(ms)];
+      }
+      case 'restored': {
+        const ev = L.find((y) => y.o.type === 'LOCKOUT' || y.o.type === 'BF_TRIP' || (y.dev === '1' && y.o.type === 'BREAKER_OPEN'));
+        if (!ev) return pend('did not happen');
+        const ok = SS.find((x) => x.t > ev.t && (() => {
+          const d = x.d, P = d.plant || {}, R = (d.relay && d.relay.redundancy && d.relay.redundancy.role === 'standby' && d.relay_b) ? d.relay_b : d.relay;
+          const q2ok = !P.q2 || num(P.q2.closed);
+          return R && num(P.own_closed) && num(P.up_closed) && q2ok && !num(P.fault_active) && R.ar_state === 'READY' && !R.trip && !R.bf_trip;
+        })());
+        if (!ok) return pend('not restored');
+        return ['pass', 'at ' + fmtClock(ok.t)];
+      }
+      case 'margin': {
+        const a = L.find((y) => y.dev === '2' && y.o.type === 'TRIP'), b = L.find((y) => y.dev === '1' && y.o.type === 'TRIP');
+        if (!a || !b) return pend('no backup trip');
+        const ms = (num(b.o.operate_ms) != null && num(a.o.operate_ms) != null) ? num(b.o.operate_ms) - num(a.o.operate_ms) : (num(b.o.t_ns) - num(a.o.t_ns)) / 1e6;
+        return [ms >= r.min_ms ? 'pass' : 'fail', msTxt(ms)];
+      }
+      case 'q2_only': {
+        if (L.find((y) => y.dev === '1' && y.o.type === 'BREAKER_OPEN')) return ['fail', 'Q1 opened'];
+        const q = L.find((y) => y.dev === '2' && y.o.type === 'BREAKER_OPEN');
+        if (!q) return pend('Q2 did not open');
+        return final ? ['pass', 'Q2 open at ' + msTxt(relOf(num(q.o.t_ns)))] : ['pending', 'Q2 open at ' + msTxt(relOf(num(q.o.t_ns)))];
+      }
+      case 'tap_power': {
+        const x = SS.filter((s) => s.d.plant && s.d.plant.q2 && !num(s.d.plant.q2.closed) && num(s.d.plant.own_closed));
+        if (!x.length) return pend('not seen');
+        const a = Math.max(...x.map((s) => Math.max(...(s.d.plant.q2.tap_i_rms || [0]).map((v) => num(v) || 0))));
+        return [a >= (r.min_a || 1) ? 'pass' : 'fail', fmtA(a) + ' A'];
+      }
+      case 'relay_a_stopped': {
+        const x = SS.find((s) => s.d.parts && s.d.parts.relay && !s.d.parts.relay.up);
+        if (!x) return pend('relay A kept running');
+        const ms = T.faultPb != null ? x.t - T.faultPb : null;
+        if (ms != null && ms < -150) return ['fail', 'before the fault'];
+        return ['pass', ms != null ? 'about ' + Math.max(0, Math.round(ms / 50) * 50) + ' ms in' : 'yes'];
+      }
+      case 'b_active': {
+        const x = SS.find((s) => s.d.relay_b && s.d.relay_b.redundancy && s.d.relay_b.redundancy.role === 'active');
+        if (!x) return pend('no takeover');
+        const step = (PB.s.steps || []).find((s) => /kill_to_goose_us/.test(s.answer || ''));
+        const k = step && /"kill_to_goose_us":([\d.]+)/.exec(step.answer);
+        return ['pass', k ? 'in ' + msTxt(+k[1] / 1000) : 'yes'];
+      }
+      case 'refused': {
+        if (!SS.length) return ['pending', ''];
+        const d0 = T.states[0].d, d1 = SS[SS.length - 1].d;
+        const n = r.kind ? ((d1.breaker && d1.breaker.auth && num(d1.breaker.auth.refused[r.kind])) || 0) - ((d0.breaker && d0.breaker.auth && num(d0.breaker.auth.refused[r.kind])) || 0)
+          : refusedSum(d1) - refusedSum(d0);
+        if (n >= r.min) return ['pass', n + ' refused'];
+        return final ? ['fail', n + ' refused'] : ['pending', n ? n + ' so far' : ''];
+      }
+      default: return ['pending', ''];
+    }
+  }
+
+  function buildChecks() {
+    $('checkList').replaceChildren(...T.items.map((it, k) => {
+      const li = document.createElement('li'); li.className = 'chk'; li.id = 'chk' + k;
+      const i = document.createElement('i');
+      const b = document.createElement('b'); b.textContent = it.c.label;
+      const sm = document.createElement('small'); sm.textContent = 'Requirement: ' + it.c.req;
+      const em = document.createElement('em'); em.textContent = 'Waiting';
+      li.append(i, b, em, sm); return li;
+    }));
+  }
+  function tickChecks(pb, final) {
+    T.items.forEach((it, k) => {
+      if (it.st !== 'pending' && !final) return;
+      const [st, val] = judge(it.c, pb, final);
+      if (st === it.st && val === it.val) return;
+      const was = it.st;
+      it.st = st; it.val = val;
+      const li = $('chk' + k);
+      li.classList.toggle('pass', st === 'pass'); li.classList.toggle('fail', st === 'fail');
+      if (st !== 'pending' && was === 'pending') { li.classList.remove('just'); void li.offsetWidth; li.classList.add('just'); }
+      const em = li.querySelector('em');
+      em.replaceChildren(document.createTextNode(st === 'pass' ? 'Pass' : st === 'fail' ? 'Fail' : 'Waiting'));
+      if (val) { const sp = document.createElement('span'); sp.textContent = val; em.appendChild(sp); }
+    });
+  }
+  function finishTest() {
+    tickChecks(PB.s.duration_ms + 1, true);
+    const n = T.items.length, ok = T.items.filter((x) => x.st === 'pass').length;
+    const v = $('verdict');
+    v.hidden = false;
+    v.className = 'verdict ' + (ok === n ? 'pass' : 'fail');
+    $('verdictTxt').textContent = ok === n ? 'PASS. All ' + n + ' checks passed.' : 'FAIL. ' + ok + ' of ' + n + ' checks passed.';
+    $('lnkSession').href = 'sessions/' + T.run.file;
+    if (T.run.evidence_url) { $('lnkEvidence').href = T.run.evidence_url; $('lnkEvidence').hidden = false; } else $('lnkEvidence').hidden = true;
+    $('testWatch').textContent = '';
+    PB.verdict = true;
+    $('happened').hidden = false;
+  }
+  // the one big number: ms since the fault, frozen at the trip
+  function tickClock(pb) {
+    const c = $('fclock');
+    if (T.faultT == null || T.faultPb == null || pb < T.faultPb) { c.hidden = true; return; }
+    c.hidden = false;
+    const tripSeen = T.tripT != null && T.lines.some((x) => x.o.type === 'TRIP' && x.t <= pb);
+    if (tripSeen) {
+      const op = relOf(T.tripT);
+      c.classList.add('frozen');
+      $('fclockV').textContent = Math.round(op);
+      $('fclockL').textContent = 'ms from the fault to the trip';
+      return;
+    }
+    const m = modelOfPb(pb);
+    const ms = m != null ? Math.max(0, (m - T.faultT) / 1e6) : 0;
+    if (T.tripT == null && ms > 1500) { c.classList.add('frozen'); $('fclockV').textContent = 'No trip'; $('fclockL').textContent = ''; return; }
+    c.classList.remove('frozen');
+    $('fclockV').textContent = Math.round(ms);
+    $('fclockL').textContent = T.lines.some((x) => x.o.type === 'INRUSH_BLOCK') && T.tripT == null ? 'ms since the transformer came on' : 'ms since the fault';
+  }
+  function startPlay() {
+    if (!PB.s || PB.started) return;
+    PB.started = true;
+    PB.start = Date.now();
+    $('playBtn').hidden = true;
+    $('intro').hidden = true;
+    lastInput = Date.now();
+    setInterval(pbTick, 30);
+  }
+  $('playBtn').addEventListener('click', startPlay);
+  $('playAgain').addEventListener('click', () => { location.href = '?playback&s=' + encodeURIComponent(T.run.id) + '&play=1'; });
+  $('introStart').addEventListener('click', () => {
+    const rec = PB.index && PB.index.recommended;
+    if (rec && (!T.run || T.run.id !== rec)) { location.href = '?playback&s=' + encodeURIComponent(rec) + '&ready=1'; return; }
+    $('intro').hidden = true; $('playBtn').classList.add('call'); $('playBtn').focus();
+  });
+  $('introPick').addEventListener('click', () => { $('intro').hidden = true; openPicker(true); });
+  $('otherTests').addEventListener('click', () => openPicker(true));
+  $('stripToggle').addEventListener('click', () => {
+    const st = $('strip'); const open = st.classList.toggle('collapsed') === false;
+    $('stripToggle').textContent = open ? 'Hide relay details' : 'Relay details';
+  });
+  document.querySelectorAll('#hapTabs button').forEach((b) => b.addEventListener('click', () => {
+    document.querySelectorAll('#hapTabs button').forEach((x) => x.classList.toggle('on', x === b));
+    document.querySelectorAll('#hapBody .pane').forEach((p) => p.classList.toggle('on', p.classList.contains(b.dataset.pane)));
+    requestAnimationFrame(() => { drawWave(); drawCurve(); });
+  }));
 
   /* ------------------------------------------------------------ start */
   if ('ResizeObserver' in window) {

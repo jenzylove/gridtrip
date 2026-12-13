@@ -17,7 +17,46 @@
           "cmd": "fault 3PH 0.20 0.01 0 temp",
           "say": "Applied a temporary three phase fault at 2.0 km."
         }
-      ]
+      ],
+      "test": "A branch hits the line",
+      "expect": "The relay trips at once, the arc goes out with the line dead, and power comes back half a second later.",
+      "evidence": "evidence/live/2026-12-08-qemu-spin-run2.json",
+      "checks": [
+        {
+          "label": "Trip sent within one cycle of the fault",
+          "req": "20 ms or less",
+          "rule": {
+            "k": "trip",
+            "dev": "1",
+            "max_ms": 20
+          }
+        },
+        {
+          "label": "Breaker opens and the fault current is gone",
+          "req": "within 150 ms",
+          "rule": {
+            "k": "cleared",
+            "max_ms": 150
+          }
+        },
+        {
+          "label": "Power comes back after the dead time",
+          "req": "within 0.7 s of the clearing",
+          "rule": {
+            "k": "restore_after_clear",
+            "max_ms": 700
+          }
+        },
+        {
+          "label": "Power stays on",
+          "req": "the reclose holds",
+          "rule": {
+            "k": "event",
+            "type": "RECLAIM_OK"
+          }
+        }
+      ],
+      "evidence_url": "https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-08-qemu-spin-run2.json"
     },
     {
       "id": "perm-bc-6km",
@@ -54,7 +93,47 @@
           "cmd": "close_own",
           "say": "Operator closed the feeder breaker Q1."
         }
-      ]
+      ],
+      "test": "A fault that will not go away",
+      "expect": "The relay trips, tries power twice, finds the fault still there and locks out. The operator clears it and restores the line.",
+      "evidence": "evidence/live/2026-12-08-qemu-spin-run2.json",
+      "checks": [
+        {
+          "label": "Timed trip on the curve",
+          "req": "within 2 s",
+          "rule": {
+            "k": "trip",
+            "dev": "1",
+            "el": "51",
+            "max_ms": 2000
+          }
+        },
+        {
+          "label": "Tries power again twice",
+          "req": "2 recloses",
+          "rule": {
+            "k": "count",
+            "type": "RECLOSE",
+            "min": 2
+          }
+        },
+        {
+          "label": "Locks out when the fault stays",
+          "req": "no third try",
+          "rule": {
+            "k": "event",
+            "type": "LOCKOUT"
+          }
+        },
+        {
+          "label": "Back in service after the operator",
+          "req": "breaker closed, relay ready",
+          "rule": {
+            "k": "restored"
+          }
+        }
+      ],
+      "evidence_url": "https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-08-qemu-spin-run2.json"
     },
     {
       "id": "jammed-breaker",
@@ -103,7 +182,46 @@
           "cmd": "close_own",
           "say": "Operator closed the feeder breaker Q1."
         }
-      ]
+      ],
+      "test": "The breaker is stuck",
+      "expect": "The relay trips but the breaker will not open, so the backup trips the upstream breaker.",
+      "evidence": "evidence/live/2026-12-08-qemu-spin-run2.json",
+      "checks": [
+        {
+          "label": "Trip sent within one cycle of the fault",
+          "req": "20 ms or less",
+          "rule": {
+            "k": "trip",
+            "dev": "1",
+            "max_ms": 20
+          }
+        },
+        {
+          "label": "Breaker failure backup trips upstream",
+          "req": "within 0.3 s",
+          "rule": {
+            "k": "event",
+            "type": "BF_TRIP",
+            "max_ms": 300
+          }
+        },
+        {
+          "label": "Fault current gone",
+          "req": "within 0.5 s",
+          "rule": {
+            "k": "cleared",
+            "max_ms": 500
+          }
+        },
+        {
+          "label": "Back in service after the operator",
+          "req": "both breakers closed, relay ready",
+          "rule": {
+            "k": "restored"
+          }
+        }
+      ],
+      "evidence_url": "https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-08-qemu-spin-run2.json"
     },
     {
       "id": "inrush",
@@ -122,7 +240,35 @@
           "cmd": "inrush 3000 0.3 0.35",
           "say": "Energised a transformer on the feeder."
         }
-      ]
+      ],
+      "test": "A transformer switches on",
+      "expect": "A big, lopsided current that is not a fault. The relay must hold back and keep the power on.",
+      "evidence": "evidence/live/2026-12-08-qemu-spin-run2.json",
+      "checks": [
+        {
+          "label": "The relay recognises the inrush",
+          "req": "second harmonic block",
+          "rule": {
+            "k": "event",
+            "type": "INRUSH_BLOCK"
+          }
+        },
+        {
+          "label": "No trip",
+          "req": "none for the whole run",
+          "rule": {
+            "k": "no_trip"
+          }
+        },
+        {
+          "label": "Power stays on",
+          "req": "breaker never opens",
+          "rule": {
+            "k": "no_open"
+          }
+        }
+      ],
+      "evidence_url": "https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-08-qemu-spin-run2.json"
     },
     {
       "id": "timed-51-5km",
@@ -141,7 +287,47 @@
           "cmd": "fault 3PH 0.50 0.01 0 temp",
           "say": "Applied a temporary three phase fault at 5.0 km."
         }
-      ]
+      ],
+      "test": "A fault further down the line",
+      "expect": "A smaller fault current. The relay times it on the standard curve and trips in about 0.4 s, then power comes back.",
+      "evidence": "evidence/live/2026-12-08-qemu-spin-run2.json",
+      "checks": [
+        {
+          "label": "Trip time lands on the curve",
+          "req": "within 10 % of the IEC curve",
+          "rule": {
+            "k": "trip",
+            "dev": "1",
+            "el": "51",
+            "curve_tol": 0.1
+          }
+        },
+        {
+          "label": "Breaker opens and the fault current is gone",
+          "req": "within 0.6 s",
+          "rule": {
+            "k": "cleared",
+            "max_ms": 600
+          }
+        },
+        {
+          "label": "Power comes back after the dead time",
+          "req": "within 0.7 s of the clearing",
+          "rule": {
+            "k": "restore_after_clear",
+            "max_ms": 700
+          }
+        },
+        {
+          "label": "Power stays on",
+          "req": "the reclose holds",
+          "rule": {
+            "k": "event",
+            "type": "RECLAIM_OK"
+          }
+        }
+      ],
+      "evidence_url": "https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-08-qemu-spin-run2.json"
     },
     {
       "id": "coord-beyond-q2",
@@ -173,7 +359,45 @@
           "cmd": "echo close_own > /dev/gridtrip/breaker2",
           "say": "Operator closed Q2."
         }
-      ]
+      ],
+      "test": "Two breakers in a row: a fault far out",
+      "expect": "Only the breaker nearest the fault opens, so most customers keep power.",
+      "evidence": "evidence/live/2026-12-12-coordination.json",
+      "checks": [
+        {
+          "label": "R2 trips Q2, the breaker nearest the fault",
+          "req": "within 0.4 s",
+          "rule": {
+            "k": "trip",
+            "dev": "2",
+            "max_ms": 400
+          }
+        },
+        {
+          "label": "R1 at the substation waits and does not trip",
+          "req": "no R1 trip",
+          "rule": {
+            "k": "no_trip",
+            "dev": "1"
+          }
+        },
+        {
+          "label": "Q2 opens, Q1 stays closed",
+          "req": "one breaker opens",
+          "rule": {
+            "k": "q2_only"
+          }
+        },
+        {
+          "label": "The first section keeps power",
+          "req": "tap load still fed",
+          "rule": {
+            "k": "tap_power",
+            "min_a": 50
+          }
+        }
+      ],
+      "evidence_url": "https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-12-coordination.json"
     },
     {
       "id": "coord-q2-jammed",
@@ -223,7 +447,46 @@
           "cmd": "echo close_own > /dev/gridtrip/breaker2",
           "say": "Operator closed Q2."
         }
-      ]
+      ],
+      "test": "Two breakers in a row: the near one is stuck",
+      "expect": "R2 trips but Q2 will not open, so R1 at the substation backs up after a safety margin.",
+      "evidence": "evidence/live/2026-12-12-coordination.json",
+      "checks": [
+        {
+          "label": "R2 trips first",
+          "req": "within 0.4 s",
+          "rule": {
+            "k": "trip",
+            "dev": "2",
+            "max_ms": 400
+          }
+        },
+        {
+          "label": "The backup waits its margin",
+          "req": "at least 0.3 s after R2",
+          "rule": {
+            "k": "margin",
+            "min_ms": 300
+          }
+        },
+        {
+          "label": "R1 opens Q1",
+          "req": "the backup clears the fault",
+          "rule": {
+            "k": "event",
+            "type": "BREAKER_OPEN",
+            "dev": "1"
+          }
+        },
+        {
+          "label": "Back in service after the operator",
+          "req": "Q1 and Q2 closed",
+          "rule": {
+            "k": "restored"
+          }
+        }
+      ],
+      "evidence_url": "https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-12-coordination.json"
     },
     {
       "id": "standby-kill",
@@ -243,7 +506,45 @@
           "cmd": "P=$(sed -n 's/.*\"pid\":\\([0-9]*\\).*/\\1/p' /dev/gridtrip/relay | head -1); echo 'fault 3PH 0.50 0.01 0 temp' > /dev/gridtrip/plant && /data/gridtrip/bin/gt-failover -d 150 -w /dev/gridtrip/relay-b $P",
           "say": "Applied a temporary three phase fault at 5.0 km and killed the active relay A 150 ms later. Relay B took over in 0.7 ms (kill to its first GOOSE, emulated)."
         }
-      ]
+      ],
+      "test": "The relay is killed mid fault",
+      "expect": "Two relays watch the line. The active one is killed during a fault; the standby takes over and still trips on time.",
+      "evidence": "evidence/live/2026-12-12-standby.json",
+      "checks": [
+        {
+          "label": "Relay A stops during the fault",
+          "req": "killed with SIGKILL",
+          "rule": {
+            "k": "relay_a_stopped"
+          }
+        },
+        {
+          "label": "Relay B takes over",
+          "req": "becomes the active relay",
+          "rule": {
+            "k": "b_active"
+          }
+        },
+        {
+          "label": "The trip still lands on the curve",
+          "req": "within 10 % of the IEC curve",
+          "rule": {
+            "k": "trip",
+            "dev": "1",
+            "el": "51",
+            "curve_tol": 0.1
+          }
+        },
+        {
+          "label": "Power comes back and stays on",
+          "req": "the reclose holds",
+          "rule": {
+            "k": "event",
+            "type": "RECLAIM_OK"
+          }
+        }
+      ],
+      "evidence_url": "https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-12-standby.json"
     },
     {
       "id": "goose-attack",
@@ -299,8 +600,49 @@
           "cmd": "done",
           "say": "The attack tool finished."
         }
-      ]
+      ],
+      "test": "A hacker sends fake trips",
+      "expect": "An attacker on the network forges and replays trip messages. The breaker must refuse them all, and a real fault must still trip.",
+      "evidence": "evidence/security/2026-12-12-goose-auth.txt",
+      "checks": [
+        {
+          "label": "Forged trips refused",
+          "req": "every forged frame",
+          "rule": {
+            "k": "refused",
+            "min": 6
+          }
+        },
+        {
+          "label": "Replay of a real trip refused",
+          "req": "counted as a replay",
+          "rule": {
+            "k": "refused",
+            "kind": "replay",
+            "min": 1
+          }
+        },
+        {
+          "label": "A real fault still trips",
+          "req": "within one cycle",
+          "rule": {
+            "k": "trip",
+            "dev": "1",
+            "max_ms": 20
+          }
+        },
+        {
+          "label": "Power comes back",
+          "req": "within 0.7 s of the clearing",
+          "rule": {
+            "k": "restore_after_clear",
+            "max_ms": 700
+          }
+        }
+      ],
+      "evidence_url": "https://github.com/jenzylove/gridtrip/blob/main/evidence/security/2026-12-12-goose-auth.txt"
     }
   ],
-  "generated_at": "2026-12-12T23:11:20.226Z"
+  "generated_at": "2026-12-12T23:11:20.226Z",
+  "recommended": "temp-3ph-2km"
 }

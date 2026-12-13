@@ -587,3 +587,75 @@ input[type=range]::-moz-range-thumb { width: 12px; height: 20px; border-radius: 
 .runsel .run span { font-size: 13px; line-height: 1.3; }
 .runsel .run-step { margin-top: 10px; font-size: 13.5px; }
 @media (min-width: 1181px) { .runsel .runs { max-height: 560px; overflow-y: auto; scrollbar-width: thin; } }
+
+/* ------------------------------------------------ first time viewer (playback) */
+.test { display: flex; flex-direction: column; }
+.test-k, .check-k { margin: 0; font: 600 12px "Barlow Condensed", sans-serif; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); }
+.test-name { margin: 4px 0 6px; font: 600 26px/1.1 "Barlow Semi Condensed", sans-serif; color: var(--ink); }
+.test-expect { margin: 0 0 14px; font-size: 15px; color: var(--ink-2); }
+.check-k { margin-bottom: 6px; }
+.checks { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 6px; }
+.chk { display: grid; grid-template-columns: 22px 1fr auto; gap: 4px 10px; align-items: start; padding: 8px 10px; border: 1px solid var(--rule); border-radius: 4px; transition: border-color .3s, background .3s; }
+.chk i { width: 16px; height: 16px; margin-top: 2px; border-radius: 50%; border: 2px solid var(--ink-4); }
+.chk b { font: 500 14.5px/1.3 "Barlow Semi Condensed", sans-serif; color: var(--ink); }
+.chk small { grid-column: 2; font-size: 12.5px; color: var(--ink-3); }
+.chk em { grid-row: 1 / span 2; grid-column: 3; align-self: center; font: 600 12px "Barlow Condensed", sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); text-align: right; }
+.chk em span { display: block; font: 500 12.5px "IBM Plex Mono", monospace; letter-spacing: 0; text-transform: none; color: var(--ink-2); margin-top: 2px; }
+.chk.pass { border-color: color-mix(in srgb, var(--led-green) 55%, transparent); background: color-mix(in srgb, var(--led-green) 7%, transparent); }
+.chk.pass i { border-color: var(--led-green); background: var(--led-green); box-shadow: inset 0 0 0 3px var(--plate); }
+.chk.pass em { color: var(--led-green); }
+.chk.fail { border-color: var(--fault); background: color-mix(in srgb, var(--fault) 8%, transparent); }
+.chk.fail i { border-color: var(--fault); background: var(--fault); box-shadow: inset 0 0 0 3px var(--plate); }
+.chk.fail em { color: var(--fault); }
+.chk.just { animation: chkjust 1.2s ease-out; }
+@keyframes chkjust { 0% { transform: scale(1.02); } 100% { transform: none; } }
+.play-btn { background: var(--ink); color: var(--plate); box-shadow: none; }
+.play-btn svg { width: 22px; height: 22px; fill: currentColor; }
+.play-btn:hover { filter: brightness(1.1); }
+.play-btn.call { animation: playcall 1.6s ease-in-out 3; }
+@keyframes playcall { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--ink) 25%, transparent); } }
+.test-watch { margin: 0; font-size: 14px; color: var(--ink-2); }
+.verdict { margin-top: 6px; padding: 12px; border-radius: 4px; border: 1px solid var(--rule-hi); }
+.verdict.pass { border-color: var(--led-green); }
+.verdict.fail { border-color: var(--fault); }
+.verdict-txt { margin: 0 0 8px; font: 600 18px "Barlow Semi Condensed", sans-serif; }
+.verdict.pass .verdict-txt { color: var(--led-green); }
+.verdict.fail .verdict-txt { color: var(--fault); }
+.verdict-links { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0 0 10px; font-size: 14px; }
+.verdict-links a { color: var(--ink); text-underline-offset: 3px; }
+.others { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--rule); }
+.others .zlabel { margin-bottom: 8px; }
+.runsel .run b { font-size: 14.5px; }
+.fclock { position: absolute; left: 30px; top: 6px; display: flex; align-items: baseline; gap: 10px; pointer-events: none; }
+.fclock b { font: 500 44px/1 "IBM Plex Mono", monospace; color: var(--ink); }
+.fclock span { font: 600 13px "Barlow Condensed", sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
+.fclock.frozen b { color: var(--fault); }
+.intro { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 16px; background: rgba(5,7,8,.72); }
+.intro-box { width: min(520px, 100%); padding: 30px 30px 24px; border: 1px solid var(--rule-hi); border-radius: 6px; background: var(--plate-hi); box-shadow: 0 30px 80px rgba(0,0,0,.5); display: grid; gap: 4px; }
+.intro-l { margin: 0; font: 500 23px/1.3 "Barlow Semi Condensed", sans-serif; color: var(--ink); }
+.intro-l + .intro-l { color: var(--ink-2); }
+.intro-box .big-btn { margin: 18px 0 8px; }
+.intro-pick { justify-self: center; }
+.details-btn { display: none; }
+.playback .details-btn { display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--rule-hi); border-radius: 3px; background: transparent; color: var(--ink-2); cursor: pointer; font: 600 13px "Barlow Condensed", sans-serif; letter-spacing: .08em; text-transform: uppercase; }
+.playback .details-btn:hover { color: var(--ink); border-color: var(--ink-3); }
+.strip.collapsed > :not(.details-btn) { display: none !important; }
+.strip.collapsed { padding: 8px 12px; }
+.strip-gloss { flex-basis: 100%; margin: 0; font-size: 12.5px; color: var(--ink-3); }
+.hap-tabs { display: flex; gap: 4px; margin-top: 16px; border-bottom: 1px solid var(--rule); }
+.hap-tabs button { padding: 8px 14px; border: 0; border-bottom: 2px solid transparent; background: none; cursor: pointer; color: var(--ink-3); font: 600 13.5px "Barlow Condensed", sans-serif; letter-spacing: .08em; text-transform: uppercase; }
+.hap-tabs button.on { color: var(--ink); border-bottom-color: var(--ink); }
+.hap-body.tabbed { grid-template-columns: minmax(0, 1fr); }
+.hap-body.tabbed .pane { display: none; }
+.hap-body.tabbed .pane.on { display: flex; }
+.pbbar .pb-prog { overflow: visible; }
+.pb-mark { position: absolute; top: -4px; width: 2px; height: 11px; background: var(--fault); }
+@media (max-width: 700px) {
+  .fclock { left: 10px; top: 0; }
+  .fclock b { font-size: 30px; }
+  .test-name { font-size: 22px; }
+  .intro-l { font-size: 19px; }
+  .hap-tabs { overflow-x: auto; }
+  .hap-tabs button { white-space: nowrap; padding: 8px 10px; }
+  .hap-body.tabbed .canvas-wrap { height: 300px; flex: none; }
+}
