@@ -58,7 +58,7 @@ ability vfs/pregrow allow { root };
 ability vfs/relearn allow { root };
 ability vfs/stats-clear allow { root };
 ability vfs/fs-control allow { root };
-ability network/privport allow { root };
+ability network/privport allow { root nonroot };
 ability network/rawsocket allow { root };
 ability network/reuseport allow { root };
 ability network/ipsec allow { root };
@@ -78,6 +78,7 @@ type gt_relay2_t;       # gt-relay -n 2    uid 2013  relay R2 at the sectionalis
 type gt_breaker2_t;     # gt-breaker -n 2  uid 2014  breaker IED of Q2
 type gt_keep_t;         # gt-keep      uid 2011  restarts a relay of the standby pair that dies
 type gt_panel_t;        # gt-panel     uid 2020  front panel web server (the exposed part)
+type gt_ied_t;          # gt-ied       uid 2021  the relay's IEC 61850 MMS server (read only)
 type gt_operator_t;     # operator console, uid 2030, entered with on -T from the maintenance login
 
 # The plant owns two channels: its resource manager (/dev/gridtrip/plant, the
@@ -238,6 +239,24 @@ allow gt_panel_t self:ability {
     channel_connect:slogger_t,io_sock_t,devb_t,pipe_t,gt_plant_ctl_t,gt_relay_ctl_t,gt_relay2_t,gt_breaker_t,gt_breaker2_t
 };
 
+# --- gt-ied: the relay's IEC 61850 MMS server (src/qnx/ied/gt_ied.c). It is
+#   exposed to the station network like the panel, so it gets less: it
+#   listens on TCP 102 (network/privport, the MMS port is below 1024) and
+#   reads the relay node and events stream (gt_relay_ctl_t) and the breaker
+#   node (gt_breaker_t). No plant channel at all, no mechanism (S2), no
+#   priority ability (S3), no spawn, fork, pathspace or identity change (S5),
+#   and none of the gt_relay or gt_breaker permissions, so every write it
+#   could try on the relay or the breaker node is refused (S4). /dev/bpf has
+#   no ACL entry for uid 2021 (S1). The MMS model itself is read only.
+allow gt_ied_t self:ability {
+    nonroot
+    prot_exec
+    map_fixed
+    network/jailroot
+    network/privport
+    channel_connect:slogger_t,io_sock_t,gt_relay_ctl_t,gt_breaker_t
+};
+
 # --- operator console: a shell for the protection engineer. It may run
 # commands (spawn, fork) and holds the GridTrip write permissions above, but
 # gets no real time priority and cannot reach the breaker mechanism either.
@@ -268,15 +287,15 @@ allow user_root_t self:ability {
 };
 allow user_root_t self:ability {
     spawn
-    spawn_setuid:2010-2014,2020,2030
-    spawn_setgid:2010-2014,2020,2030
-    settypeid:gt_plant_t,gt_relay_t,gt_relay2_t,gt_breaker_t,gt_breaker2_t,gt_keep_t,gt_panel_t,gt_operator_t
+    spawn_setuid:2010-2014,2020-2021,2030
+    spawn_setgid:2010-2014,2020-2021,2030
+    settypeid:gt_plant_t,gt_relay_t,gt_relay2_t,gt_breaker_t,gt_breaker2_t,gt_keep_t,gt_panel_t,gt_ied_t,gt_operator_t
     setgid:0
     prot_exec
     signal:9,15
     pgrp
     map_fixed
-    xprocess_query:15,20-22,24-25,29-30,33-34,37-38,43-44,47-48,2010-2014,2020,2030
+    xprocess_query:15,20-22,24-25,29-30,33-34,37-38,43-44,47-48,2010-2014,2020-2021,2030
     channel_connect:slogger_t,devc_t,fsevmgr_t,devb_t,random_t,pipe_t,devc_pty_t,io_sock_t,qconn_t,mqueue_t,gt_plant_ctl_t,gt_relay_ctl_t,gt_relay2_t,gt_breaker_t,gt_breaker2_t
     iofunc/chown
     trace
@@ -284,7 +303,7 @@ allow user_root_t self:ability {
     public_channel
 };
 allow user_root_t self:ability {
-    gain_priv:pathspace,spawn,prot_exec,pgrp,priority,map_fixed,public_channel,channel_connect,high_resolution_timer,settypeid,
+    gain_priv:pathspace,spawn,prot_exec,pgrp,priority,map_fixed,public_channel,channel_connect,high_resolution_timer,settypeid,network/privport,
         gt_relay:settings:gt_relay_t, gt_relay:reset:gt_relay_t, gt_breaker:operate:gt_breaker_t,
         gt_relay:settings:gt_relay2_t, gt_relay:reset:gt_relay2_t, gt_breaker:operate:gt_breaker2_t,
         gt_plant:reset:gt_plant_t, gt_plant:jam:gt_plant_t
