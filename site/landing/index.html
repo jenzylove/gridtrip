@@ -328,7 +328,7 @@
   </header>
   <div class="pairs">
     <div class="pair reveal"><span>The kernel decides which program may talk to which.</span><span>A hijacked web panel has no channel to the breakers, the relays or the signing key. Settings and breaker control need permissions of GridTrip's own, and the panel is capped below the relay's priority. 23 of 24 attacks refused.</span></div>
-    <div class="pair reveal"><span>The kernel tells the standby the moment a relay dies.</span><span>No timeout to wait out. On real hardware the standby knew in 0.05 ms; a 20 ms heartbeat took 19.66 ms. Under CPU load that 20 ms window took over by mistake 510 times in 5 minutes. With the kernel notice the hang check sits at 100 ms: 0 mistakes under the same load, and a death is still seen in 0.04 ms. A relay that hangs alive is caught by that check, not the kernel. Linux can give a death notice too. On QNX it is how programs already talk.</span></div>
+    <div class="pair reveal"><span>The kernel tells the standby the moment a relay dies.</span><span>No timeout to wait out. On real hardware the standby knew in 0.05 ms; a 20 ms heartbeat took 19.66 ms. Under CPU load that 20 ms window took over by mistake 510 times in 5 minutes. With the kernel notice the hang check sits at 100 ms: 0 mistakes under the same load, and a death is still seen in 0.04 ms. A relay that hangs alive is caught by that check, not the kernel. We ran the same relay on Ubuntu on the same Graviton3: Linux's standard death notice took 19.5 ms, and in 5 of 20 kills the heartbeat fired first.</span></div>
     <div class="pair reveal"><span>Every part is its own program, and each can be read like a file.</span><span>A crash in one cannot corrupt the others' memory, and anyone can check the relay with <code>cat</code>.</span></div>
   </div>
 </section>
@@ -354,7 +354,7 @@
     </details>
     <details class="drop">
       <summary>Are the trip times a QNX result?</summary>
-      <div class="drop-body"><p>No. Trip times come from the protection logic and the relay's sample clock. The timed trip lands at 403.75 ms under QEMU and on Graviton3 alike, and the same core on Linux trips within a quarter millisecond (one sample) of QNX.</p><p>What QNX adds is everything around the logic. On Graviton3 the whole signed path from sample to breaker took 77.5 µs median. The kernel told the standby a relay died in 0.05 ms. The policy stops a hacked panel from reaching the breakers, and the relay's settings only change through a checked write.</p></div>
+      <div class="drop-body"><p>No. Trip times come from the protection logic and the relay's sample clock. The timed trip lands at 403.75 ms under QEMU and on Graviton3 alike, and the same core on Linux trips within a quarter millisecond (one sample) of QNX.</p><p>What QNX adds is everything around the logic. On Graviton3 the whole signed path from sample to breaker took 77.5 µs median. The kernel told the standby a relay died in 0.05 ms. The policy stops a hacked panel from reaching the breakers, and the relay's settings only change through a checked write.</p><p>We also ran the same relay on Ubuntu on the same Graviton3. Linux ran the relay's own math faster, 29 µs against 46 µs, and its sample clock was steadier. QNX got the trip to the breaker faster, 60 µs against 106 µs, and told the standby a relay died in 0.05 ms against 19.5 ms. The full table is in the README.</p></div>
     </details>
     <details class="drop">
       <summary>What does the security policy not stop?</summary>
