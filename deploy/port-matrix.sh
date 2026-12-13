@@ -7,7 +7,8 @@
 #   arch       x86_64 (default) or aarch64le, must match the target
 #   interface  the target's Ethernet interface for GOOSE and SV (default vtnet0)
 # Needs: root ssh to the target with a key, the QNX SDP for strip, python3.
-# Env:   GT_UPSTREAM_DIR  libiec61850 tree built by port/build.sh (default third_party/libiec61850)
+# Env:   GT_SSH_KEY       ssh key for root on the target (default: ssh's own choice)
+#        GT_UPSTREAM_DIR  libiec61850 tree built by port/build.sh (default third_party/libiec61850)
 #        GT_MATRIX_OUT    where raw logs and results go (default evidence/port/raw)
 #
 # How a case runs: the example binaries are copied to /tmp/gtx on the target (the
@@ -40,6 +41,7 @@ case "$ARCH" in
   *) echo "unknown arch $ARCH"; exit 2 ;;
 esac
 SSHO=(-q -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes -o ConnectTimeout=8)
+if [ -n "${GT_SSH_KEY:-}" ]; then SSHO+=(-i "$GT_SSH_KEY"); fi   # e.g. the key of a cloud QNX instance
 T=/tmp/gtx
 
 [ -d "$BUILD/examples" ] || { echo "no build at $BUILD, run port/build.sh $ARCH first"; exit 2; }

@@ -260,6 +260,25 @@ def start_config(cfg, a):
             "GT_KEEP_DELAY_MS": env.get("GT_KEEP_DELAY_MS")}
 
 
+def quiet_baseline(t, seconds):
+    """The pair with no fault and no kill: any takeover in this time is a false one."""
+    def snap():
+        s = state(t, True)
+        return {n: {"pid": s[n].get("pid"), "role": role(s[n]), **{k: (s[n].get("redundancy") or {}).get(k) for k in
+                ("takeovers", "stepdowns", "hb_ms", "lag_max", "hb_miss", "death_notice", "last_takeover")}}
+                for n in r2_nodes(True) if s.get(n)}
+    s0 = snap()
+    time.sleep(seconds)
+    s1 = snap()
+    false = 0
+    for n in s1:
+        if n in s0 and s0[n]["pid"] == s1[n]["pid"]:
+            false += (s1[n]["takeovers"] or 0) - (s0[n]["takeovers"] or 0)
+        else:
+            false += 1      # a relay restarted: counted as a fault of the baseline
+    return {"seconds": seconds, "before": s0, "after": s1, "false_takeovers": false}
+
+
 def stats(xs):
     xs = [x for x in xs if x is not None]
     if not xs:
@@ -340,12 +359,14 @@ def main():
     ap.add_argument("--hb", default="8,500")
     ap.add_argument("--ifname", default="vtnet0")
     ap.add_argument("--emulated", default="yes")
+    ap.add_argument("--baseline-s", type=int, default=0,
+                    help="before the heartbeat only cases: run the pair this long with no fault and no kill, count takeovers")
     a = ap.parse_args()
     date = datetime.datetime.now().strftime("%Y-%m-%d")
     out = a.out or os.path.join(ROOT, "evidence", "live", f"{date}-stakes.json")
     t = Target(a.ip)
     _, uname, _ = t.sh("uname -a; pidin info | head -2")
-    rows, configs = [], {}
+    rows, configs, baselines = [], {}, {}
     order = [("pair_kernel", "AD"), ("pair_hb", "CE"), ("single", "B")]
     for cfg, cs in order:
         cs = [c for c in cs if c in a.cases]
@@ -357,6 +378,9 @@ def main():
         r2args = r2args.strip() if r2args.strip().startswith("./gt-relay") else f"./gt-relay -i {a.ifname} -n 2"
         configs[cfg] = {"env": env, "processes": procs.strip().splitlines()}
         print(f"{cfg}: {env}", flush=True)
+        if cfg == "pair_hb" and a.baseline_s > 0:
+            baselines[cfg] = quiet_baseline(t, a.baseline_s)
+            print(f"  quiet baseline: {baselines[cfg]}", flush=True)
         for c in cs:
             for k in range(1, a.runs + 1):
                 row = one_run(t, c, k, r2args)
@@ -386,8 +410,12 @@ def main():
                         "write at once; the model starts the fault at the next 0 degree point of phase A, so the kill lands up to "
                         "one power cycle (20 ms) before the fault's inception. Standby heartbeat window -H " + a.hb +
                         " (the QEMU setting), gt-keep restart delay " + str(a.keep_delay_ms) + " ms.")
-        if a.emulated == "yes" else "Measured on hardware.",
+        if a.emulated == "yes" else
+        ("Fault to breaker open and operate times are model time (the sample clock). Kill to takeover and kill to first "
+         "GOOSE are wall clock on CLOCK_MONOTONIC of the target, measured on hardware. Standby heartbeat window -H " + a.hb +
+         ", gt-keep restart delay " + str(a.keep_delay_ms) + " ms."),
         "configs": configs,
+        "quiet_baseline": baselines,
         "summary": summarise(rows),
         "runs": rows,
     }
