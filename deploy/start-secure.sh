@@ -14,7 +14,8 @@
 #                 and relay b (-R standby, SV thread on CPU GT_STANDBY_CPU, default 1), each
 #                 under gt-keep
 #   GT_MMS=1      gt-ied, the relay's IEC 61850 MMS server, read only, on TCP GT_MMS_PORT
-#                 (default 102; extra arguments GT_IED_ARGS)
+#                 (default 10102 here: io-sock keeps ports below 1024 for root, and gt-ied runs
+#                 as uid 2021; extra arguments GT_IED_ARGS)
 #   GT_KEY=1      GOOSE authentication (-K /data/gridtrip/keys/goose.key on every relay and
 #                 breaker; deploy/goose-key.sh first)
 #
@@ -62,7 +63,7 @@ start gt-breaker gt_breaker_t 2012 gt-breaker -i $IF $KEYARG ${GT_BREAKER_ARGS:-
 if [ \"$COORD\" = 1 ]; then
   start gt-breaker2 gt_breaker2_t 2014 gt-breaker -i $IF -n 2 $KEYARG ${GT_BREAKER2_ARGS:-};  waitdev /dev/gridtrip/breaker2
 fi
-if [ \"${GT_MMS:-0}\" = 1 ]; then start gt-ied gt_ied_t 2021 gt-ied -p ${GT_MMS_PORT:-102} ${GT_IED_ARGS:-}; fi
+if [ \"${GT_MMS:-0}\" = 1 ]; then start gt-ied gt_ied_t 2021 gt-ied -p ${GT_MMS_PORT:-10102} ${GT_IED_ARGS:-}; fi
 if [ -x ./gt-panel ]; then start gt-panel gt_panel_t 2020 gt-panel -a ${GT_PANEL_BIND:-127.0.0.1} ${GT_PANEL_ARGS:-}; fi
 sleep 1
 pidin -F '%N %b %p %J' | grep 'gt-'

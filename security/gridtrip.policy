@@ -58,7 +58,7 @@ ability vfs/pregrow allow { root };
 ability vfs/relearn allow { root };
 ability vfs/stats-clear allow { root };
 ability vfs/fs-control allow { root };
-ability network/privport allow { root nonroot };
+ability network/privport allow { root };
 ability network/rawsocket allow { root };
 ability network/reuseport allow { root };
 ability network/ipsec allow { root };
@@ -241,7 +241,8 @@ allow gt_panel_t self:ability {
 
 # --- gt-ied: the relay's IEC 61850 MMS server (src/qnx/ied/gt_ied.c). It is
 #   exposed to the station network like the panel, so it gets less: it
-#   listens on TCP 102 (network/privport, the MMS port is below 1024) and
+#   listens on TCP (start-secure.sh uses 10102: io-sock declares network/privport
+#   for root only, so a non root type cannot take 102 without changing io-sock) and
 #   reads the relay node and events stream (gt_relay_ctl_t) and the breaker
 #   node (gt_breaker_t). No plant channel at all, no mechanism (S2), no
 #   priority ability (S3), no spawn, fork, pathspace or identity change (S5),
@@ -253,7 +254,6 @@ allow gt_ied_t self:ability {
     prot_exec
     map_fixed
     network/jailroot
-    network/privport
     channel_connect:slogger_t,io_sock_t,gt_relay_ctl_t,gt_breaker_t
 };
 
@@ -303,7 +303,7 @@ allow user_root_t self:ability {
     public_channel
 };
 allow user_root_t self:ability {
-    gain_priv:pathspace,spawn,prot_exec,pgrp,priority,map_fixed,public_channel,channel_connect,high_resolution_timer,settypeid,network/privport,
+    gain_priv:pathspace,spawn,prot_exec,pgrp,priority,map_fixed,public_channel,channel_connect,high_resolution_timer,settypeid,
         gt_relay:settings:gt_relay_t, gt_relay:reset:gt_relay_t, gt_breaker:operate:gt_breaker_t,
         gt_relay:settings:gt_relay2_t, gt_relay:reset:gt_relay2_t, gt_breaker:operate:gt_breaker2_t,
         gt_plant:reset:gt_plant_t, gt_plant:jam:gt_plant_t
