@@ -2,7 +2,8 @@
 """Don't trust us, check it.
 
 Reads the committed evidence files, recomputes every headline number that
-README.md ("Measured, not guessed") and the landing proof strip state, and
+README.md ("Measured, not guessed", "What it saves", "Why QNX") and the landing
+page (before and after, proof row, the port, Why QNX, the story steps) state, and
 prints one line per claim:
 
     [ok] or [MISMATCH]  claim  | claimed X, recomputed Y | file
@@ -104,8 +105,25 @@ def c_standby_baseline():
 def c_standby_median():
     kill, _ = standby_runs()
     ms = [r["failover"]["kill_to_goose_us"] / 1000.0 for r in kill]
-    return [("median kill to first GOOSE ms", claimed(README, r"median ([\d.]+) ms from the kill"),
-             round(statistics.median(ms), 1))]
+    return [("median kill to first GOOSE ms (Measured row)", claimed(README, r"median ([\d.]+) ms from the kill to its first GOOSE"),
+             round(statistics.median(ms), 1)),
+            ("worst kill to first GOOSE ms (Measured row)", claimed(README, r"its first GOOSE, worst ([\d.]+) ms, emulated, in these (\d+) runs"),
+             round(max(ms), 2)),
+            ("runs in that set", claimed(README, r"its first GOOSE, worst [\d.]+ ms, emulated, in these (\d+) runs"), len(kill)),
+            ("median kill to first GOOSE ms (Why QNX)", claimed(README, r"first GOOSE: median ([\d.]+) ms, worst [\d.]+ ms \(emulated\)"),
+             round(statistics.median(ms), 1)),
+            ("worst kill to first GOOSE ms (Why QNX)", claimed(README, r"first GOOSE: median [\d.]+ ms, worst ([\d.]+) ms \(emulated\)"),
+             round(max(ms), 2))]
+
+
+def c_standby_unasked():
+    """The no kill run where the standby took over unasked: the one baseline run that fails its checks."""
+    _, base = standby_runs()
+    bad = [r["run"] for r in base if not r["ok"]]
+    n = claimed(README, r"after no kill run (\d+), relay b became the active relay on its own")
+    return [("no kill runs failing a check", 1.0, float(len(bad))),
+            ("which run", n, float(bad[0]) if bad else -1.0),
+            ("README Why QNX names the same run", claimed(README, r"took over unasked \(no kill run (\d+) above\)"), float(bad[0]) if bad else -1.0)]
 
 
 # ------------------------------------------------------------ coordination
@@ -142,8 +160,23 @@ def c_r2_operate():
     _, r2, r2_beyond, _ = coord_live()
     sess_r2 = [b for _, b in coord_session()]
     allr2 = [r2_beyond, r2] + sess_r2
-    return [("R2 fastest operate ms", claimed(README, r"\(([\d.]+) to [\d.]+ ms across live runs\)"), min(allr2)),
-            ("R2 slowest operate ms", claimed(README, r"\([\d.]+ to ([\d.]+) ms across live runs\)"), max(allr2))]
+    pat = r"\(([\d.]+) to ([\d.]+) ms: ([\d.]+) in the recording, ([\d.]+) in the live runs\)"
+    return [("R2 fastest operate ms", claimed(README, pat, 1), min(allr2)),
+            ("R2 slowest operate ms", claimed(README, pat, 2), max(allr2)),
+            ("R2 in the recording", claimed(README, pat, 3), max(sess_r2) if min(sess_r2) == max(sess_r2) else -1.0),
+            ("R2 in the live runs", claimed(README, pat, 4), r2 if r2 == r2_beyond else -1.0)]
+
+
+def c_r1_backup():
+    """R1's backup trip: 847.25 ms in the recording, 857.25 ms in the live run, labelled each where shown."""
+    r1, _, _, _ = coord_live()
+    sess_r1 = [a for a, _ in coord_session()]
+    rec = max(sess_r1) if min(sess_r1) == max(sess_r1) else -1.0
+    return [("README: R1 in the recording", claimed(README, r"at ([\d.]+) ms in the recording played at /app"), rec),
+            ("README: R1 in the live run", claimed(README, r"at ([\d.]+) ms in the live run\."), r1),
+            ("landing step: R1 in this recording", claimed(LANDING, r"This recording: it steps in at ([\d.]+) ms"), rec),
+            ("landing step: R1 in the live run", claimed(LANDING, r"The live run: ([\d.]+) ms"), r1),
+            ("landing step: minimum margin", claimed(LANDING, r"Both at least ([\d.]+) ms after the far relay"), min(margins()))]
 
 
 def c_r1_operate():
@@ -252,13 +285,73 @@ def timed_runs():
 
 def c_timed():
     runs = timed_runs()
-    want = claimed(README, r"The relay timed ([\d.]+) ms every time")
+    pat = r"(\d+) of (\d+) tripped at ([\d.]+) ms: the IEC"
+    want = claimed(README, pat, 3)
     timed_ok = sum(1 for r in runs if abs(r["operate_minus_held_ms"] - want) < 1e-9)
     exact = sum(1 for r in runs if abs(r["operate_ms"] - want) < 1e-9 and r["held_ms"] == 0)
-    return [("runs timed at %s ms (operate minus held)" % num(want), claimed(README, r"timed in (\d+) of \d+ runs"), timed_ok),
-            ("runs in total", claimed(README, r"timed in \d+ of (\d+) runs"), len(runs)),
-            ("runs tripping at exactly that time, no hold", claimed(README, r"(\d+) of \d+ tripped at exactly"), exact),
-            ("latest trip ms", claimed(README, r"later, up to ([\d.]+) ms"), max(r["operate_ms"] for r in runs))]
+    late = [r for r in runs if r["held_ms"] > 0]
+    allp = r"all (\d+) of (\d+) match ([\d.]+) ms"
+    return [("runs tripping at %s ms, no hold" % num(want), claimed(README, pat, 1), exact),
+            ("runs in total", claimed(README, pat, 2), len(runs)),
+            ("runs delayed by a hold", claimed(README, r"The other (\d+) were delayed by QEMU"), len(late)),
+            ("latest trip ms", claimed(README, r"tripped later, up to ([\d.]+) ms"), max(r["operate_ms"] for r in runs)),
+            ("runs at %s ms once the held time is taken out" % num(want), claimed(README, allp, 1), timed_ok),
+            ("of runs", claimed(README, allp, 2), len(runs)),
+            ("the time they match", claimed(README, allp, 3), want)]
+
+
+# ------------------------------------------------------- the other live runs
+F_LIVE5 = [LIVE + "2026-12-08-qemu.json", LIVE + "2026-12-08-qemu-spin-run1.json", LIVE + "2026-12-08-qemu-spin-run2.json",
+           F_HOLD1, F_HOLD2]
+
+
+def first_trip(f, scen, kind, element):
+    for s in jload(f)["scenarios"]:
+        if s["name"] == scen:
+            for t in s.get("trips", []):
+                if t["type"] == kind and t["element"] == element:
+                    return t["operate_ms_model_time"]
+    return None
+
+
+def c_live_instant():
+    """6.0 ms and 10.25 ms instant trips, 160.25 ms breaker failure, 27 of 27 scenarios, in the five live runs."""
+    temp = [first_trip(f, "temporary_3ph_reclose", "TRIP", "50") for f in F_LIVE5]
+    jam = [first_trip(f, "jammed_breaker_bf_upstream", "TRIP", "50") for f in F_LIVE5]
+    bf = [first_trip(f, "jammed_breaker_bf_upstream", "BF_TRIP", "50BF") for f in F_LIVE5]
+    t6 = claimed(README, r"\*\*([\d.]+) ms and [\d.]+ ms\*\* \| Instant")
+    t10 = claimed(README, r"\*\*[\d.]+ ms and ([\d.]+) ms\*\* \| Instant")
+    n5 = claimed(README, r"the same value in each of the (\d+) live runs")
+    bfm = r"\*\*([\d.]+) ms\*\* \| Breaker failure \(50BF\).*?([\d.]+) ms in (\d+) of the (\d+) live runs, ([\d.]+) ms in the first"
+    passed = sum(sum(1 for s in jload(f)["scenarios"] if s["pass"]) for f in F_LIVE5)
+    total = sum(len(jload(f)["scenarios"]) for f in F_LIVE5)
+    return [("temporary fault 50 trip ms, runs at that time", n5, float(sum(1 for x in temp if x == t6))),
+            ("jammed breaker 50 trip ms, runs at that time", n5, float(sum(1 for x in jam if x == t10))),
+            ("live runs", n5, float(len(F_LIVE5))),
+            ("50BF ms, runs at that time", claimed(README, bfm, 3), float(sum(1 for x in bf if x == claimed(README, bfm, 1)))),
+            ("50BF in the first run (2026-12-08-qemu.json)", claimed(README, bfm, 5), bf[0]),
+            ("live scenarios passed", claimed(README, r"\*\*(\d+) of \d+\*\* \| Live scenarios passed"), float(passed)),
+            ("live scenarios", claimed(README, r"\*\*\d+ of (\d+)\*\* \| Live scenarios passed"), float(total))]
+
+
+# ------------------------------------------------------- Linux host, same faults
+F_LINUX = "evidence/host/2026-12-13-linux-same-faults.txt"
+
+
+def c_linux():
+    rows = {d["id"]: d for d in (json.loads(l) for l in text(F_LINUX).splitlines() if l.startswith("{"))}
+    t51, t50 = rows["ar-3PH-l050-r00"], rows["angle-3PH-000"]
+    qnx51 = [r["operate_ms"] for r in timed_runs() if r["held_ms"] == 0]
+    qnx51 = qnx51[0] if qnx51 and min(qnx51) == max(qnx51) else -1.0
+    qnx50 = first_trip(F_HOLD2, "jammed_breaker_bf_upstream", "TRIP", "50")
+    pat = r"([\d.]+) ms instant on both, ([\d.]+) ms timed on Linux against ([\d.]+) ms on QNX"
+    return [("Linux instant ms", claimed(README, pat, 1), t50["op_ms"]),
+            ("QNX instant ms, same fault", claimed(README, pat, 1), qnx50),
+            ("Linux timed ms", claimed(README, pat, 2), t51["op_ms"]),
+            ("QNX timed ms", claimed(README, pat, 3), qnx51),
+            ("same fault current: Linux within 0.1 A of the median QNX timed run (1 yes)", 1.0,
+             1.0 if abs(statistics.median(r["i_a"] for r in timed_runs()) - t51["i_fault_a"]) <= 0.1 + 1e-9 else 0.0),
+            ("difference is one sample or less (1 yes)", 1.0, 1.0 if abs(qnx51 - t51["op_ms"]) <= 0.25 + 1e-9 else 0.0)]
 
 
 # ----------------------------------------------------------- scenario suite
@@ -310,17 +403,44 @@ def med(xs):
 def c_stakes_row():
     a, b, c = stakes_case("A"), stakes_case("B"), stakes_case("C")
     return [("kernel standby: median kill to takeover (emulated)",
-             claimed(README, r"took over in a median ([\d.]+) ms \(emulated\)"), med([r["kill_to_takeover_ms_emulated"] for r in a])),
-            ("kernel standby: median fault to Q2 open", claimed(README, r"opened Q2 at a median ([\d.]+) ms"),
+             claimed(README, r"took over a median ([\d.]+) ms after the kill \(wall clock, emulated\)"), med([r["kill_to_takeover_ms_emulated"] for r in a])),
+            ("kernel standby: median fault to Q2 open", claimed(README, r"Q2 opened a median ([\d.]+) ms after the fault"),
              med([r["fault_to_clearing_open_ms"] for r in a])),
-            ("no standby: median fault to Q1 open", claimed(README, r"backed up at a median ([\d.]+) ms"),
+            ("no standby: median fault to Q1 open", claimed(README, r"Q1 opened a median ([\d.]+) ms after the fault"),
              med([r["fault_to_clearing_open_ms"] for r in b])),
-            ("heartbeat only: median kill to takeover (emulated)", claimed(README, r"needed a median ([\d.]+) ms to notice"),
+            ("heartbeat only: median kill to takeover (emulated)", claimed(README, r"needed a median ([\d.]+) ms from the kill to take over"),
              med([r["kill_to_takeover_ms_emulated"] for r in c])),
+            ("heartbeat only: timeout ms (README)", claimed(README, r"watches heartbeats, with a (\d+) ms timeout"), heartbeat_window_ms()),
             ("kernel standby: homes dark in every run", claimed(README, r"the ([\d,]+) homes beyond Q2 went dark"),
              float(max(r["homes"]["dark"] for r in a))),
             ("no standby: homes dark in every run", claimed(README, r"all ([\d,]+) homes went dark"),
              float(min(r["homes"]["dark"] for r in b)))]
+
+
+def heartbeat_window_ms():
+    """The heartbeat window the heartbeat only pair ran with: -H <frames>,<ms> on its relays."""
+    procs = jload(F_STAKES)["configs"]["pair_hb"]["processes"]
+    wins = {float(m.group(1)) for p in procs for m in [re.search(r"-H \d+,(\d+)", p)] if m and "-W0" in p}
+    if len(wins) != 1:
+        raise ValueError("heartbeat window not found once in the heartbeat only config")
+    return wins.pop()
+
+
+def c_stakes_takeover():
+    """Kill to takeover, a different measure from fault to breaker open, for the four standby cases."""
+    pat = (r"median: ([\d.]+) ms \(timed fault\) and ([\d.]+) ms \(instant fault\) with the kernel notice, "
+           r"([\d.]+) ms and ([\d.]+) ms on heartbeats only")
+    out = []
+    for g, c in ((1, "A"), (2, "D"), (3, "C"), (4, "E")):
+        out.append(("case %s median kill to takeover (emulated)" % c, claimed(README, pat, g),
+                    med([r["kill_to_takeover_ms_emulated"] for r in stakes_case(c)])))
+    m = r"cleared a median ([\d.]+) ms after it started, against ([\d.]+) ms with the kernel notice"
+    out.append(("README Why QNX: heartbeat only, instant fault, fault to Q2 open", claimed(README, m, 1),
+                med([r["fault_to_clearing_open_ms"] for r in stakes_case("E")])))
+    out.append(("README Why QNX: kernel notice, instant fault, fault to Q2 open", claimed(README, m, 2),
+                med([r["fault_to_clearing_open_ms"] for r in stakes_case("D")])))
+    out.append(("README Why QNX: heartbeat timeout ms", claimed(README, r"we chose (\d+) ms to ride out QEMU stalls"), heartbeat_window_ms()))
+    return out
 
 
 def c_stakes_table():
@@ -397,11 +517,16 @@ def c_stakes_landing():
     n = int(m.group(1).replace(",", ""))
     out.append(("panel D homes dark %d, runs" % n, float(m.group(2)), dark_all(d, n)))
     out.append(("panel D runs", float(m.group(3)), float(len(d))))
-    m = re.search(r"the power was cut at (\d+) ms\. On heartbeats only, as you would build it without QNX message passing, it took (\d+) ms", h)
+    m = re.search(r"breaker open (\d+) ms after the fault with the kernel notice, (\d+) ms with a (\d+) ms heartbeat timeout", h)
     if not m:
         raise Missing("Why QNX line not found in %s" % LANDING)
     out.append(("Why QNX: kernel notice ms", float(m.group(1)), shown(m.group(1), med([r["fault_to_clearing_open_ms"] for r in d]))))
     out.append(("Why QNX: heartbeats only ms", float(m.group(2)), shown(m.group(2), med([r["fault_to_clearing_open_ms"] for r in e]))))
+    out.append(("Why QNX: heartbeat timeout ms", float(m.group(3)), heartbeat_window_ms()))
+    m = re.search(r"waits out a (\d+)&nbsp;ms heartbeat timeout", fig("E").group(3))
+    if not m:
+        raise Missing("heartbeat timeout not found on panel E")
+    out.append(("panel E heartbeat timeout ms", float(m.group(1)), heartbeat_window_ms()))
     m = re.search(r"Homes are illustrative: ([\d,]+) for each half of the model line\. Each time is the median of (\d+) live runs", h)
     homes = {r["homes"]["before_q2"] for c in "ABCDE" for r in stakes_case(c)} | {r["homes"]["beyond_q2"] for c in "ABCDE" for r in stakes_case(c)}
     out.append(("homes per half of the line", float(m.group(1).replace(",", "")), float(homes.pop()) if len(homes) == 1 else -1.0))
@@ -435,26 +560,84 @@ def c_port():
     return out
 
 
+def c_port_landing():
+    """The port section on the landing, against the same port evidence and the repo."""
+    d = jload(F_PORT)
+    h = text(LANDING)
+    full, default = d["builds"]["full"], d["builds"]["default"]
+    m = re.search(r"<b>(\d+) of (\d+)</b><span>Upstream examples pass on QNX 8\.0\. Default build: (\d+) of (\d+)\.", h)
+    i = re.search(r"<b>(\d+) of (\d+)</b><span>Linux clients talk to the QNX servers", h)
+    p = re.search(r"<b>(\d+) patches</b>", h)
+    tag = re.search(r'TAG="([^"]+)"', text("port/build.sh")).group(1)
+    shown_tag = re.search(r"libiec61850 (v[\d.]+) ran on Linux", h)
+    fails = re.search(r"(\w+) fail: the SNTP client", h)
+    words = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5}
+    if not (m and i and p and shown_tag and fails):
+        raise Missing("port section numbers not found in %s" % LANDING)
+    failed = [r["example"] for r in full["results"] if not r["pass"]]
+    return [("landing: examples passing (all)", float(m.group(1)), full["examples_pass"]),
+            ("landing: examples built (all)", float(m.group(2)), full["examples_built"]),
+            ("landing: default build passing", float(m.group(3)), default["examples_pass"]),
+            ("landing: default build built", float(m.group(4)), default["examples_built"]),
+            ("landing: interop pairs passing", float(i.group(1)), d["interop"]["pairs_pass"]),
+            ("landing: interop pairs", float(i.group(2)), d["interop"]["pairs"]),
+            ("landing: patches, files in port/patches", float(p.group(1)), float(len(list((ROOT / "port/patches").glob("*.patch"))))),
+            ("landing: upstream tag is the one port/build.sh fetches (1 yes)", 1.0, 1.0 if shown_tag.group(1) == tag else 0.0),
+            ("landing: examples failing", float(words.get(fails.group(1).lower(), -1)), float(len(failed))),
+            ("one of them is the SNTP client (1 yes)", 1.0, 1.0 if "sntp_example" in failed else 0.0),
+            ("landing Why QNX: attacks refused", claimed(LANDING, r"(\d+) of \d+ attacks refused\.</span>"),
+             claimed(README, r"\*\*(\d+) of \d+\*\* \| Attacks from a taken over"))]
+
+
+F_PBUILD = "evidence/port/2026-12-13-build.txt"
+
+
+def c_port_build():
+    t = text(F_PBUILD)
+    steps = re.findall(r"^default (?:x86_64|aarch64le), clean, before 0006: \[(\d+)/(\d+)\]$", t, re.M)
+    full = re.findall(r"^full (?:x86_64|aarch64le), clean with 0006: \[(\d+)/(\d+)\]$", t, re.M)
+    ex = re.findall(r"^== default build, (?:x86_64|aarch64le): (\d+) example programs$", t, re.M)
+    exf = re.findall(r"^== full \(GT_FULL=1\) build, (?:x86_64|aarch64le): (\d+) example programs$", t, re.M)
+    if len(steps) != 2 or len(full) != 2 or len(ex) != 2 or len(exf) != 2:
+        raise ValueError("build lines for both architectures not found in %s" % F_PBUILD)
+    pat = r"\*\*(\d+) of (\d+), (\d+) examples\*\* \| libiec61850 build steps"
+    fp = r"\((\d+) of (\d+) steps and (\d+) examples in the full build\)"
+    return [("default build steps done, both architectures", claimed(README, pat, 1), float(min(int(a) for a, _ in steps))),
+            ("default build steps", claimed(README, pat, 2), float(max(int(b) for _, b in steps))),
+            ("every step done (1 yes)", 1.0, 1.0 if all(a == b for a, b in steps + full) else 0.0),
+            ("default build examples", claimed(README, pat, 3), float(min(int(x) for x in ex))),
+            ("full build steps done", claimed(README, fp, 1), float(min(int(a) for a, _ in full))),
+            ("full build steps", claimed(README, fp, 2), float(max(int(b) for _, b in full))),
+            ("full build examples", claimed(README, fp, 3), float(min(int(x) for x in exf)))]
+
+
 def main():
     claim("standby: killed runs operate 403.75 ms, 10 of 10", F_STANDBY, c_standby_kill)
     claim("standby: the 10 no kill runs operate at the same time", F_STANDBY, c_standby_baseline)
-    claim("standby: median kill to first GOOSE (emulated)", F_STANDBY, c_standby_median)
+    claim("standby: kill to first GOOSE, median and worst (emulated)", F_STANDBY, c_standby_median)
+    claim("standby: the one no kill run where the standby took over unasked", F_STANDBY, c_standby_unasked)
     claim("coordination: R2 operate time range (live and recorded)", F_COORD + " and " + F_SESSION, c_r2_operate)
     claim("coordination: R1 backs up R2 by this margin range", F_COORD + " and " + F_SESSION, c_r1_operate)
+    claim("coordination: R1 backup trip, recording and live run labelled", F_COORD + " and " + F_SESSION, c_r1_backup)
     claim("coordination: live margin field equals R1 minus R2", F_COORD, c_live_margin_field)
     claim("coordination: minimum margin across both", F_COORD + " and " + F_SESSION, c_min_margin)
     claim("coordination: 0.3 s requirement is cleared", F_COORD, c_requirement)
     claim("coordination: offline cases 285 of 285", F_CSUITE, c_csuite)
     claim("stakes: homes dark with and without the standby (Measured row)", F_STAKES, c_stakes_row)
     claim("stakes: What it saves table, five cases", F_STAKES, c_stakes_table)
+    claim("stakes: kill to takeover per case, and the README Why QNX numbers", F_STAKES, c_stakes_takeover)
     claim("stakes: landing before and after, and the Why QNX line", F_STAKES, c_stakes_landing)
     claim("GOOSE auth: 15 frames refused, breaker stayed closed", F_AUTH, c_auth)
     claim("attacks: panel 23 of 24 denied, the one allowed", F_ATTACK, c_attacks)
     claim("51 timed runs: 20 of 20 at 403.75 ms minus held, 15 exact", F_HOLD1 + " and " + F_HOLD2, c_timed)
+    claim("live runs: 6.0 and 10.25 ms instant, 160.25 ms breaker failure, 27 of 27", ", ".join(F_LIVE5), c_live_instant)
+    claim("Linux host: same faults within one sample of QNX", F_LINUX + " and " + F_HOLD2, c_linux)
     claim("scenario suite: 194 of 207, 0 wrong", F_HOST, c_suite)
     claim("unit tests: 1,355 checks", F_HOST, c_checks)
     claim("MMS: a standard IEC 61850 client browsed the relay and got the trip report", F_MMS, c_mms)
     claim("port: libiec61850 examples passing on QNX, and the interop pairs", F_PORT, c_port)
+    claim("port: the landing's port section", F_PORT + " and port/", c_port_landing)
+    claim("port: build steps and example programs, both architectures", F_PBUILD, c_port_build)
     bad = RESULTS.count(False)
     print("\n%d claims checked, %d ok, %d mismatch" % (len(RESULTS), RESULTS.count(True), bad))
     if bad:
