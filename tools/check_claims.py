@@ -873,6 +873,37 @@ def c_hw_load():
             ("Why QNX: 1 s hang check false takeovers", float(whyq.group(4)), float(runs["K1000"]["false_takeovers"]))]
 
 
+F_HW_PORT = HW + "07-port-matrix.json"
+
+
+def c_hw_port():
+    row = hw_row(r"\d+ of \d+ libiec61850 examples on aarch64")
+    a = jload(F_HW_PORT)
+    x = jload(F_PORT)["builds"]["full"]
+    fa = sorted(r["example"] for r in a["results"] if not r["pass"])
+    fx = sorted(r["example"] for r in x["results"] if not r["pass"])
+    extra = [e for e in fa if e not in fx]
+    return [("examples passing on aarch64", rx(row, r"\*\*(\d+) of"), float(a["examples_pass"])),
+            ("examples built", rx(row, r"\*\*\d+ of (\d+)"), float(a["examples_built"])),
+            ("x86_64 count for comparison", rx(row, r"\((\d+) of \d+ there\)"), float(x["examples_pass"])),
+            ("every x86_64 failure also fails here (1 yes)", 1.0, 1.0 if all(e in fa for e in fx) else 0.0),
+            ("failures beyond x86_64 (the word in the row)",
+             {"one": 1.0, "two": 2.0, "three": 3.0, "four": 4.0}[re.search(r"(\w+) more fail here", row).group(1)], float(len(extra))),
+            ("those are the TLS pair and the log server (1 yes)", 1.0,
+             1.0 if extra == ["server_example_logging", "tls_client_example", "tls_server_example"] else 0.0),
+            ("all three pass in the clock set rerun (1 yes)", 1.0,
+             1.0 if all(r["pass"] for r in jload(HW + "07b-port-clock-set.json")["results"] if r["example"] in extra) else 0.0),
+            ("clock set run: examples with rules", rx(row, r"covered (\d+) of the 47"),
+             float(sum(1 for r in jload(HW + "07b-port-clock-set.json")["results"] if r["rules"] > 0))),
+            ("clock set run: all of those passed", rx(row, r"all (\d+) passed"), float(jload(HW + "07b-port-clock-set.json")["examples_pass"])),
+            ("clock set run: rules held", rx(row, r"(\d+) of \d+ rules\. The five"), float(jload(HW + "07b-port-clock-set.json")["rules_held"])),
+            ("clock set run: rules", rx(row, r"\d+ of (\d+) rules\. The five"), float(jload(HW + "07b-port-clock-set.json")["rules"])),
+            ("skipped ones = x86_64 failures plus the R-GOOSE publisher, which passed in the full run (1 yes)", 1.0,
+             1.0 if sorted(r["example"] for r in jload(HW + "07b-port-clock-set.json")["results"] if r["rules"] == 0)
+             == sorted(fx + ["r_goose_publisher_example"]) and "r_goose_publisher_example" not in fa else 0.0),
+            ]
+
+
 def main():
     claim("standby: killed runs operate 403.75 ms, 10 of 10", F_STANDBY, c_standby_kill)
     claim("standby: the 10 no kill runs operate at the same time", F_STANDBY, c_standby_baseline)
@@ -909,6 +940,7 @@ def main():
     claim("Graviton3: 50 ms heartbeat window, instant fault duration and I squared t", F_HW_STK20 + " and " + F_HW_STK50, c_hw_hb50)
     claim("Graviton3: unit tests and the scenario suite on the target", F_HW_UNIT, c_hw_unit)
     claim("Graviton3: MMS through an ssh tunnel", F_HW_MMS, c_hw_mms)
+    claim("Graviton3: port coverage on aarch64", F_HW_PORT + " and " + F_PORT, c_hw_port)
     claim("Graviton3: false takeovers under load, heartbeat windows and the kernel notice", F_HW_LOAD, c_hw_load)
     bad = RESULTS.count(False)
     print("\n%d claims checked, %d ok, %d mismatch" % (len(RESULTS), RESULTS.count(True), bad))

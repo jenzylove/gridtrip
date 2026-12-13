@@ -1,0 +1,302 @@
+server_example_basic_io	basic_io_client1	target	nocore	/var/dumper/server_example_basic_io.core	1
+iec61850_client_example1	basic_io_client1	target	nocore	/var/dumper/iec61850_client_example1.core	1
+server_example_basic_io	basic_io_client1	server	has	Connection opened	1
+server_example_basic_io	basic_io_client1	server	has	RCB: EventsRCB01 event:	1
+server_example_basic_io	basic_io_client1	server	lacks	Starting server failed	1
+iec61850_client_example1	basic_io_client1	client	has	Connected	1
+iec61850_client_example1	basic_io_client1	client	has	read float value: 	1
+iec61850_client_example1	basic_io_client1	client	has	RptEna = 	1
+iec61850_client_example1	basic_io_client1	client	has	received report for simpleIOGenericIO/LLN0.RP.EventsRCB01	1
+iec61850_client_example1	basic_io_client1	client	lacks	Failed to connect	1
+iec61850_client_example1	basic_io_client1	client	lacks	Failed to read value	1
+iec61850_client_example1	basic_io_client1	client	lacks	failed to read dataset	1
+iec61850_client_example1	basic_io_client1	client	lacks	report activation failed	1
+iec61850_client_example1	basic_io_client1	client	lacks	Error triggering a GI report	1
+iec61850_client_example_reporting	basic_io_reporting	target	nocore	/var/dumper/iec61850_client_example_reporting.core	1
+iec61850_client_example_reporting	basic_io_reporting	client	has	received report for simpleIOGenericIO/LLN0.RP.EventsRCB with rptId	1
+iec61850_client_example_reporting	basic_io_reporting	client	has	(included for reason	1
+iec61850_client_example_reporting	basic_io_reporting	client	lacks	Reading data set directory failed	1
+iec61850_client_example_reporting	basic_io_reporting	client	lacks	failed to read dataset	1
+iec61850_client_example_reporting	basic_io_reporting	client	lacks	getRCBValues service error	1
+iec61850_client_example_reporting	basic_io_reporting	client	lacks	setRCBValues service error	1
+iec61850_client_example_reporting	basic_io_reporting	client	lacks	Error triggering a GI report	1
+iec61850_client_example_reporting	basic_io_reporting	client	lacks	Failed to connect	1
+iec61850_client_example4	basic_io_client4	target	nocore	/var/dumper/iec61850_client_example4.core	1
+iec61850_client_example4	basic_io_client4	client	hasre	GGIO1\.AnIn1\.mag\.f: -?[0-9]	1
+iec61850_client_example4	basic_io_client4	client	hasre	GGIO1\.AnIn3\.mag\.f: -?[0-9]	1
+iec61850_client_example4	basic_io_client4	client	lacks	Failed to create data set	1
+iec61850_client_example4	basic_io_client4	client	lacks	Failed to read data set	1
+iec61850_client_example4	basic_io_client4	client	lacks	Failed to connect	1
+iec61850_client_async	basic_io_async	target	nocore	/var/dumper/iec61850_client_async.core	1
+iec61850_client_async	basic_io_async	client	has	LD: simpleIOGenericIO variables:	1
+iec61850_client_async	basic_io_async	client	hasre	simpleIOGenericIO/GGIO1\.AnIn1\.mag\.f: -?[0-9]	1
+iec61850_client_async	basic_io_async	client	has	variable: simpleIOGenericIO/GGIO1.AnIn1 has type	1
+iec61850_client_async	basic_io_async	client	hasre	Data set has [0-9]+ entries	1
+iec61850_client_async	basic_io_async	client	hasre	control: ID: [0-9]+ type: [0-9]+ err: 0 success: 1	1
+iec61850_client_async	basic_io_async	client	lacks	Failed to connect	1
+iec61850_client_async	basic_io_async	client	lacks	read object error	1
+iec61850_client_async	basic_io_async	client	lacks	Failed to read object	1
+iec61850_client_async	basic_io_async	client	lacks	Failed to read data set	1
+iec61850_client_async	basic_io_async	client	lacks	Get server directory error	1
+iec61850_client_async	basic_io_async	client	lacks	Failed to send operate	1
+iec61850_client_example_rcbAsync	basic_io_rcbAsync	target	nocore	/var/dumper/iec61850_client_example_rcbAsync.core	1
+iec61850_client_example_rcbAsync	basic_io_rcbAsync	client	hasre	simpleIOGenericIO/GGIO1\.AnIn[12]\.mag\.f: -?[0-9]	1
+iec61850_client_example_rcbAsync	basic_io_rcbAsync	client	hasre	Data set has [0-9]+ entries	1
+iec61850_client_example_rcbAsync	basic_io_rcbAsync	client	has	RptEna = 	1
+iec61850_client_example_rcbAsync	basic_io_rcbAsync	client	has	Success triggering a GI report	1
+iec61850_client_example_rcbAsync	basic_io_rcbAsync	server	has	RCB: EventsRCB01 event: 4	1
+iec61850_client_example_rcbAsync	basic_io_rcbAsync	server	has	RCB: EventsRCB01 event: 6	1
+iec61850_client_example_rcbAsync	basic_io_rcbAsync	client	lacks	Failed to connect	1
+iec61850_client_example_rcbAsync	basic_io_rcbAsync	client	lacks	Failed to read object	1
+iec61850_client_example_rcbAsync	basic_io_rcbAsync	client	lacks	Failed to read data set	1
+iec61850_client_example_rcbAsync	basic_io_rcbAsync	client	lacks	Failed to get RCB Values	1
+iec61850_client_example_rcbAsync	basic_io_rcbAsync	client	lacks	service error	1
+iec61850_client_example_rcbAsync	basic_io_rcbAsync	client	lacks	Error triggering a GI report	1
+mms_utility	basic_io_mms_utility	target	nocore	/var/dumper/mms_utility.core	1
+mms_utility	basic_io_mms_utility	probe	has	MMS connected.	1
+mms_utility	basic_io_mms_utility	probe	has	  vendor:	1
+mms_utility	basic_io_mms_utility	probe	hasre	(^|[[:space:]])simpleIOGenericIO([[:space:]]|$)	1
+mms_utility	basic_io_mms_utility	probe	has	MMS domain variables for domain simpleIOGenericIO	1
+mms_utility	basic_io_mms_utility	probe	has	  GGIO1	1
+mms_utility	basic_io_mms_utility	read	has	Read SUCCESS	1
+mms_utility	basic_io_mms_utility	probe	lacks	MMS connect failed	1
+mms_utility	basic_io_mms_utility	read	lacks	Reading variable failed	1
+server_example_control	control	target	nocore	/var/dumper/server_example_control.core	1
+client_example_control	control	target	nocore	/var/dumper/client_example_control.core	1
+server_example_control	control	server	has	control handler called	1
+server_example_control	control	server	lacks	Starting server failed	1
+client_example_control	control	client	has	simpleIOGenericIO/GGIO1.SPCSO1 operated successfully	1
+client_example_control	control	client	has	simpleIOGenericIO/GGIO1.SPCSO2 operated successfully	1
+client_example_control	control	client	has	simpleIOGenericIO/GGIO1.SPCSO3 operated successfully	1
+client_example_control	control	client	has	simpleIOGenericIO/GGIO1.SPCSO4 operated successfully	1
+client_example_control	control	client	has	simpleIOGenericIO/GGIO1.SPCSO9 operated successfully	1
+client_example_control	control	client	has	Received CommandTermination+.	1
+client_example_control	control	client	lacks	failed to operate	1
+client_example_control	control	client	lacks	failed to select	1
+client_example_control	control	client	lacks	not found in server	1
+client_example_control	control	client	lacks	Connection failed	1
+server_example_simple	simple_client2	target	nocore	/var/dumper/server_example_simple.core	1
+iec61850_client_example2	simple_client2	target	nocore	/var/dumper/iec61850_client_example2.core	1
+server_example_simple	simple_client2	server	lacks	Starting server failed	1
+server_example_simple	simple_client2	client	has	LD: SampleIEDDevice1	1
+iec61850_client_example2	simple_client2	client	hasre	^LD: 	1
+iec61850_client_example2	simple_client2	client	hasre	^  LN: 	1
+iec61850_client_example2	simple_client2	client	hasre	^    DO: 	1
+iec61850_client_example2	simple_client2	client	lacks	Failed to read device list	1
+iec61850_client_example2	simple_client2	client	lacks	Connection failed!	1
+server_example_ca	complex_array	target	nocore	/var/dumper/server_example_ca.core	1
+iec61850_client_example_array	complex_array	target	nocore	/var/dumper/iec61850_client_example_array.core	1
+server_example_ca	complex_array	server	lacks	Starting server failed	1
+server_example_ca	complex_array	client	lacks	Failed to read array	1
+iec61850_client_example_array	complex_array	client	lacks	Failed to read array	1
+iec61850_client_example_array	complex_array	client	lacks	Failed to connect	1
+iec61850_client_example_array	complex_array	client	has	matrix-exit=0	1
+server_example_goose	goose_server	target	nocore	/var/dumper/server_example_goose.core	1
+goose_observer	goose_server	target	nocore	/var/dumper/goose_observer.core	1
+iec61850_client_example_ClientGooseControl	goose_server	target	nocore	/var/dumper/iec61850_client_example_ClientGooseControl.core	1
+iec61850_client_example_ClientGooseControlAsync	goose_server	target	nocore	/var/dumper/iec61850_client_example_ClientGooseControlAsync.core	1
+server_example_goose	goose_server	server	has	Using GOOSE interface: ena0	1
+server_example_goose	goose_server	server	has	Access to GoCB: gcbEvents	1
+server_example_goose	goose_server	server	lacks	Starting server failed	1
+server_example_goose	goose_server	observer	has	goCbRef: simpleIOGenericIO/LLN0$GO$gcbEvents	1
+goose_observer	goose_server	observer	has	GOOSE event:	1
+goose_observer	goose_server	observer	has	vlanTag: found	1
+goose_observer	goose_server	observer	hasre	goCbRef: simpleIOGenericIO/LLN0\$GO\$gcb	1
+goose_observer	goose_server	observer	has	message is valid	1
+goose_observer	goose_server	observer	lacks	Failed to start GOOSE subscriber	1
+iec61850_client_example_ClientGooseControl	goose_server	gc	has	GoEna Value: 1	1
+iec61850_client_example_ClientGooseControl	goose_server	gc	has	GoID Value: events	1
+iec61850_client_example_ClientGooseControl	goose_server	gc	has	GoDatset Value: simpleIOGenericIO/LLN0$Events	1
+iec61850_client_example_ClientGooseControl	goose_server	gc	lacks	Failed to connect	1
+iec61850_client_example_ClientGooseControlAsync	goose_server	gca	has	Access to GoCB	1
+iec61850_client_example_ClientGooseControlAsync	goose_server	gca	has	GoID Value: 	1
+iec61850_client_example_ClientGooseControlAsync	goose_server	gca	lacks	Failed to connect	1
+iec61850_client_example_ClientGooseControlAsync	goose_server	gca	lacks	getGoCBValues service error	1
+iec61850_client_example_ClientGooseControlAsync	goose_server	gca	lacks	Failed to get GoCV values	1
+goose_publisher_example	goose_pubsub	target	nocore	/var/dumper/goose_publisher_example.core	1
+goose_subscriber_example	goose_pubsub	target	nocore	/var/dumper/goose_subscriber_example.core	1
+goose_publisher_example	goose_pubsub	pub	has	Using interface ena0	1
+goose_publisher_example	goose_pubsub	pub	lacks	Failed to create GOOSE publisher	1
+goose_publisher_example	goose_pubsub	sub	hasre	stNum: 1 sqNum: [0-9]+	1
+goose_subscriber_example	goose_pubsub	sub	has	message is valid	1
+goose_subscriber_example	goose_pubsub	sub	has	allData: {1234,19840101000000.000Z,5678}	1
+goose_subscriber_example	goose_pubsub	sub	lacks	Failed to start GOOSE subscriber	1
+sv_publisher_example	sv_pubsub	target	nocore	/var/dumper/sv_publisher_example.core	1
+sv_subscriber_example	sv_pubsub	target	nocore	/var/dumper/sv_subscriber_example.core	1
+sv_publisher_example	sv_pubsub	pub	has	Using interface ena0	1
+sv_publisher_example	sv_pubsub	sub	has	svID=(svpub1)	1
+sv_subscriber_example	sv_pubsub	sub	has	svUpdateListener called	1
+sv_subscriber_example	sv_pubsub	sub	has	svID=(svpub2)	1
+sv_subscriber_example	sv_pubsub	sub	hasre	smpCnt: [0-9]+	1
+sv_subscriber_example	sv_pubsub	sub	hasre	DATA\[0\]: [0-9]	1
+sv_subscriber_example	sv_pubsub	sub	lacks	Failed to start SV subscriber	1
+sv_9_2_LE_example	sv_9_2_LE	target	nocore	/var/dumper/sv_9_2_LE_example.core	1
+iec61850_sv_client_example	sv_9_2_LE	target	nocore	/var/dumper/iec61850_sv_client_example.core	1
+sv_9_2_LE_example	sv_9_2_LE	sub	has	svID=(xxxxMUnn01)	1
+sv_9_2_LE_example	sv_9_2_LE	server	lacks	Cannot start SV publisher	1
+sv_9_2_LE_example	sv_9_2_LE	server	lacks	Starting server failed	1
+sv_9_2_LE_example	sv_9_2_LE	probe	hasre	(^|[[:space:]])TEMPLATEMUnn([[:space:]]|$)	1
+iec61850_sv_client_example	sv_9_2_LE	svc	has	SVCB simpleIOGenericIO/LLN0.Volt does not exist on server!	1
+iec61850_sv_client_example	sv_9_2_LE	svc	lacks	Failed to connect	1
+server_example_files	files	target	nocore	/var/dumper/server_example_files.core	1
+iec61850_client_file_async	files	target	nocore	/var/dumper/iec61850_client_file_async.core	1
+file-tool	files	target	nocore	/var/dumper/file-tool.core	1
+server_example_files	files	server	has	Connection opened	1
+server_example_files	files	server	has	fileAccessHandler: service = 	1
+server_example_files	files	server	lacks	Starting server failed	1
+file-tool	files	dir1	hasre	^test 5	1
+file-tool	files	get	has	received 5 bytes	1
+file-tool	files	get	lacks	Failed to get file	1
+file-tool	files	set	lacks	Failed to set file	1
+file-tool	files	dir2	has	upload.txt 10	1
+file-tool	files	del	lacks	Failed to delete file	1
+file-tool	files	dir3	lacks	upload.txt	1
+file-tool	files	dir3	hasre	^test 5	1
+iec61850_client_file_async	files	async	has	Started file download	1
+iec61850_client_file_async	files	async	has	Received 5 bytes	1
+iec61850_client_file_async	files	async	has	File transfer complete (err:0)	1
+iec61850_client_file_async	files	async	lacks	Failed to connect	1
+server_example_password_auth	password_auth	target	nocore	/var/dumper/server_example_password_auth.core	1
+iec61850_client_example5	password_auth	target	nocore	/var/dumper/iec61850_client_example5.core	1
+server_example_password_auth	password_auth	server	has	ACSE Authenticator:	1
+server_example_password_auth	password_auth	server	has	client ap-title: 1.2.1200.15.3	1
+server_example_password_auth	password_auth	nopass	has	MMS connect failed!	1
+server_example_password_auth	password_auth	server	lacks	Starting server failed	1
+iec61850_client_example5	password_auth	client	lacks	Failed to connect	1
+iec61850_client_example5	password_auth	server	has	client ap-title: 1.2.1200.15.3	1
+server_example_access_control	access_control	target	nocore	/var/dumper/server_example_access_control.core	1
+server_example_access_control	access_control	server	has	Get list of logical devices from	1
+server_example_access_control	access_control	probe	has	MMS connected.	1
+server_example_access_control	access_control	probe	has	Server identity:	1
+server_example_access_control	access_control	probe	hasre	(^|[[:space:]])simpleIOGenericIO([[:space:]]|$)	1
+server_example_access_control	access_control	probe	has	MMS domain variables for domain simpleIOGenericIO	1
+server_example_access_control	access_control	probe	lacks	MMS connect failed	1
+server_example_access_control	access_control	probe	lacks	Failed to read domain directory	1
+server_example_access_control	access_control	probe	lacks	Reading server identity failed	1
+server_example_access_control	access_control	read	has	Read SUCCESS	1
+server_example_access_control	access_control	read	lacks	Reading variable failed	1
+server_example_access_control	access_control	server	lacks	Starting server failed	1
+server_example_threadless	server_example_threadless	target	nocore	/var/dumper/server_example_threadless.core	1
+server_example_threadless	server_example_threadless	probe	has	MMS connected.	1
+server_example_threadless	server_example_threadless	probe	has	Server identity:	1
+server_example_threadless	server_example_threadless	probe	hasre	(^|[[:space:]])simpleIOGenericIO([[:space:]]|$)	1
+server_example_threadless	server_example_threadless	probe	has	MMS domain variables for domain simpleIOGenericIO	1
+server_example_threadless	server_example_threadless	probe	lacks	MMS connect failed	1
+server_example_threadless	server_example_threadless	probe	lacks	Failed to read domain directory	1
+server_example_threadless	server_example_threadless	probe	lacks	Reading server identity failed	1
+server_example_threadless	server_example_threadless	read	has	Read SUCCESS	1
+server_example_threadless	server_example_threadless	read	lacks	Reading variable failed	1
+server_example_threadless	server_example_threadless	server	lacks	Starting server failed	1
+server_example_deadband	server_example_deadband	target	nocore	/var/dumper/server_example_deadband.core	1
+server_example_deadband	server_example_deadband	probe	has	MMS connected.	1
+server_example_deadband	server_example_deadband	probe	has	Server identity:	1
+server_example_deadband	server_example_deadband	probe	hasre	(^|[[:space:]])IED1LD1([[:space:]]|$)	1
+server_example_deadband	server_example_deadband	probe	has	MMS domain variables for domain IED1LD1	1
+server_example_deadband	server_example_deadband	probe	lacks	MMS connect failed	1
+server_example_deadband	server_example_deadband	probe	lacks	Failed to read domain directory	1
+server_example_deadband	server_example_deadband	probe	lacks	Reading server identity failed	1
+server_example_deadband	server_example_deadband	read	has	Read SUCCESS	1
+server_example_deadband	server_example_deadband	read	lacks	Reading variable failed	1
+server_example_deadband	server_example_deadband	server	lacks	Starting server failed	1
+server_example_dynamic	server_example_dynamic	target	nocore	/var/dumper/server_example_dynamic.core	1
+server_example_dynamic	server_example_dynamic	probe	has	MMS connected.	1
+server_example_dynamic	server_example_dynamic	probe	has	Server identity:	1
+server_example_dynamic	server_example_dynamic	probe	hasre	(^|[[:space:]])testmodelSENSORS([[:space:]]|$)	1
+server_example_dynamic	server_example_dynamic	probe	has	MMS domain variables for domain testmodelSENSORS	1
+server_example_dynamic	server_example_dynamic	probe	lacks	MMS connect failed	1
+server_example_dynamic	server_example_dynamic	probe	lacks	Failed to read domain directory	1
+server_example_dynamic	server_example_dynamic	probe	lacks	Reading server identity failed	1
+server_example_dynamic	server_example_dynamic	read	has	Read SUCCESS	1
+server_example_dynamic	server_example_dynamic	read	lacks	Reading variable failed	1
+server_example_dynamic	server_example_dynamic	server	lacks	Starting server failed	1
+server_example_61400_25	server_example_61400_25	target	nocore	/var/dumper/server_example_61400_25.core	1
+server_example_61400_25	server_example_61400_25	probe	has	MMS connected.	1
+server_example_61400_25	server_example_61400_25	probe	has	Server identity:	1
+server_example_61400_25	server_example_61400_25	probe	hasre	(^|[[:space:]])WINDWTG([[:space:]]|$)	1
+server_example_61400_25	server_example_61400_25	probe	has	MMS domain variables for domain WINDWTG	1
+server_example_61400_25	server_example_61400_25	probe	lacks	MMS connect failed	1
+server_example_61400_25	server_example_61400_25	probe	lacks	Failed to read domain directory	1
+server_example_61400_25	server_example_61400_25	probe	lacks	Reading server identity failed	1
+server_example_61400_25	server_example_61400_25	read	has	Read SUCCESS	1
+server_example_61400_25	server_example_61400_25	read	lacks	Reading variable failed	1
+server_example_61400_25	server_example_61400_25	server	lacks	Starting server failed	1
+server_example_sg	server_example_sg	target	nocore	/var/dumper/server_example_sg.core	1
+server_example_sg	server_example_sg	probe	has	MMS connected.	1
+server_example_sg	server_example_sg	probe	has	Server identity:	1
+server_example_sg	server_example_sg	probe	hasre	(^|[[:space:]])DEMOPROT([[:space:]]|$)	1
+server_example_sg	server_example_sg	probe	has	MMS domain variables for domain DEMOPROT	1
+server_example_sg	server_example_sg	probe	lacks	MMS connect failed	1
+server_example_sg	server_example_sg	probe	lacks	Failed to read domain directory	1
+server_example_sg	server_example_sg	probe	lacks	Reading server identity failed	1
+server_example_sg	server_example_sg	read	has	Read SUCCESS	1
+server_example_sg	server_example_sg	read	lacks	Reading variable failed	1
+server_example_sg	server_example_sg	server	lacks	Starting server failed	1
+server_example_substitution	server_example_substitution	target	nocore	/var/dumper/server_example_substitution.core	1
+server_example_substitution	server_example_substitution	probe	has	MMS connected.	1
+server_example_substitution	server_example_substitution	probe	has	Server identity:	1
+server_example_substitution	server_example_substitution	probe	hasre	(^|[[:space:]])IED1LD1([[:space:]]|$)	1
+server_example_substitution	server_example_substitution	probe	has	MMS domain variables for domain IED1LD1	1
+server_example_substitution	server_example_substitution	probe	lacks	MMS connect failed	1
+server_example_substitution	server_example_substitution	probe	lacks	Failed to read domain directory	1
+server_example_substitution	server_example_substitution	probe	lacks	Reading server identity failed	1
+server_example_substitution	server_example_substitution	read	has	Read SUCCESS	1
+server_example_substitution	server_example_substitution	read	lacks	Reading variable failed	1
+server_example_substitution	server_example_substitution	server	lacks	Starting server failed	1
+server_example_write_handler	server_example_write_handler	target	nocore	/var/dumper/server_example_write_handler.core	1
+server_example_write_handler	server_example_write_handler	probe	has	MMS connected.	1
+server_example_write_handler	server_example_write_handler	probe	has	Server identity:	1
+server_example_write_handler	server_example_write_handler	probe	hasre	(^|[[:space:]])ied1Inverter([[:space:]]|$)	1
+server_example_write_handler	server_example_write_handler	probe	has	MMS domain variables for domain ied1Inverter	1
+server_example_write_handler	server_example_write_handler	probe	lacks	MMS connect failed	1
+server_example_write_handler	server_example_write_handler	probe	lacks	Failed to read domain directory	1
+server_example_write_handler	server_example_write_handler	probe	lacks	Reading server identity failed	1
+server_example_write_handler	server_example_write_handler	read	has	Read SUCCESS	1
+server_example_write_handler	server_example_write_handler	read	lacks	Reading variable failed	1
+server_example_write_handler	server_example_write_handler	server	lacks	Starting server failed	1
+server_example_service_tracking	server_example_service_tracking	target	nocore	/var/dumper/server_example_service_tracking.core	1
+server_example_service_tracking	server_example_service_tracking	server	has	Using GOOSE interface: ena0	1
+server_example_service_tracking	server_example_service_tracking	probe	has	MMS connected.	1
+server_example_service_tracking	server_example_service_tracking	probe	has	Server identity:	1
+server_example_service_tracking	server_example_service_tracking	probe	hasre	(^|[[:space:]])simpleIOGenericIO([[:space:]]|$)	1
+server_example_service_tracking	server_example_service_tracking	probe	has	MMS domain variables for domain simpleIOGenericIO	1
+server_example_service_tracking	server_example_service_tracking	probe	lacks	MMS connect failed	1
+server_example_service_tracking	server_example_service_tracking	probe	lacks	Failed to read domain directory	1
+server_example_service_tracking	server_example_service_tracking	probe	lacks	Reading server identity failed	1
+server_example_service_tracking	server_example_service_tracking	read	has	Read SUCCESS	1
+server_example_service_tracking	server_example_service_tracking	read	lacks	Reading variable failed	1
+server_example_service_tracking	server_example_service_tracking	server	lacks	Starting server failed	1
+server_example_config_file	server_example_config_file	target	nocore	/var/dumper/server_example_config_file.core	1
+server_example_config_file	server_example_config_file	server	lacks	Error parsing config file	1
+server_example_config_file	server_example_config_file	server	lacks	Error getting	1
+server_example_config_file	server_example_config_file	probe	has	MMS connected.	1
+server_example_config_file	server_example_config_file	probe	has	Server identity:	1
+server_example_config_file	server_example_config_file	probe	hasre	(^|[[:space:]])simpleIOGenericIO([[:space:]]|$)	1
+server_example_config_file	server_example_config_file	probe	has	MMS domain variables for domain simpleIOGenericIO	1
+server_example_config_file	server_example_config_file	probe	lacks	MMS connect failed	1
+server_example_config_file	server_example_config_file	probe	lacks	Failed to read domain directory	1
+server_example_config_file	server_example_config_file	probe	lacks	Reading server identity failed	1
+server_example_config_file	server_example_config_file	read	has	Read SUCCESS	1
+server_example_config_file	server_example_config_file	read	lacks	Reading variable failed	1
+server_example_config_file	server_example_config_file	server	lacks	Starting server failed	1
+server_example_logging	logging	target	nocore	/var/dumper/server_example_logging.core	1
+iec61850_client_example_log	logging	target	nocore	/var/dumper/iec61850_client_example_log.core	1
+server_example_logging	logging	server	lacks	Starting server failed	1
+server_example_logging	logging	probe	has	MMS journals for domain simpleIOGenericIO	1
+server_example_logging	logging	probe	has	  LLN0$EventLog	1
+server_example_logging	logging	journal	has	EntryID:	1
+iec61850_client_example_log	logging	logc	lacks	Failed to connect	1
+iec61850_client_example_log	logging	logc	has	Failed to enable log	1
+iec61850_client_example_log	logging	logc	has	Read LCB failed!	1
+tls_server_example	tls	target	nocore	/var/dumper/tls_server_example.core	1
+tls_client_example	tls	target	nocore	/var/dumper/tls_client_example.core	1
+tls_server_example	tls	server	has	Connection opened	1
+tls_server_example	tls	server	lacks	Starting server failed	1
+tls_server_example	tls	server	lacks	ERROR: Failed to load	1
+tls_server_example	tls	server	lacks	Failed to load private key	1
+tls_client_example	tls	client	has	read float value: 	1
+tls_client_example	tls	client	has	RptEna = 	1
+tls_client_example	tls	client	has	received report for simpleIOGenericIO/LLN0.RP.EventsRCB01	1
+tls_client_example	tls	client	lacks	ERROR: Failed to load	1
+tls_client_example	tls	client	lacks	Failed to connect	1
+tls_client_example	tls	client	lacks	failed to read dataset	1
+tls_client_example	tls	client	lacks	report activation failed	1

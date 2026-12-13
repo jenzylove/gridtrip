@@ -1,0 +1,387 @@
+{
+ "arch": "aarch64le",
+ "target": "34.229.245.97",
+ "examples_built": 47,
+ "examples_pass": 42,
+ "examples_fail": 5,
+ "rules": 302,
+ "rules_held": 302,
+ "results": [
+  {
+   "example": "client_example_control",
+   "pass": true,
+   "partner": "server_example_control over loopback TCP 102",
+   "rules": 11,
+   "rules_held": 11,
+   "failed_rules": []
+  },
+  {
+   "example": "file-tool",
+   "pass": true,
+   "partner": "server_example_files over loopback TCP 102: dir, get, set, dir, del, dir",
+   "rules": 9,
+   "rules_held": 9,
+   "failed_rules": []
+  },
+  {
+   "example": "goose_observer",
+   "pass": true,
+   "partner": "server_example_goose publishing on ena0",
+   "rules": 6,
+   "rules_held": 6,
+   "failed_rules": []
+  },
+  {
+   "example": "goose_publisher_example",
+   "pass": true,
+   "partner": "goose_subscriber_example on ena0 (BPF)",
+   "rules": 4,
+   "rules_held": 4,
+   "failed_rules": []
+  },
+  {
+   "example": "goose_subscriber_example",
+   "pass": true,
+   "partner": "goose_publisher_example on ena0 (BPF)",
+   "rules": 4,
+   "rules_held": 4,
+   "failed_rules": []
+  },
+  {
+   "example": "iec61850_client_async",
+   "pass": true,
+   "partner": "server_example_basic_io over loopback TCP 102",
+   "rules": 12,
+   "rules_held": 12,
+   "failed_rules": []
+  },
+  {
+   "example": "iec61850_client_example1",
+   "pass": true,
+   "partner": "server_example_basic_io over loopback TCP 102",
+   "rules": 10,
+   "rules_held": 10,
+   "failed_rules": []
+  },
+  {
+   "example": "iec61850_client_example2",
+   "pass": true,
+   "partner": "server_example_simple over loopback TCP 102",
+   "rules": 6,
+   "rules_held": 6,
+   "failed_rules": []
+  },
+  {
+   "example": "iec61850_client_example4",
+   "pass": true,
+   "partner": "server_example_basic_io over loopback TCP 102",
+   "rules": 6,
+   "rules_held": 6,
+   "failed_rules": []
+  },
+  {
+   "example": "iec61850_client_example5",
+   "pass": true,
+   "partner": "server_example_password_auth over loopback TCP 102",
+   "rules": 3,
+   "rules_held": 3,
+   "failed_rules": []
+  },
+  {
+   "example": "iec61850_client_example_ClientGooseControl",
+   "pass": true,
+   "partner": "server_example_goose over loopback TCP 102",
+   "rules": 5,
+   "rules_held": 5,
+   "failed_rules": []
+  },
+  {
+   "example": "iec61850_client_example_ClientGooseControlAsync",
+   "pass": true,
+   "partner": "server_example_goose over loopback TCP 102",
+   "rules": 6,
+   "rules_held": 6,
+   "failed_rules": []
+  },
+  {
+   "example": "iec61850_client_example_array",
+   "pass": true,
+   "partner": "server_example_ca (complex_array) over loopback TCP 102",
+   "rules": 4,
+   "rules_held": 4,
+   "failed_rules": []
+  },
+  {
+   "example": "iec61850_client_example_log",
+   "pass": true,
+   "partner": "server_example_logging over loopback TCP 102; its hardcoded LD TestIEDGenericIO is in no shipped server, so the rule is that its log services are answered",
+   "rules": 4,
+   "rules_held": 4,
+   "failed_rules": []
+  },
+  {
+   "example": "iec61850_client_example_rcbAsync",
+   "pass": true,
+   "partner": "server_example_basic_io over loopback TCP 102",
+   "rules": 13,
+   "rules_held": 13,
+   "failed_rules": []
+  },
+  {
+   "example": "iec61850_client_example_reporting",
+   "pass": true,
+   "partner": "server_example_basic_io over loopback TCP 102",
+   "rules": 9,
+   "rules_held": 9,
+   "failed_rules": []
+  },
+  {
+   "example": "iec61850_client_file_async",
+   "pass": true,
+   "partner": "server_example_files over loopback TCP 102",
+   "rules": 5,
+   "rules_held": 5,
+   "failed_rules": []
+  },
+  {
+   "example": "iec61850_sv_client_example",
+   "pass": true,
+   "partner": "sv_9_2_LE_example over loopback TCP 102; no shipped server carries its SVCB simpleIOGenericIO/LLN0.Volt, so the rule is the server's answer to the lookup",
+   "rules": 3,
+   "rules_held": 3,
+   "failed_rules": []
+  },
+  {
+   "example": "mms_utility",
+   "pass": true,
+   "partner": "server_example_basic_io over loopback TCP 102",
+   "rules": 9,
+   "rules_held": 9,
+   "failed_rules": []
+  },
+  {
+   "example": "r_goose_publisher_example",
+   "pass": false,
+   "partner": "none",
+   "rules": 0,
+   "rules_held": 0,
+   "failed_rules": []
+  },
+  {
+   "example": "r_goose_subscriber_example",
+   "pass": false,
+   "partner": "none",
+   "rules": 0,
+   "rules_held": 0,
+   "failed_rules": []
+  },
+  {
+   "example": "r_sv_publisher_example",
+   "pass": false,
+   "partner": "none",
+   "rules": 0,
+   "rules_held": 0,
+   "failed_rules": []
+  },
+  {
+   "example": "r_sv_subscriber_example",
+   "pass": false,
+   "partner": "none",
+   "rules": 0,
+   "rules_held": 0,
+   "failed_rules": []
+  },
+  {
+   "example": "server_example_61400_25",
+   "pass": true,
+   "partner": "mms_utility over loopback TCP 102: identify, domain list, domain directory of WINDWTG, read of its first variable",
+   "rules": 11,
+   "rules_held": 11,
+   "failed_rules": []
+  },
+  {
+   "example": "server_example_access_control",
+   "pass": true,
+   "partner": "mms_utility over loopback TCP 102: identify, domain list, domain directory of simpleIOGenericIO, read of its first variable",
+   "rules": 12,
+   "rules_held": 12,
+   "failed_rules": []
+  },
+  {
+   "example": "server_example_basic_io",
+   "pass": true,
+   "partner": "iec61850_client_example1 over loopback TCP 102",
+   "rules": 4,
+   "rules_held": 4,
+   "failed_rules": []
+  },
+  {
+   "example": "server_example_ca",
+   "pass": true,
+   "partner": "iec61850_client_example_array over loopback TCP 102",
+   "rules": 3,
+   "rules_held": 3,
+   "failed_rules": []
+  },
+  {
+   "example": "server_example_config_file",
+   "pass": true,
+   "partner": "mms_utility over loopback TCP 102: identify, domain list, domain directory of simpleIOGenericIO, read of its first variable",
+   "rules": 13,
+   "rules_held": 13,
+   "failed_rules": []
+  },
+  {
+   "example": "server_example_control",
+   "pass": true,
+   "partner": "client_example_control over loopback TCP 102",
+   "rules": 3,
+   "rules_held": 3,
+   "failed_rules": []
+  },
+  {
+   "example": "server_example_deadband",
+   "pass": true,
+   "partner": "mms_utility over loopback TCP 102: identify, domain list, domain directory of IED1LD1, read of its first variable",
+   "rules": 11,
+   "rules_held": 11,
+   "failed_rules": []
+  },
+  {
+   "example": "server_example_dynamic",
+   "pass": true,
+   "partner": "mms_utility over loopback TCP 102: identify, domain list, domain directory of testmodelSENSORS, read of its first variable",
+   "rules": 11,
+   "rules_held": 11,
+   "failed_rules": []
+  },
+  {
+   "example": "server_example_files",
+   "pass": true,
+   "partner": "file-tool and iec61850_client_file_async over loopback TCP 102",
+   "rules": 4,
+   "rules_held": 4,
+   "failed_rules": []
+  },
+  {
+   "example": "server_example_goose",
+   "pass": true,
+   "partner": "goose_observer on ena0 (BPF) and both GoCB clients over loopback TCP 102",
+   "rules": 5,
+   "rules_held": 5,
+   "failed_rules": []
+  },
+  {
+   "example": "server_example_logging",
+   "pass": true,
+   "partner": "mms_utility journal read and iec61850_client_example_log over loopback TCP 102",
+   "rules": 5,
+   "rules_held": 5,
+   "failed_rules": []
+  },
+  {
+   "example": "server_example_password_auth",
+   "pass": true,
+   "partner": "iec61850_client_example5 (password user1) and mms_utility (no password, must be refused) over loopback TCP 102",
+   "rules": 5,
+   "rules_held": 5,
+   "failed_rules": []
+  },
+  {
+   "example": "server_example_service_tracking",
+   "pass": true,
+   "partner": "mms_utility over loopback TCP 102: identify, domain list, domain directory of simpleIOGenericIO, read of its first variable",
+   "rules": 12,
+   "rules_held": 12,
+   "failed_rules": []
+  },
+  {
+   "example": "server_example_sg",
+   "pass": true,
+   "partner": "mms_utility over loopback TCP 102: identify, domain list, domain directory of DEMOPROT, read of its first variable",
+   "rules": 11,
+   "rules_held": 11,
+   "failed_rules": []
+  },
+  {
+   "example": "server_example_simple",
+   "pass": true,
+   "partner": "iec61850_client_example2 browse over loopback TCP 102",
+   "rules": 3,
+   "rules_held": 3,
+   "failed_rules": []
+  },
+  {
+   "example": "server_example_substitution",
+   "pass": true,
+   "partner": "mms_utility over loopback TCP 102: identify, domain list, domain directory of IED1LD1, read of its first variable",
+   "rules": 11,
+   "rules_held": 11,
+   "failed_rules": []
+  },
+  {
+   "example": "server_example_threadless",
+   "pass": true,
+   "partner": "mms_utility over loopback TCP 102: identify, domain list, domain directory of simpleIOGenericIO, read of its first variable",
+   "rules": 11,
+   "rules_held": 11,
+   "failed_rules": []
+  },
+  {
+   "example": "server_example_write_handler",
+   "pass": true,
+   "partner": "mms_utility over loopback TCP 102: identify, domain list, domain directory of ied1Inverter, read of its first variable",
+   "rules": 11,
+   "rules_held": 11,
+   "failed_rules": []
+  },
+  {
+   "example": "sntp_example",
+   "pass": false,
+   "partner": "none",
+   "rules": 0,
+   "rules_held": 0,
+   "failed_rules": []
+  },
+  {
+   "example": "sv_9_2_LE_example",
+   "pass": true,
+   "partner": "sv_subscriber_example on ena0 (BPF) and mms_utility over loopback TCP 102",
+   "rules": 5,
+   "rules_held": 5,
+   "failed_rules": []
+  },
+  {
+   "example": "sv_publisher_example",
+   "pass": true,
+   "partner": "sv_subscriber_example on ena0 (BPF)",
+   "rules": 3,
+   "rules_held": 3,
+   "failed_rules": []
+  },
+  {
+   "example": "sv_subscriber_example",
+   "pass": true,
+   "partner": "sv_publisher_example on ena0 (BPF)",
+   "rules": 6,
+   "rules_held": 6,
+   "failed_rules": []
+  },
+  {
+   "example": "tls_client_example",
+   "pass": true,
+   "partner": "tls_server_example over loopback TLS (port 3782) with the shipped certificates",
+   "rules": 8,
+   "rules_held": 8,
+   "failed_rules": []
+  },
+  {
+   "example": "tls_server_example",
+   "pass": true,
+   "partner": "tls_client_example over loopback TLS (port 3782) with the shipped certificates",
+   "rules": 5,
+   "rules_held": 5,
+   "failed_rules": []
+  }
+ ]
+}

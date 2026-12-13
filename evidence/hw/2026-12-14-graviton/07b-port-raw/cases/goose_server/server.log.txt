@@ -1,0 +1,5 @@
+Using GOOSE interface: ena0
+Access to GoCB: gcbEvents
+         GoEna: 0
+Access to GoCB: gcbEvents
+         GoEna: 0

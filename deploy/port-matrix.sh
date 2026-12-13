@@ -515,8 +515,8 @@ stopall; judge
 # dependencies (GT_FULL=1 port/build.sh: mbedtls 3.6.0, sqlite). Each runs only
 # when its binaries were built. Rules written before their first run.
 ###########################################################################
-# GT_MATRIX_ONLY="<example> ...": run only the cases whose examples are all in the list (a diagnostic rerun;
-# every other example then has no rules and fails, so the count of such a run is not a coverage result)
+# GT_MATRIX_ONLY="<example> ...": skip the optional dependency cases (the ones gated by have: log service,
+# TLS, R-GOOSE, R-SV, SNTP) unless all their examples are in the list. The other cases always run.
 have() { local b; for b in "$@"; do [ -f "$OUT/bin/$b" ] || return 1
   if [ -n "${GT_MATRIX_ONLY:-}" ]; then case " $GT_MATRIX_ONLY " in *" $b "*) ;; *) return 1 ;; esac; fi; done; }
 EX="$SRC/examples"

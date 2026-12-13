@@ -1,0 +1,132 @@
+MMS connected.
+
+Server identity:
+----------------
+  vendor:	libiec61850.com
+  model:	LIBIEC61850
+  revision:	1.6.2
+
+Domains present on server:
+--------------------------
+DEMOPROT
+
+MMS domain variables for domain DEMOPROT
+  LLN0
+  LLN0$CF
+  LLN0$CF$Mod
+  LLN0$CF$Mod$ctlModel
+  LLN0$CO
+  LLN0$CO$Mod
+  LLN0$CO$Mod$Oper
+  LLN0$CO$Mod$Oper$Check
+  LLN0$CO$Mod$Oper$ctlNum
+  LLN0$CO$Mod$Oper$ctlVal
+  LLN0$CO$Mod$Oper$operTm
+  LLN0$CO$Mod$Oper$origin
+  LLN0$CO$Mod$Oper$origin$orCat
+  LLN0$CO$Mod$Oper$origin$orIdent
+  LLN0$CO$Mod$Oper$T
+  LLN0$CO$Mod$Oper$Test
+  LLN0$DC
+  LLN0$DC$NamPlt
+  LLN0$DC$NamPlt$configRev
+  LLN0$DC$NamPlt$d
+  LLN0$DC$NamPlt$swRev
+  LLN0$DC$NamPlt$vendor
+  LLN0$EX
+  LLN0$EX$NamPlt
+  LLN0$EX$NamPlt$ldNs
+  LLN0$SP
+  LLN0$SP$SGCB
+  LLN0$SP$SGCB$ActSG
+  LLN0$SP$SGCB$CnfEdit
+  LLN0$SP$SGCB$EditSG
+  LLN0$SP$SGCB$LActTm
+  LLN0$SP$SGCB$NumOfSG
+  LLN0$ST
+  LLN0$ST$Beh
+  LLN0$ST$Beh$q
+  LLN0$ST$Beh$stVal
+  LLN0$ST$Beh$t
+  LLN0$ST$Health
+  LLN0$ST$Health$q
+  LLN0$ST$Health$stVal
+  LLN0$ST$Health$t
+  LLN0$ST$Mod
+  LLN0$ST$Mod$q
+  LLN0$ST$Mod$stVal
+  LLN0$ST$Mod$t
+  LPHD1
+  LPHD1$DC
+  LPHD1$DC$PhyNam
+  LPHD1$DC$PhyNam$hwRev
+  LPHD1$DC$PhyNam$location
+  LPHD1$DC$PhyNam$model
+  LPHD1$DC$PhyNam$serNum
+  LPHD1$DC$PhyNam$swRev
+  LPHD1$DC$PhyNam$vendor
+  LPHD1$ST
+  LPHD1$ST$PhyHealth
+  LPHD1$ST$PhyHealth$q
+  LPHD1$ST$PhyHealth$stVal
+  LPHD1$ST$PhyHealth$t
+  LPHD1$ST$Proxy
+  LPHD1$ST$Proxy$q
+  LPHD1$ST$Proxy$stVal
+  LPHD1$ST$Proxy$t
+  PTOC1
+  PTOC1$CF
+  PTOC1$CF$Mod
+  PTOC1$CF$Mod$ctlModel
+  PTOC1$CO
+  PTOC1$CO$Mod
+  PTOC1$CO$Mod$Oper
+  PTOC1$CO$Mod$Oper$Check
+  PTOC1$CO$Mod$Oper$ctlNum
+  PTOC1$CO$Mod$Oper$ctlVal
+  PTOC1$CO$Mod$Oper$operTm
+  PTOC1$CO$Mod$Oper$origin
+  PTOC1$CO$Mod$Oper$origin$orCat
+  PTOC1$CO$Mod$Oper$origin$orIdent
+  PTOC1$CO$Mod$Oper$T
+  PTOC1$CO$Mod$Oper$Test
+  PTOC1$SE
+  PTOC1$SE$OpDlTmms
+  PTOC1$SE$OpDlTmms$setVal
+  PTOC1$SE$RsDlTmms
+  PTOC1$SE$RsDlTmms$setVal
+  PTOC1$SE$RstTms
+  PTOC1$SE$RstTms$setVal
+  PTOC1$SE$StrVal
+  PTOC1$SE$StrVal$setMag
+  PTOC1$SE$StrVal$setMag$f
+  PTOC1$SG
+  PTOC1$SG$OpDlTmms
+  PTOC1$SG$OpDlTmms$setVal
+  PTOC1$SG$RsDlTmms
+  PTOC1$SG$RsDlTmms$setVal
+  PTOC1$SG$RstTms
+  PTOC1$SG$RstTms$setVal
+  PTOC1$SG$StrVal
+  PTOC1$SG$StrVal$setMag
+  PTOC1$SG$StrVal$setMag$f
+  PTOC1$ST
+  PTOC1$ST$Beh
+  PTOC1$ST$Beh$q
+  PTOC1$ST$Beh$stVal
+  PTOC1$ST$Beh$t
+  PTOC1$ST$Mod
+  PTOC1$ST$Mod$q
+  PTOC1$ST$Mod$stVal
+  PTOC1$ST$Mod$t
+  PTOC1$ST$Op
+  PTOC1$ST$Op$general
+  PTOC1$ST$Op$q
+  PTOC1$ST$Op$t
+  PTOC1$ST$Str
+  PTOC1$ST$Str$dirGeneral
+  PTOC1$ST$Str$general
+  PTOC1$ST$Str$q
+  PTOC1$ST$Str$t
+
+MMS journals for domain DEMOPROT

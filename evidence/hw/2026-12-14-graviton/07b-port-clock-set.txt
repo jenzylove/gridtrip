@@ -1,0 +1,76 @@
+== basic_io_client1
+== basic_io_reporting
+== basic_io_client4
+== basic_io_async
+== basic_io_rcbAsync
+== basic_io_mms_utility
+== control
+== simple_client2
+== complex_array
+== goose_server
+== goose_pubsub
+== sv_pubsub
+== sv_9_2_LE
+== files
+== password_auth
+== access_control
+== server_example_threadless
+== server_example_deadband
+== server_example_dynamic
+== server_example_61400_25
+== server_example_sg
+== server_example_substitution
+== server_example_write_handler
+== server_example_service_tracking
+== server_example_config_file
+== logging
+== tls
+client_example_control                           PASS  11/11 rules
+file-tool                                        PASS  9/9 rules
+goose_observer                                   PASS  6/6 rules
+goose_publisher_example                          PASS  4/4 rules
+goose_subscriber_example                         PASS  4/4 rules
+iec61850_client_async                            PASS  12/12 rules
+iec61850_client_example1                         PASS  10/10 rules
+iec61850_client_example2                         PASS  6/6 rules
+iec61850_client_example4                         PASS  6/6 rules
+iec61850_client_example5                         PASS  3/3 rules
+iec61850_client_example_ClientGooseControl       PASS  5/5 rules
+iec61850_client_example_ClientGooseControlAsync  PASS  6/6 rules
+iec61850_client_example_array                    PASS  4/4 rules
+iec61850_client_example_log                      PASS  4/4 rules
+iec61850_client_example_rcbAsync                 PASS  13/13 rules
+iec61850_client_example_reporting                PASS  9/9 rules
+iec61850_client_file_async                       PASS  5/5 rules
+iec61850_sv_client_example                       PASS  3/3 rules
+mms_utility                                      PASS  9/9 rules
+r_goose_publisher_example                        FAIL  0/0 rules
+r_goose_subscriber_example                       FAIL  0/0 rules
+r_sv_publisher_example                           FAIL  0/0 rules
+r_sv_subscriber_example                          FAIL  0/0 rules
+server_example_61400_25                          PASS  11/11 rules
+server_example_access_control                    PASS  12/12 rules
+server_example_basic_io                          PASS  4/4 rules
+server_example_ca                                PASS  3/3 rules
+server_example_config_file                       PASS  13/13 rules
+server_example_control                           PASS  3/3 rules
+server_example_deadband                          PASS  11/11 rules
+server_example_dynamic                           PASS  11/11 rules
+server_example_files                             PASS  4/4 rules
+server_example_goose                             PASS  5/5 rules
+server_example_logging                           PASS  5/5 rules
+server_example_password_auth                     PASS  5/5 rules
+server_example_service_tracking                  PASS  12/12 rules
+server_example_sg                                PASS  11/11 rules
+server_example_simple                            PASS  3/3 rules
+server_example_substitution                      PASS  11/11 rules
+server_example_threadless                        PASS  11/11 rules
+server_example_write_handler                     PASS  11/11 rules
+sntp_example                                     FAIL  0/0 rules
+sv_9_2_LE_example                                PASS  5/5 rules
+sv_publisher_example                             PASS  3/3 rules
+sv_subscriber_example                            PASS  6/6 rules
+tls_client_example                               PASS  8/8 rules
+tls_server_example                               PASS  5/5 rules
+
+42 of 47 examples pass on QNX (aarch64le), 302 of 302 rules held

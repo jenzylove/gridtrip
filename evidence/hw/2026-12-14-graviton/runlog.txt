@@ -23,3 +23,9 @@
 [2026-12-13T12:49:39Z] exit 0
 [2026-12-13T12:49:40Z] run 7: port matrix, full build, aarch64le, ena0
 [2026-12-13T13:03:28Z] exit 0
+[2026-12-13T13:05:21Z] run 7b: target clock before: Thu Jan  1 02:24:47 GMT 1970
+Thu Jan  1 02:24:48 GMT 1970
+[2026-12-13T13:13:56Z] exit 0
+[2026-12-13T13:14:40Z] run 7b above did not set the clock (toybox date rejected the format; that rerun ran at 1970 and its logging case did not run because mms_utility was not in the list): it proves nothing
+[2026-12-13T13:14:41Z] run 7b again: clock set with 'toybox date -u -s', target now: Sun Dec 13 13:14:40 GMT 2026
+[2026-12-13T13:23:53Z] exit 0

@@ -61,6 +61,8 @@ Times are UTC on 13 December 2026. The step log written by the run scripts: [run
 | 9, rerun of test_comtrade with TMPDIR | 12:00 | not run: ssh timed out (below) | runlog.txt |
 | 9, rerun of test_comtrade with TMPDIR, access back | 12:28 | 138 checks, 0 failed | 09-unit-tests-on-target.txt |
 | 10. False takeovers under load, H20 H50 K20 K1000, 300 s each | 12:29 | measured (below) | 10-load.json, .txt |
+| 7. Port matrix, full build, aarch64 | 12:49 | 40 of 47 | 07-port-matrix.txt, .json, 07-port-raw |
+| 7b. Clock set, rerun (first try did not set the clock) | 13:05, 13:14 | 42 of 42 run cases pass | 07b-port-clock-set.txt, .json, 07b-port-raw |
 
 **Lost access at about 12:00.** The owner's public address changed from 102.89.75.221 to 102.89.75.194, and the instance's security group admits only the old one, so ssh timed out from then on. The instance itself was not touched. Runs 7 (port matrix) and 10 (false takeovers under load) and the test_comtrade rerun waited for access, which came back at about 12:27 once the security group admitted the new address.
 
@@ -100,5 +102,9 @@ The GOOSE hop alone (breaker read minus relay send returned) came out negative a
 | K1000 kernel notice, 1 s hang check | 0 | 0 | no | 122 samples (30.5 ms) |
 
 As expected before the run: the hang check, not the death detection, decides false takeovers, and any window shorter than the longest stall (30 ms here) fires. In H20 and K20 the last takeover came about 100 s into the 5 minutes; the log does not say why they stopped, and the count is what was measured. The worst lag where a takeover fired is capped by the window (lag tracking restarts at each takeover). What the kernel notice gives: K1000 had 0 false takeovers and still detects a death in 0.05 ms (run 5a), where a heartbeat only pair must pick a window: 20 ms gave 510 false takeovers here, 50 ms gave none but cleared an instant fault 30.75 ms later (run 11). The shipped default (`-H 8,20` beside the kernel notice) took over falsely as often as heartbeat only; on a loaded box the hang check should be set long.
+
+**7. Port matrix on aarch64.** 40 of 47 in the full run, 309 of 325 rules (x86_64: 43 of 47). The four x86_64 failures fail here too. Three more failed: TLS server and client ("Certificate verification failed" in the client) and the log service server (journal read found no entries). The target's clock read 1 January 1970.
+
+**7b. Clock set.** The first attempt did not set the clock (`date` here is toybox and rejected the format) and so proves nothing; it is in the run log. With `toybox date -u -s` the clock was set to 13 December 2026, 13:14 UTC, and the diagnostic run again. Deviation from the plan: `GT_MATRIX_ONLY` only skips the optional dependency cases, so this run covered 42 of the 47 examples, not just the planned ones. All 42 passed, 302 of 302 rules. The five skipped: the four that fail on x86_64 and the R-GOOSE publisher (passed in run 7). So the three aarch64 only failures were the unset clock. Run 7's 40 of 47 stays the count of the full run.
 
 **11. Instant fault duration (from 5a and 5b).** With the 20 ms window there is no difference: the heartbeat standby took over 20 ms after the kill, before the 50 element's decision (14.5 ms after inception; the kill lands up to one cycle before the inception), so D and E both cleared at 54.75 ms. With the 50 ms window the instant fault cleared a median 85.5 ms after inception against 54.75 ms with the kernel notice: fault current flowed 30.75 ms longer, which at the 1,541 A R2 measured at its trip is about 73,000 A²s more per phase. The timed fault (300.5 ms either way) is not affected by either window.
