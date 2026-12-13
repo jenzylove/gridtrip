@@ -150,6 +150,30 @@ Opt in with `-K <key file>` on gt-relay and gt-breaker (`GT_KEY=1 deploy/start.s
 - **Read** (relay and breaker) adds `"auth":{"enabled","key_id","mac","window_ms","signed","sign_us":{"p50","p99","max","mean","n"},"checked","accepted","refused":{"no_mac","bad_mac","replay","stale","bad_key"},"verify_us":{..},"last_refused":{"why","appid","age_ms"}|null}` (`{"enabled":0}` without `-K`).
 - **Cost** (emulated, `evidence/security/2026-12-12-goose-auth.txt`): signing a frame p50 9 µs at the relay and 12 µs at the breaker, checking one p50 8 µs at the relay and 20 µs at the breaker; so a trip pays about 30 µs (p50) more from the relay's send to the breaker's decision, on QEMU where a single BPF write costs about 160 µs. Operate times in model time are unchanged (403.75 ms in all 20 standby runs, which ran with authentication on).
 
+## gt-ied (the relay's IEC 61850 MMS server)
+
+Opt in with `GT_MMS=1 deploy/start.sh` (or `deploy/start-secure.sh`); without it nothing changes. Code: `src/qnx/ied/gt_ied.c`. Proof: `deploy/live_mms.sh <ip>`, evidence `evidence/live/<date>-mms.txt` and `.json`.
+
+- **What.** A substation relay is also an IED that SCADA and engineering tools read over MMS (IEC 61850-8-1). gt-ied is that server for R1: libiec61850's MMS server (the ported library, TCP 102 by default, `-p`), with a model built at start up through the dynamic model API (`IedModel_create`, `LogicalNode_create`, the CDC helpers). Any IEC 61850 client can connect, browse, read and take reports.
+- **Model.** IED `GTRELAY01`, logical device `LD0` (so `GTRELAY01LD0`, beside the relay's GOOSE control block `GTRELAY01LD0/LLN0$GO$Trip`):
+
+| Logical node | Data objects | From |
+|---|---|---|
+| LLN0 | Mod, Beh, Health, NamPlt; data set `Events`; unbuffered report control blocks `EventsRCB01`, `EventsRCB02` (data change, GI, integrity) | Health is Alarm (3) when a node cannot be read |
+| LPHD1 | PhyNam, PhyHealth, Proxy | |
+| PIOC1 (50) | Str, Op (general and phases), StrVal (`pickup50_a`), OpDlTmms (`delay50_ns`) | relay node and TRIP/PICKUP events |
+| PTOC1 (51) | Str, Op, StrVal (`pickup51_a`), TmMult (`tms`), TmACrv.setCharact (SI 9, VI 10, EI 12, LTI 14) | relay node and events |
+| RBRF1 (50BF) | OpEx, DetValA (`bf_current_a`), FailTmms (`bf_time_ns`) | relay node and BF_TRIP events |
+| RREC1 (79) | Op (the close pulse), AutoRecSt (READY 1, DEAD 2, RECLAIM 7, LOCKOUT 10), ShotCnt | relay node and RECLOSE events |
+| MMXU1 | A.phsA, phsB, phsC (fundamental RMS, A) | relay `i_rms` |
+| XCBR1 | Pos (DPC, ctlModel 0: status only), OpCnt (opens plus closes) | breaker node |
+| XCBR2 | Pos of the upstream breaker | breaker `up_closed` |
+
+  Data set `Events`: PIOC1 Str and Op, PTOC1 Str and Op, RBRF1 OpEx, RREC1 Op and AutoRecSt, XCBR1 Pos and OpCnt, XCBR2 Pos.
+- **Choice: a process of its own, not a thread in gt-relay.** gt-ied reads the relay the way the panel does, through `/dev/gridtrip/relay`, `/dev/gridtrip/breaker` and `/dev/gridtrip/events`, so the relay's sample thread, its priorities, its CPU and its code are untouched: no TCP stack, no MMS decoding and no allocation enter the relay process, and a bad or hostile MMS connection can crash gt-ied at worst, not the protection loop. The cost is freshness: values come from a poll of the nodes every `-t` ms (default 50), and Str and Op come at once from the events stream (a blocking read), so a trip report leaves on the TRIP event, not on the next poll. A node read takes the relay's mutex for the length of a settings and histogram copy, exactly as every panel read does; the mutex inherits priority, so that copy is the most the sample thread can wait.
+- **Read only.** Every data attribute FC that a client could write (SP, SV, CF, DC, SE, SG) is set to deny (`IedServer_setWriteAccessPolicy`), and the breaker position has no control model. Only the report control blocks can be written (enable, GI), as the standard requires. Settings change through `/dev/gridtrip/relay` under the `gt_relay settings` permission, the breaker through `/dev/gridtrip/breaker` under `gt_breaker operate`; gt-ied holds neither.
+- **Security type** `gt_ied_t`, uid 2021 (`security/gridtrip.policy`): TCP listen on 102 (`network/privport`), connect to slogger2, io-sock, the relays' resource manager channel and the breaker node; no plant channel, no mechanism, no priority, no spawn, no pathspace.
+
 ## Timing on QEMU
 
 Every wall clock number measured on the x86_64 QEMU target (sample lateness, sample to GOOSE, processing) is emulated: QNX runs under KVM nested inside WSL2, where a BPF write costs about 160 µs and a timer wakeup about 140 µs, and the host stalls the guest for tens of ms now and then. Those numbers say the loop works, not how fast QNX is on hardware. Operate times in model time (the sample clock) do not depend on the host.
