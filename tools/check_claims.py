@@ -34,6 +34,7 @@ F_HOST = "evidence/host/2026-12-13-host-tests.txt"
 F_CSUITE = "evidence/host/2026-12-12-coordination.jsonl"
 F_MMS = LIVE + "2026-12-13-mms.json"
 README = "README.md"
+WHYQNX = "docs/notes/why-qnx.md"
 LANDING = "site/landing/index.html"
 
 
@@ -110,9 +111,9 @@ def c_standby_median():
             ("worst kill to first GOOSE ms (Measured row)", claimed(README, r"its first GOOSE, worst ([\d.]+) ms, emulated, in these (\d+) runs"),
              round(max(ms), 2)),
             ("runs in that set", claimed(README, r"its first GOOSE, worst [\d.]+ ms, emulated, in these (\d+) runs"), len(kill)),
-            ("median kill to first GOOSE ms (Why QNX)", claimed(README, r"first GOOSE: median ([\d.]+) ms, worst [\d.]+ ms \(emulated\)"),
+            ("median kill to first GOOSE ms (Why QNX)", claimed(WHYQNX, r"first GOOSE: median ([\d.]+) ms, worst [\d.]+ ms \(emulated\)"),
              round(statistics.median(ms), 1)),
-            ("worst kill to first GOOSE ms (Why QNX)", claimed(README, r"first GOOSE: median [\d.]+ ms, worst ([\d.]+) ms \(emulated\)"),
+            ("worst kill to first GOOSE ms (Why QNX)", claimed(WHYQNX, r"first GOOSE: median [\d.]+ ms, worst ([\d.]+) ms \(emulated\)"),
              round(max(ms), 2))]
 
 
@@ -123,7 +124,7 @@ def c_standby_unasked():
     n = claimed(README, r"after no kill run (\d+), relay b became the active relay on its own")
     return [("no kill runs failing a check", 1.0, float(len(bad))),
             ("which run", n, float(bad[0]) if bad else -1.0),
-            ("README Why QNX names the same run", claimed(README, r"took over unasked \(no kill run (\d+) above\)"), float(bad[0]) if bad else -1.0)]
+            ("Why QNX note names the same run", claimed(WHYQNX, r"took over unasked \(no kill run (\d+) in the README"), float(bad[0]) if bad else -1.0)]
 
 
 # ------------------------------------------------------------ coordination
@@ -175,8 +176,15 @@ def c_r1_backup():
     return [("README: R1 in the recording", claimed(README, r"at ([\d.]+) ms in the recording played at /app"), rec),
             ("README: R1 in the live run", claimed(README, r"at ([\d.]+) ms in the live run\."), r1),
             ("landing step: R1 in this recording", claimed(LANDING, r"This recording: it steps in at ([\d.]+) ms"), rec),
-            ("landing step: R1 in the live run", claimed(LANDING, r"The live run: ([\d.]+) ms"), r1),
+            ("landing step: R1 in the live run on Graviton3", claimed(LANDING, r"The live run on Graviton3: ([\d.]+) ms"),
+             hw_r1()),
             ("landing step: minimum margin", claimed(LANDING, r"Both at least ([\d.]+) ms after the far relay"), min(margins()))]
+
+
+def hw_r1():
+    """R1's backup trip in the Graviton3 coordination run, Q2 jammed."""
+    sc = {x["name"]: x for x in jload(HW + "06-coordination.json")["scenarios"]}
+    return find_key(sc["q2_jammed_r1_backup"], "r1_operate_ms")
 
 
 def c_r1_operate():
@@ -435,11 +443,11 @@ def c_stakes_takeover():
         out.append(("case %s median kill to takeover (emulated)" % c, claimed(README, pat, g),
                     med([r["kill_to_takeover_ms_emulated"] for r in stakes_case(c)])))
     m = r"cleared a median ([\d.]+) ms after it started, against ([\d.]+) ms with the kernel notice"
-    out.append(("README Why QNX: heartbeat only, instant fault, fault to Q2 open", claimed(README, m, 1),
+    out.append(("Why QNX note: heartbeat only, instant fault, fault to Q2 open", claimed(WHYQNX, m, 1),
                 med([r["fault_to_clearing_open_ms"] for r in stakes_case("E")])))
-    out.append(("README Why QNX: kernel notice, instant fault, fault to Q2 open", claimed(README, m, 2),
+    out.append(("Why QNX note: kernel notice, instant fault, fault to Q2 open", claimed(WHYQNX, m, 2),
                 med([r["fault_to_clearing_open_ms"] for r in stakes_case("D")])))
-    out.append(("README Why QNX: heartbeat timeout ms", claimed(README, r"we chose (\d+) ms to ride out QEMU stalls"), heartbeat_window_ms()))
+    out.append(("Why QNX note: heartbeat timeout ms", claimed(WHYQNX, r"we chose (\d+) ms to ride out QEMU stalls"), heartbeat_window_ms()))
     return out
 
 
@@ -522,7 +530,7 @@ def c_port_landing():
             ("landing: upstream tag is the one port/build.sh fetches (1 yes)", 1.0, 1.0 if shown_tag.group(1) == tag else 0.0),
             ("landing: examples failing", float(words.get(fails.group(1).lower(), -1)), float(len(failed))),
             ("one of them is the SNTP client (1 yes)", 1.0, 1.0 if "sntp_example" in failed else 0.0),
-            ("landing Why QNX: attacks refused", claimed(LANDING, r"(\d+) of \d+ attacks refused\.</span>"),
+            ("landing Why QNX: attacks refused", claimed(LANDING, r"(\d+) of \d+ attacks refused\. \d+ by the kernel"),
              claimed(README, r"\*\*(\d+) of \d+\*\* \| Attacks from a taken over"))]
 
 
@@ -703,10 +711,10 @@ def find_key(d, k):
 
 
 def c_hw_whyqnx():
-    t = text(README)
+    t = text(WHYQNX)
     A, C = hw_stakes(F_HW_STK20, "A"), hw_stakes(F_HW_STK20, "C")
     k, h = med([r["kill_to_takeover_ms_emulated"] for r in A]), med([r["kill_to_takeover_ms_emulated"] for r in C])
-    pat = (r"On Graviton3 the standby knew a median ([\d.]+) ms after the kill\. A heartbeat watch has to wait out its window: "
+    pat = (r"On Graviton3, with no load \(run 5\), the standby knew a median ([\d.]+) ms after the kill\. A heartbeat watch has to wait out its window: "
            r"with (\d+) ms it took over a median ([\d.]+) ms after the kill, about (\d+) times later, yet still early enough that "
            r"the fault cleared at the same ([\d.]+) ms with the same ([\d,]+) homes dark")
     if not re.search(pat, t):
@@ -825,7 +833,15 @@ def c_hw_underload():
             ("killed: slowest kernel notice ms", rx(row, r"the slowest ([\d.]+) ms"), max(r["act_to_takeover_ms"] for r in KK)),
             ("killed: H20 role swaps", rx(row, r"swapped roles (\d+) times"), float(sum(r["false_takeovers_quiet"] for r in hw_lruns(F_HW_LKILL, "H20")))),
             ("killed: H50 instant median ms", rx(row, r"cleared a median ([\d.]+) ms after inception"),
-             med([r["fault_to_clearing_open_ms"] for r in hw_lruns(F_HW_LKILL, "H50", "I")]))]
+             med([r["fault_to_clearing_open_ms"] for r in hw_lruns(F_HW_LKILL, "H50", "I")])),
+            ("killed: H50 extra against the kernel notice ms", rx(row, r"inception, ([\d.]+) ms later than with the kernel notice"),
+             round(med([r["fault_to_clearing_open_ms"] for r in hw_lruns(F_HW_LKILL, "H50", "I")]) - med([r["fault_to_clearing_open_ms"] for r in hw_lruns(F_HW_LKILL, "K100", "I")]), 2)),
+            ("killed: no load 50 ms cost ms", rx(row, r"the same 50 ms window cost ([\d.]+) ms"),
+             round(med([r["fault_to_clearing_open_ms"] for r in hw_stakes(F_HW_STK50, "E")]) - med([r["fault_to_clearing_open_ms"] for r in hw_stakes(F_HW_STK20, "D")]), 2)),
+            ("killed: no load spread low ms", rx(row, r"\(([\d.]+) to [\d.]+ ms with no load"), min(r["fault_to_clearing_open_ms"] for r in hw_stakes(F_HW_STK50, "E"))),
+            ("killed: no load spread high ms", rx(row, r"\([\d.]+ to ([\d.]+) ms with no load"), max(r["fault_to_clearing_open_ms"] for r in hw_stakes(F_HW_STK50, "E"))),
+            ("killed: loaded spread low ms", rx(row, r"no load, ([\d.]+) to [\d.]+ ms under load"), min(r["fault_to_clearing_open_ms"] for r in hw_lruns(F_HW_LKILL, "H50", "I"))),
+            ("killed: loaded spread high ms", rx(row, r"no load, [\d.]+ to ([\d.]+) ms under load"), max(r["fault_to_clearing_open_ms"] for r in hw_lruns(F_HW_LKILL, "H50", "I")))]
     row = hw_row(r"A hung relay: replaced in \d+ ms, not 1 s")
     H = lambda c, f=None: hw_lruns(F_HW_LHANG, c, f)
     out += [("hang: K1000 runs with 2,000 dark", rx(row, r"went dark in (\d+) of"), float(sum(1 for r in H("K1000") if r["homes"]["dark"] == 2000))),
@@ -843,7 +859,7 @@ def c_hw_underload():
             ("hang: H50 instant ms", rx(row, r"with 50 ms, ([\d.]+) ms and"), med([r["fault_to_clearing_open_ms"] for r in H("H50", "I")])),
             ("shipped default with the kernel notice ms", rx(row, r"now defaults to (\d+) ms"), relay_default_hb_ms()),
             ("shipped default with -W0 ms", 20.0, float(re.search(r"#define HB_MS_NO_WATCH (\d+)", text(F_RELAY_C)).group(1)))]
-    m = re.search(r"So the hang check beside the kernel notice now defaults to (\d+) ms \(a frozen relay then costs the instant fault ([\d.]+) ms\)", t)
+    m = re.search(r"So the hang check beside the kernel notice now defaults to (\d+) ms \(a frozen relay then costs the instant fault ([\d.]+) ms\)", text(WHYQNX))
     if not m:
         raise Missing("Why QNX default sentence not found")
     out += [("Why QNX: default ms", float(m.group(1)), relay_default_hb_ms()),
@@ -857,7 +873,7 @@ def c_hw_load():
     runs = {r["config"]: r for r in jload(F_HW_LOAD)["runs"]}
     if not all(r["started"] and r["same_processes"] and r["seconds"] == 300 for r in runs.values()):
         raise Missing("a load run did not start or a relay restarted")
-    t = text(README)
+    t = text(WHYQNX)
     whyq = re.search(r"a 20 ms hang window took over falsely (\d+) times in (\d+) minutes, and a 50 ms one held but let an instant "
                      r"fault burn ([\d.]+) ms longer", t, re.S)
     if not whyq:
@@ -959,7 +975,8 @@ def c_linux_same_hw():
     out += lx_cols(r"Trip end to end, unsigned", lat("1-latency-unsigned", F_HW_LATU, "total_us", False))
     out += lx_cols(r"Trip end to end, signed", lat("2-latency-signed", F_HW_LATS, "total_us", True))
     out += lx_cols(r"Plant samples over 250 µs late, scenario run", plant)
-    out += lx_cols(r"Kill to the standby's first GOOSE, standard death notice", stby("6-standby", "kernel"))
+    out += lx_cols(r"Kill to the standby's first GOOSE, standard death notice \(Linux: pidfd and socket, default 8 MB thread stacks\)", stby("6-standby", "kernel"))
+    out += lx_cols(r"Kill to the standby's first GOOSE, pidfd and socket, 256 KB thread stacks", stby("7-standby-256k", "stack"))
     out += lx_cols(r"Kill to the standby's first GOOSE, robust mutex", stby("8-standby-futex", "mutex"))
     out += lx_cols(r"False takeovers in 5 minutes under load, 20 ms and 1 s hang check", load(["H20", "K1000"]))
     out += lx_cols(r"Timer wake up, worst over 5 minutes \(cyclictest\)", cyc)
@@ -1014,7 +1031,7 @@ def c_hw_landing():
     load = {r["config"]: r for r in jload(F_HW_LOAD)["runs"]}
     H50, K100, H20 = hw_lruns(F_HW_LKILL, "H50", "I"), hw_lruns(F_HW_LKILL, "K100", "I"), hw_lruns(F_HW_LKILL, "H20")
     e = fig("H50L").group(3)
-    m = need(r"A (\d+)&nbsp;ms heartbeat window took over by mistake (\d+) times in these runs\. A (\d+)&nbsp;ms window holds, but the fault burns ([\d.]+)&nbsp;ms longer", e)
+    m = need(r"A (\d+)&nbsp;ms heartbeat window took over by mistake (\d+) times in these runs\. A (\d+)&nbsp;ms window holds, but under this load the fault burns ([\d.]+)&nbsp;ms longer", e)
     out += [("panel H50L: short window ms", float(m.group(1)), lwin(F_HW_LKILL, "H20")),
             ("panel H50L: false takeovers at 20 ms in the same runs", float(m.group(2)), float(sum(r["false_takeovers_quiet"] for r in H20))),
             ("panel H50L: window of the panel's runs ms", float(m.group(3)), lwin(F_HW_LKILL, "H50")),
@@ -1040,20 +1057,7 @@ def c_hw_landing():
     halves = {r["homes"]["before_q2"] for r in allr} | {r["homes"]["beyond_q2"] for r in allr}
     out += [("homes per half of the line", float(m.group(1).replace(",", "")), float(halves.pop()) if len(halves) == 1 else -1.0),
             ("runs per panel", float(m.group(2)), float(min(len(hw_stakes(F_HW_STK20, c)) for c in "AB") if len(H50) == len(K100) == 10 else -1))]
-    # Why QNX line
-    A, C = hw_stakes(F_HW_STK20, "A"), hw_stakes(F_HW_STK20, "C")
-    m = need(r"the standby knew in ([\d.]+) ms; a (\d+) ms heartbeat took ([\d.]+) ms\. Under CPU load that (\d+) ms window took over by mistake (\d+) times in (\d+) minutes\. "
-             r"With the kernel notice the hang check sits at (\d+) ms: (\d+) mistakes under the same load, and a death is still seen in ([\d.]+) ms\.")
-    out += [("Why QNX: kernel notice median ms", float(m.group(1)), med([r["kill_to_takeover_ms_emulated"] for r in A])),
-            ("Why QNX: heartbeat window ms", float(m.group(2)), heartbeat_hw_ms()),
-            ("Why QNX: heartbeat takeover median ms", float(m.group(3)), med([r["kill_to_takeover_ms_emulated"] for r in C])),
-            ("Why QNX: load window ms", float(m.group(4)), float(re.search(r"-H \d+,(\d+)", load["H20"]["relay_args"]).group(1))),
-            ("Why QNX: false takeovers", float(m.group(5)), float(load["H20"]["false_takeovers"])),
-            ("Why QNX: minutes", float(m.group(6)) * 60, float(load["H20"]["seconds"])),
-            ("Why QNX: hang check ms, the shipped default", float(m.group(7)), relay_default_hb_ms()),
-            ("Why QNX: false takeovers with it under load", float(m.group(8)),
-             float(sum(r["false_takeovers_quiet"] for r in hw_lruns(F_HW_LKILL, "K100")))),
-            ("Why QNX: death seen under load median ms", float(m.group(9)), med([r["act_to_takeover_ms"] for r in hw_lruns(F_HW_LKILL, "K100")]))]
+    A = hw_stakes(F_HW_STK20, "A")
     # hardware band
     sg = jload(F_HW_LATS)["summary"]
     sb = jload(F_HW_STBY)["summary"]
@@ -1118,6 +1122,173 @@ def c_hw_port():
             ]
 
 
+
+# ------------------------------------------------- death notices, Linux race, Why QNX five points, judges block
+def section(doc, start, end):
+    t = text(doc)
+    i = t.find(start)
+    if i < 0:
+        raise Missing("section '%s' not found in %s" % (start, doc))
+    j = t.find(end, i + len(start))
+    return t[i:j if j > 0 else len(t)]
+
+
+def lx_kill_runs(col, name):
+    return [r for r in jload(LX + col + "/" + name + ".json")["runs"] if r.get("kill")]
+
+
+def hb_first(col):
+    """Linux kills in run 6 where the heartbeat fired before the standard notice (takeover reason peer_silent)."""
+    return float(sum(1 for r in lx_kill_runs(col, "6-standby") if r["failover"]["reason"] == "peer_silent"))
+
+
+def lx_all_kill_operate():
+    ops = {r["operate_ms"] for col in ("stock", "rt") for n in ("6-standby", "7-standby-256k", "8-standby-futex")
+           for r in lx_kill_runs(col, n)}
+    return ops.pop() if len(ops) == 1 else -1.0
+
+
+def lx_med_ms(col, name, places):
+    return round(jload(LX + col + "/" + name + ".json")["summary"]["kill_to_standby_goose_us_emulated"]["median"] / 1000.0, places)
+
+
+def attack_rows():
+    t = text(F_ATTACK).splitlines()
+    start = next(i for i, l in enumerate(t) if "as the panel" in l and l.startswith("---"))
+    rows = []
+    for l in t[start + 1:]:
+        m = re.match(r"(S\d\.\d)\s+\|[^|]*\|\s*(DENIED|ALLOWED)\s*\|[^|]*\|\s*([^|]*)", l)
+        if m:
+            rows.append((m.group(1), m.group(2), m.group(3).strip()))
+        if re.match(r"\d+ denied, \d+ allowed", l):
+            break
+    den = [r for r in rows if r[1] == "DENIED"]
+    return {"kernel": sum(1 for r in den if r[2].startswith("kernel") and "scheduler" not in r[2]),
+            "own": sum(1 for r in den if re.match(r"resource manager \(gt-", r[2])),
+            "system": sum(1 for r in den if r[2].startswith("resource manager") and not re.match(r"resource manager \(gt-", r[2])),
+            "sched": sum(1 for r in den if "scheduler" in r[2]), "denied": len(den)}
+
+
+def c_death_notice_labels():
+    """Each death notice figure, named by its run: 0.06 ms run 4 detect, 0.05 ms run 5, 0.04 ms run 13; the Linux race."""
+    det = round(jload(F_HW_STBY)["summary"]["kill_to_detect_us_emulated"]["median"] / 1000.0, 2)
+    goose = jload(F_HW_STBY)["summary"]["kill_to_standby_goose_us_emulated"]["median"]
+    A = hw_stakes(F_HW_STK20, "A")
+    K = hw_lruns(F_HW_LKILL, "K100")
+    note = text(WHYQNX)
+    m = re.search(r"0\.06 ms is kill to detect in the standby test with no load \(run 4\); 0\.05 ms is kill to takeover in the feeder runs "
+                  r"with no load \(run 5\); 0\.04 ms is kill to takeover in the feeder runs under CPU load \(run 13\)", note)
+    if not m:
+        raise Missing("death notice key not found in %s" % WHYQNX)
+    sec = section(README, "Linux did some things better", "\n")
+    g = lambda p: rx(sec, p)
+    return [("note: run 4 kill to detect median ms", 0.06, det), ("note: run 5 kill to takeover median ms", 0.05, med([r["kill_to_takeover_ms_emulated"] for r in A])),
+            ("note: run 13 K100 kill to takeover median ms", 0.04, med([r["act_to_takeover_ms"] for r in K])),
+            ("README Linux: QNX run 4 detect ms", g(r"partner was dead a median ([\d.]+) ms after the kill"), det),
+            ("README Linux: QNX run 4 first GOOSE us", g(r"first GOOSE left ([\d.]+) µs after it"), goose),
+            ("README Linux: stock first GOOSE ms, 8 MB stacks", g(r"first GOOSE left about ([\d.]+) ms after the kill"), lx_med_ms("stock", "6-standby", 1)),
+            ("README Linux: heartbeat first, stock", g(r"fired first in (\d+) of \d+ kills on the stock kernel"), hb_first("stock")),
+            ("README Linux: kills, stock", g(r"fired first in \d+ of (\d+) kills on the stock"), float(len(lx_kill_runs("stock", "6-standby")))),
+            ("README Linux: heartbeat first, RT", g(r"\((\d+) of \d+ on PREEMPT_RT\)"), hb_first("rt")),
+            ("README Linux: trip in every Linux kill run ms", g(r"trip still landed at ([\d.]+) ms in every Linux kill run"), lx_all_kill_operate()),
+            ("README Linux: 256 KB stacks median ms", g(r"about ([\d.]+) ms median on the stock kernel"), lx_med_ms("stock", "7-standby-256k", 1)),
+            ("README Linux: robust mutex us", g(r"brings Linux to ([\d.]+) µs"), jload(LX + "stock/8-standby-futex.json")["summary"]["kill_to_standby_goose_us_emulated"]["median"])]
+
+
+def c_readme_whyqnx():
+    """The README's five Why QNX points and the Linux line, against the Graviton3, Linux and attack evidence."""
+    sec = section(README, "## Why QNX, and what is not QNX", "## QNX evidence")
+    g = lambda p: rx(sec, p)
+    A = hw_stakes(F_HW_STK20, "A")
+    K = hw_lruns(F_HW_LKILL, "K100")
+    load = {r["config"]: r for r in jload(F_HW_LOAD)["runs"]}
+    un = jload(F_HW_LATU)["summary"]
+    lun = jload(LX + "stock/1-latency-unsigned.json")["summary"]
+    ar = attack_rows()
+    pl = jload(F_HW_SCEN)["end_state"]["plant_timing_emulated"]
+    lpl = jload(LX + "stock/5-scenarios.json")["end_state"]["plant_timing_emulated"]
+    return [("1: no load median ms", g(r"Median kill to takeover: ([\d.]+) ms with no load \(run 5\)"), med([r["kill_to_takeover_ms_emulated"] for r in A])),
+            ("1: under load median ms", g(r"([\d.]+) ms under CPU load \(run 13\)"), med([r["act_to_takeover_ms"] for r in K])),
+            ("1: both under a tenth of a ms (1 yes)", 1.0, 1.0 if max(med([r["kill_to_takeover_ms_emulated"] for r in A]), med([r["act_to_takeover_ms"] for r in K])) < 0.1 else 0.0),
+            ("1: hang check ms, shipped default", g(r"can sit at (\d+) ms: 0 mistaken"), relay_default_hb_ms()),
+            ("1: mistaken takeovers with it under load (run 13)", 0.0, float(sum(r["false_takeovers_quiet"] for r in K))),
+            ("1: 20 ms heartbeat, run 10", g(r"by mistake (\d+) times in 5 minutes \(run 10\)"), float(load["H20"]["false_takeovers"])),
+            ("1: 20 ms heartbeat, run 13", g(r"and (\d+) times in 200 s \(run 13\)"), float(sum(r["false_takeovers_quiet"] for r in hw_lruns(F_HW_LKILL, "H20")))),
+            ("1: Linux standard notice ms", g(r"came about ([\d.]+) ms after the kill\. Linux needs"), lx_med_ms("stock", "6-standby", 1)),
+            ("1: robust mutex us", g(r"to match QNX \(([\d.]+) µs\)"), jload(LX + "stock/8-standby-futex.json")["summary"]["kill_to_standby_goose_us_emulated"]["median"]),
+            ("2: QNX trip unsigned us", g(r"([\d.]+) µs median against [\d.]+ µs on stock Ubuntu"), un["total_us"]["p50"]),
+            ("2: Linux trip unsigned us", g(r"against ([\d.]+) µs on stock Ubuntu"), lun["total_us"]["p50"]),
+            ("2: QNX message pass us", g(r"one QNX message pass \(([\d.]+) µs"), un["goose_to_plant_us"]["p50"]),
+            ("2: Linux socket round trip us", g(r"against a ([\d.]+) µs Linux socket"), lun["goose_to_plant_us"]["p50"]),
+            ("3: attacks refused", g(r"(\d+) of \d+ attacks from a taken over panel"), float(ar["denied"])),
+            ("3: by the kernel", g(r"(\d+) were the kernel enforcing"), float(ar["kernel"])),
+            ("3: by GridTrip's resource managers", g(r"(\d+) were GridTrip's own resource managers"), float(ar["own"])),
+            ("3: by system resource managers", g(r"(\d+) were system resource managers"), float(ar["system"])),
+            ("3: scheduling outcome", g(r"and (\d+) is a scheduling outcome"), float(ar["sched"])),
+            ("Linux line: relay math us, Linux", g(r"faster \(([\d.]+) against [\d.]+ µs\)"), lun["sample_to_goose_us"]["p50"]),
+            ("Linux line: relay math us, QNX", g(r"faster \([\d.]+ against ([\d.]+) µs\)"), un["sample_to_goose_us"]["p50"]),
+            ("Linux line: Linux late samples", g(r"\((\d+) samples over 250 µs late"), float(lpl["late_samples"])),
+            ("Linux line: QNX late samples", g(r"against (\d+) on QNX\)"), float(pl["late_samples"]))]
+
+
+def c_judges_block():
+    sec = section(README, "### For judges: one screen", "\n## ")
+    g = lambda p: rx(sec, p)
+    d = jload(F_PORT)
+    sg, sb = jload(F_HW_LATS)["summary"], jload(F_HW_STBY)["summary"]
+    ops = {r.get("operate_ms") for r in jload(F_HW_STBY)["runs"] if r.get("kill")}
+    load = {r["config"]: r for r in jload(F_HW_LOAD)["runs"]}
+    return [("patches", g(r"(\d+) patches"), float(len(list((ROOT / "port/patches").glob("*.patch"))))),
+            ("examples passing", g(r"\*\*(\d+) of \d+\*\* upstream"), float(d["builds"]["full"]["examples_pass"])),
+            ("examples", g(r"\*\*\d+ of (\d+)\*\* upstream"), float(d["builds"]["full"]["examples_built"])),
+            ("interop pairs", g(r"(\d+) of \d+ Linux client"), float(d["interop"]["pairs_pass"])),
+            ("signed trip us", g(r"breaker in ([\d.]+) µs median"), sg["total_us"]["p50"]),
+            ("kills", g(r"mid fault (\d+) times"), float(sb["kill_runs"])),
+            ("standby GOOSE us", g(r"first GOOSE ([\d.]+) µs later"), sb["kill_to_standby_goose_us_emulated"]["median"]),
+            ("trip ms every kill", g(r"the trip at ([\d.]+) ms every time"), ops.pop() if len(ops) == 1 else -1.0),
+            ("kernel notice under load, 1 s hang check, false takeovers", 0.0, float(load["K1000"]["false_takeovers"])),
+            ("20 ms heartbeat false takeovers", g(r"against (\d+) with a 20 ms heartbeat"), float(load["H20"]["false_takeovers"])),
+            ("death known median ms, no load", g(r"known a median ([\d.]+) ms after the kill \(no load\)"), med([r["kill_to_takeover_ms_emulated"] for r in hw_stakes(F_HW_STK20, "A")])),
+            ("trip to breaker QNX us", g(r"same machine: ([\d.]+) µs against"), jload(F_HW_LATU)["summary"]["total_us"]["p50"]),
+            ("trip to breaker Linux us", g(r"against ([\d.]+) µs on Linux"), jload(LX + "stock/1-latency-unsigned.json")["summary"]["total_us"]["p50"]),
+            ("attacks refused", g(r"(\d+) of \d+ attacks refused"), float(attack_rows()["denied"]))]
+
+
+def c_landing_new():
+    """The landing's labelled 50 ms costs, the Linux race in Why QNX, the attack breakdown and the FAQ comparison."""
+    h = text(LANDING)
+    g = lambda p: claimed(LANDING, p)
+    D, E50 = hw_stakes(F_HW_STK20, "D"), hw_stakes(F_HW_STK50, "E")
+    H50, K100 = hw_lruns(F_HW_LKILL, "H50", "I"), hw_lruns(F_HW_LKILL, "K100", "I")
+    ar = attack_rows()
+    un, lun = jload(F_HW_LATU)["summary"], jload(LX + "stock/1-latency-unsigned.json")["summary"]
+    return [("ba note: no load 50 ms cost ms", g(r"With no load the same 50&nbsp;ms window cost ([\d.]+)&nbsp;ms"),
+             round(med([r["fault_to_clearing_open_ms"] for r in E50]) - med([r["fault_to_clearing_open_ms"] for r in D]), 2)),
+            ("ba note: both took over about 50 ms (1 yes)", 1.0,
+             1.0 if abs(med([r["kill_to_takeover_ms_emulated"] for r in E50]) - 50) < 1 and abs(med([r["act_to_takeover_ms"] for r in H50]) - 50) < 1 else 0.0),
+            ("Why QNX: no load median ms", g(r"a median ([\d.]+) ms after the kill with no load"), med([r["kill_to_takeover_ms_emulated"] for r in hw_stakes(F_HW_STK20, "A")])),
+            ("Why QNX: under load median ms", g(r"with no load, ([\d.]+) ms under CPU load"), med([r["act_to_takeover_ms"] for r in hw_lruns(F_HW_LKILL, "K100")])),
+            ("Why QNX: hang check ms", g(r"can sit at (\d+) ms: 0 mistaken"), relay_default_hb_ms()),
+            ("Why QNX: 20 ms heartbeat mistakes", g(r"took over by mistake (\d+) times in 5 minutes"), float({r["config"]: r for r in jload(F_HW_LOAD)["runs"]}["H20"]["false_takeovers"])),
+            ("Why QNX: Linux notice ms", g(r"standard death notice came about ([\d.]+) ms after the kill"), lx_med_ms("stock", "6-standby", 1)),
+            ("Why QNX: heartbeat first, stock", g(r"fired first in (\d+) of \d+ kills on the stock kernel"), hb_first("stock")),
+            ("Why QNX: heartbeat first, RT", g(r"\((\d+) of \d+ on PREEMPT_RT\)"), hb_first("rt")),
+            ("Why QNX: trip in every Linux kill run ms", g(r"trip still landed at ([\d.]+) ms in every Linux kill run"), lx_all_kill_operate()),
+            ("Why QNX: trip to breaker QNX us", g(r"<span>([\d.]+) µs against [\d.]+ µs on Linux, same machine"), un["total_us"]["p50"]),
+            ("Why QNX: trip to breaker Linux us", g(r"against ([\d.]+) µs on Linux, same machine"), lun["total_us"]["p50"]),
+            ("Why QNX: by the kernel", g(r"refused\. (\d+) by the kernel"), float(ar["kernel"])),
+            ("Why QNX: by GridTrip's resource managers", g(r"(\d+) by GridTrip&rsquo;s own resource managers"), float(ar["own"])),
+            ("Why QNX: by system resource managers", g(r"(\d+) by system resource managers"), float(ar["system"])),
+            ("Why QNX: scheduling outcome", g(r"and (\d+) is a scheduling outcome"), float(ar["sched"])),
+            ("Linux line: relay math Linux us", g(r"math faster \(([\d.]+) against"), lun["sample_to_goose_us"]["p50"]),
+            ("Linux line: relay math QNX us", g(r"math faster \([\d.]+ against ([\d.]+) µs\)"), un["sample_to_goose_us"]["p50"]),
+            ("FAQ: relay math Linux us", g(r"faster, ([\d.]+) µs against [\d.]+ µs, and its test plant"), lun["sample_to_goose_us"]["p50"]),
+            ("FAQ: relay math QNX us", g(r"faster, [\d.]+ µs against ([\d.]+) µs, and its test plant"), un["sample_to_goose_us"]["p50"]),
+            ("FAQ: trip to breaker QNX us", g(r"breaker faster, ([\d.]+) µs against"), un["total_us"]["p50"]),
+            ("FAQ: trip to breaker Linux us", g(r"breaker faster, [\d.]+ µs against ([\d.]+) µs"), lun["total_us"]["p50"]),
+            ("FAQ: QNX standby first GOOSE us, no load", g(r"first trip message left in ([\d.]+) µs"), jload(F_HW_STBY)["summary"]["kill_to_standby_goose_us_emulated"]["median"]),
+            ("FAQ: Linux first GOOSE ms, 8 MB stacks", g(r"it left about ([\d.]+) ms after the kill"), lx_med_ms("stock", "6-standby", 1))]
+
 def main():
     claim("standby: killed runs operate 403.75 ms, 10 of 10", F_STANDBY, c_standby_kill)
     claim("standby: the 10 no kill runs operate at the same time", F_STANDBY, c_standby_baseline)
@@ -1158,6 +1329,10 @@ def main():
     claim("Graviton3: killed and hung under load, load placement, and the shipped hang check default", F_HW_LKILL, c_hw_underload)
     claim("Same hardware, Linux: QNX against Ubuntu stock and PREEMPT_RT", LX, c_linux_same_hw)
     claim("Graviton3: landing hardware band, before and after, Why QNX and FAQ", HW, c_hw_landing)
+    claim("Death notice figures named by run, and the Linux detector race", F_HW_STBY + ", " + F_HW_STK20 + ", " + F_HW_LKILL + " and " + LX, c_death_notice_labels)
+    claim("README Why QNX: the five points and what Linux did better", HW + ", " + LX + " and " + F_ATTACK, c_readme_whyqnx)
+    claim("README: the one screen block for judges", F_PORT + ", " + HW + " and " + LX, c_judges_block)
+    claim("Landing: 50 ms costs by condition, Why QNX points, FAQ comparison", HW + ", " + LX + " and " + F_ATTACK, c_landing_new)
     bad = RESULTS.count(False)
     print("\n%d claims checked, %d ok, %d mismatch" % (len(RESULTS), RESULTS.count(True), bad))
     if bad:
