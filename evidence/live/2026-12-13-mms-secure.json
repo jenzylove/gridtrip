@@ -1,0 +1,58 @@
+{
+ "date": "2026-12-13",
+ "label": "mms-secure",
+ "target": "172.31.2.30:10102",
+ "fault": "fault 3PH 0.2 0 0 temp",
+ "what": "An IEC 61850 client (libiec61850 v1.6.2.1 built for Linux) connects over MMS to gt-ied on QNX 8.0, browses the relay, reads the breaker position and settings, enables the unbuffered report EventsRCB01 and receives the trip report.",
+ "client": {
+  "host": "172.31.2.30",
+  "port": 10102,
+  "logical_nodes": 9,
+  "data_objects": 47,
+  "dataset_members": 10,
+  "pos_before": "closed (on)",
+  "pos_after": "closed (on)",
+  "reports": 20,
+  "op_reported": 1,
+  "op_ln": "PIOC1",
+  "breaker_open_reported": 1,
+  "reclose_reported": 1,
+  "breaker_closed_again_reported": 1,
+  "op_report_epoch_ms": 1797150887099,
+  "open_report_epoch_ms": 1797150887183,
+  "write_refused": 1,
+  "opcnt_after": 2
+ },
+ "mms_utility_identity": true,
+ "fault_to_op_report_ms": 1114,
+ "fault_to_open_report_ms": 1198,
+ "timing_note": "fault command sent over ssh to report received, both on the client clock, through QEMU: emulated, and it includes the relay's own operate time",
+ "relay_after": {
+  "trip": 0,
+  "ar_state": "RECLAIM",
+  "trips": 1,
+  "last_trip": {
+   "element": "50",
+   "phase": "A",
+   "i_a": 3021.4,
+   "t_fault_ns": 201580000000,
+   "t_pickup_ns": 201590250000,
+   "t_trip_ns": 201590250000,
+   "operate_ms": 10.25,
+   "sample_to_goose_us": 216.5
+  }
+ },
+ "breaker_after": {
+  "own_closed": 1,
+  "up_closed": 1,
+  "ops": {
+   "open_own": 1,
+   "close_own": 1,
+   "open_upstream": 0,
+   "close_upstream": 0,
+   "failed": 0
+  }
+ },
+ "pass": true,
+ "transcript": "evidence/live/2026-12-13-mms-secure.txt"
+}

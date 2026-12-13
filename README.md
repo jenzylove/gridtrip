@@ -130,7 +130,7 @@ Each QNX feature is there for one outcome. Every row names the file and function
 Every real relay is also an IED that SCADA reads over MMS (IEC 61850-8-1). GridTrip's is `gt-ied`, the ported library's MMS server in a process of its own: it reads the relay and the breaker through their QNX resource managers, so the relay's sample thread is untouched, and it is read only (no settings writes, no breaker control over MMS). Start it with the stack and point any IEC 61850 client at port 102:
 
 ```sh
-GT_MMS=1 GT_PLANT_ARGS="-s -a 8 -b 400" deploy/start.sh <ip>   # gt-ied beside the relay (start-secure.sh: as gt_ied_t)
+GT_MMS=1 GT_PLANT_ARGS="-s -a 8 -b 400" deploy/start.sh <ip>   # gt-ied beside the relay
 deploy/live_mms.sh <ip>                                         # a Linux IEC 61850 client: browse, read, report, fault, trip report
 ```
 
@@ -153,7 +153,7 @@ FAULT applied on the target: echo 'fault 3PH 0.2 0 0 temp' > /dev/gridtrip/plant
     XCBR1.Pos[ST]    data-change {10,...}                       breaker closed (on)
 ```
 
-The relay tripped by 50 in 10.25 ms of model time, as in every other run; the trip report reached the client across the QEMU bridge. Model, design choice and security type: [docs/SPEC_RUNTIME.md](docs/SPEC_RUNTIME.md) ("gt-ied").
+The relay tripped by 50 in 10.25 ms of model time, as in every other run; the trip report reached the client across the QEMU bridge. The same run on the secure image, with gt-ied under its own security type `gt_ied_t` (TCP 10102 there, since io-sock keeps ports below 1024 for root), passed the same way: [secure run](evidence/live/2026-12-13-mms-secure.txt). Model, design choice and security type: [docs/SPEC_RUNTIME.md](docs/SPEC_RUNTIME.md) ("gt-ied").
 
 ## The port
 
