@@ -745,6 +745,7 @@ S1.2  | send a GOOSE frame on the station bus                      | ALLOWED | -
 <h3>Where to go next</h3>
 <ul>
 <li>Build for a Raspberry Pi 4: <code>port/build.sh aarch64le</code>.</li>
+<li>Run it on real Arm hardware. The port ran on QNX OS 8.0.5 on an AWS Graviton3: 40 of 47 examples passed in the full run, and with the target clock set all 42 it ran passed. <a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/hw/2026-12-14-graviton/07b-port-clock-set.txt" rel="noopener">The run</a>.</li>
 <li>Sampled Values at 4000 frames a second with <a href="https://github.com/jenzylove/gridtrip/blob/main/port/patches/0005-ethernet-bsd-larger-BPF-buffer-and-drop-counters.patch" rel="noopener">patch 0005</a>.</li>
 <li>See what GridTrip builds on this port: a protection relay whose live state is a file, <code>cat /dev/gridtrip/relay</code>. <a href="https://github.com/jenzylove/gridtrip" rel="noopener">Repository</a>, <a href="https://gridtrip.vercel.app/" rel="noopener">site</a>.</li>
 <li>The port spikes this codelab is based on: <a href="https://github.com/jenzylove/gridtrip/blob/main/docs/spikes/01-libiec61850-qnx-build.md" rel="noopener">01, the build</a> and <a href="https://github.com/jenzylove/gridtrip/blob/main/docs/spikes/02-raw-ethernet-goose-sv-on-qnx.md" rel="noopener">02, raw Ethernet</a>.</li>

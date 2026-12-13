@@ -856,6 +856,7 @@ Four of the bugs fixed here (`POLL_IN`, the cloning device, `fcntl`, the VLAN fi
 ### Where to go next
 
 - Build for a Raspberry Pi 4: `port/build.sh aarch64le`.
+- Run it on real Arm hardware. The port ran on QNX OS 8.0.5 on an AWS Graviton3: 40 of 47 examples passed in the full run, and with the target clock set all 42 it ran passed. [The run](../../evidence/hw/2026-12-14-graviton/07b-port-clock-set.txt).
 - Sampled Values at 4000 frames a second with [patch 0005](../../port/patches/0005-ethernet-bsd-larger-BPF-buffer-and-drop-counters.patch).
 - See what GridTrip builds on this port: a protection relay whose live state is a file, `cat /dev/gridtrip/relay`. [Repository](https://github.com/jenzylove/gridtrip), [site](https://gridtrip.vercel.app/).
 - The port spikes this codelab is based on: [01, the build](../spikes/01-libiec61850-qnx-build.md) and [02, raw Ethernet](../spikes/02-raw-ethernet-goose-sv-on-qnx.md).

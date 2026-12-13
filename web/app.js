@@ -236,7 +236,7 @@
       const recent = lt && num(lt.age_ms) != null && num(lt.age_ms) < 60000 && lt.reason !== 'no_active_peer';
       if (recent) {
         const ms = PB.on && PB.takeMs != null ? PB.takeMs : (num(lt.detect_to_goose_us) != null ? num(lt.detect_to_goose_us) / 1000 : null);
-        note = (TAKE_WHY[lt.reason] || 'Relay A stopped.') + ' Relay B took over' + (ms != null ? ' in ' + (ms < 10 ? ms.toFixed(1) : Math.round(ms)) + ' ms' + (PB.on && PB.takeMs != null ? '' : ' after noticing') : '') + '.' + (a && ra && ra.role === 'standby' ? ' Relay A is back as the standby.' : '');
+        note = (TAKE_WHY[lt.reason] || 'Relay A stopped.') + ' Relay B took over' + (ms != null ? ' in ' + (ms < 10 ? ms.toFixed(1) : Math.round(ms)) + ' ms' + (PB.on && PB.takeMs != null ? ' (emulated)' : ' after noticing') : '') + '.' + (a && ra && ra.role === 'standby' ? ' Relay A is back as the standby.' : '');
       } else if (!a && bActive) note = 'Relay A stopped. Relay B is protecting the feeder.';
     }
     pairNote = note;
@@ -276,7 +276,7 @@
     const op = lt ? num(lt.operate_ms) : null;
     $('stOp').textContent = lt ? (op != null ? fmtMs(op * 1e6) + ' by ' + elName(lt.element) : 'by ' + elName(lt.element) + ', time not known') : 'none';
     const L = R && R.latency_us;
-    $('stLat').textContent = L && num(L.n) > 0 && num(L.max) != null ? (num(L.p99) != null ? 'p99 ' + Math.round(L.p99) + ', max ' + Math.round(L.max) + ' µs' : 'max ' + Math.round(L.max) + ' µs') : 'not measured yet';
+    $('stLat').textContent = L && num(L.n) > 0 && num(L.max) != null ? (num(L.p99) != null ? 'p99 ' + Math.round(L.p99) + ', max ' + Math.round(L.max) + ' µs' : 'max ' + Math.round(L.max) + ' µs') + (PB.on ? ', emulated' : '') : 'not measured yet';
     const sv = R && R.sv;
     $('stSv').textContent = sv && num(sv.frames) != null ? Number(sv.frames).toLocaleString('en-US') + (num(sv.lost) ? ', ' + Number(sv.lost).toLocaleString('en-US') + ' lost' : ', none lost') : 'n/a';
   }
