@@ -190,8 +190,7 @@ def c_live_margin_field():
 
 
 def c_min_margin():
-    return [("min margin ms (README)", claimed(README, r"At least ([\d.]+) ms grading margin"), min(margins())),
-            ("min margin ms (landing)", claimed(LANDING, r'<b>([\d.]+) ms</b><span>The backup relay waits at least'), min(margins()))]
+    return [("min margin ms (README)", claimed(README, r"At least ([\d.]+) ms grading margin"), min(margins()))]
 
 
 def c_requirement():
@@ -684,7 +683,8 @@ def c_hw_coord():
             ("checks", rx(row, r"\d+ of (\d+) checks pass"), float(d["summary"]["total"])),
             ("margin ms", rx(row, r"\*\*([\d.]+) ms grading margin"), find_key(r, "margin_ms")),
             ("R2 ms", rx(row, r"R2 trips at ([\d.]+) ms"), find_key(r, "r2_operate_ms")),
-            ("R1 ms", rx(row, r"R1 backs up at ([\d.]+) ms"), find_key(r, "r1_operate_ms"))]
+            ("R1 ms", rx(row, r"R1 backs up at ([\d.]+) ms"), find_key(r, "r1_operate_ms")),
+            ("landing proof row: margin on real hardware ms", claimed(LANDING, r'<b>([\d.]+) ms</b><span>On real hardware the backup relay waits this long'), find_key(r, "margin_ms"))]
 
 
 def find_key(d, k):
