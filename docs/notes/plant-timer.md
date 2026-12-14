@@ -95,7 +95,7 @@ S1 and S2 showed two effects (the results section gives the numbers). With timer
 
 Attribution: if P1 shows a lasting offset and P2 none, the median wake offset in S1 is the periodic pulse timer's phase moving after a stall. If P3 shows send stalls of 1 ms or more and P4 none, the process churn stalls the plant's sends into io-sock even with nothing else on the network stack. If both P3 and P4 show them, the send stalls are io-sock's own.
 
-## Results so far (14 December 2026, 23:22 to 00:32 UTC)
+## Results so far (13 December 2026 23:22 UTC to 14 December 00:32 UTC)
 
 Status: Q1 to Q3, L1 to L5, S1 and S2 ran. D1 and D2 failed on lost ssh access (logged), so P1 to P4 have not run. From 00:30 UTC this host's public address changed and the instance's security group no longer admits it. The rest runs when access returns, and this section will be completed then.
 
