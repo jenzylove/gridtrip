@@ -1,0 +1,3 @@
+stopped
+stopped
+spawn load (read after the run from the target, see runlog): spawn load: 34450 loops in 310 s

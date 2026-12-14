@@ -1,0 +1,17 @@
+gt-plant             1  10r RECEIVE       
+gt-plant             2  61r RECEIVE       
+gt-plant             3  60f RECEIVE       
+gt-relay             1  10r RECEIVE       
+gt-relay             2  61f RECEIVE       
+gt-relay             3  10f RECEIVE       
+gt-relay             4  62f SIGWAITINFO   
+gt-relay             5  63f READY         
+gt-breaker           1  10r RECEIVE       
+gt-breaker           2  61f RECEIVE       
+gt-breaker           3  62f SIGWAITINFO   
+gt-breaker           4  60f RECEIVE       
+gt-panel             1  10r SIGWAITINFO   
+gt-panel             2  10r REPLY         
+gt-panel             3  10r NANOSLEEP     
+gt-panel             4  10r NANOSLEEP     
+started

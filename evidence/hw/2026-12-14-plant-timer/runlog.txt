@@ -41,3 +41,22 @@ FileNotFoundError: [Errno 2] No such file or directory: '/mnt/c/Users/LENOVO/gri
   File "<string>", line 1, in <module>
 FileNotFoundError: [Errno 2] No such file or directory: '/mnt/c/Users/LENOVO/gridtrip-timer/evidence/hw/2026-12-14-plant-timer/D2.json'
 [2026-12-14T00:32:02Z] D2 FAILED before it started: the stack start's ssh timed out (exit 255), live_latency.py then failed on ssh; nothing ran on the target. Cause: from about 00:30 UTC the target's port 22 times out from this host; this host's public address is now 102.89.84.116 (the security group admitted 102.89.75.194 earlier), and the AWS credentials here cannot read or change EC2. Waiting for access
+[2026-12-14T05:06:54Z] access restored: security group admits 102.93.7.154 (this host's address now); target clock Mon Dec 14 05:06:52 GMT 2026 matches the host's UTC, not set; the D1 stack (plant defaults, unsigned) was still running since 00:22 and is replaced by the next stack start. Running D1 D2 P1 P2 P3 P4
+[2026-12-14T05:06:54Z] counted run D1: GT_KEY=0 stack start, plant args [], 10 s, plant stats_reset, live_latency.py 200 trips
+[2026-12-14T05:06:57Z] start exit 0
+[2026-12-14T05:13:30Z] exit 0: late 2178 of 1568895 max 3478.6 timing {"wake": {"p50": 166, "p99": 204, "max": 3432.6}, "step": {"p50": 1, "p99": 2, "max": 32.2}, "sv_send": {"p50": 13, "p99": 24, "max": 3231.5}} skipped 0
+[2026-12-14T05:13:30Z] counted run D2: GT_KEY=0 stack start, plant args [-s], 10 s, plant stats_reset, live_latency.py 200 trips
+[2026-12-14T05:13:33Z] start exit 0
+[2026-12-14T05:20:03Z] exit 0: late 549 of 1558565 max 3132.2 timing {"wake": {"p50": 1, "p99": 1, "max": 2901.5}, "step": {"p50": 1, "p99": 1, "max": 43.4}, "sv_send": {"p50": 13, "p99": 25, "max": 3131.7}} skipped 0
+[2026-12-14T05:20:03Z] counted run P1: gt-cyclic -M pulse -m -p 60 -c 2 -i 250 -D 60 -e 100, a priority 61 spinner on CPU 2 for 1 s from 20 s, quiet
+[2026-12-14T05:21:26Z] exit 0: n 239999 p50 6 p99 6 max 20.7 over100 0 events after 22 s 0 of 0 listed
+[2026-12-14T05:21:26Z] counted run P2: gt-cyclic -M ns -m -p 60 -c 2 -i 250 -D 60 -e 100, a priority 61 spinner on CPU 2 for 1 s from 20 s, quiet
+[2026-12-14T05:22:49Z] exit 0: n 239999 p50 5 p99 6 max 20.4 over100 0 events after 22 s 0 of 0 listed
+[2026-12-14T05:22:49Z] counted run P3: plant alone (gt-plant -i ena0 -s), stats_reset after 10 s, spawn load on, 300 s
+[2026-12-14T05:37:16Z] P3: the ssh that started gt-plant did not return (the remote 'cd && gt-plant &' list ran in a subshell that kept the ssh channel open); the plant itself had started at about 05:22:50. That ssh (host pid 136, started by this runner) killed at this time; the runner then goes on: 10 s, stats_reset, spawn load, 295 s, read. So P3's window starts now, with the plant up since 05:22:50. P4 will hang the same way and be freed the same way
+[2026-12-14T05:42:38Z] exit 0: late 0 of 4708184 max 143.1 timing {"wake": {"p50": 1, "p99": 1, "max": 130.9}, "step": {"p50": 1, "p99": 1, "max": 6.9}, "sv_send": {"p50": 9, "p99": 22, "max": 68.5}}
+[2026-12-14T05:42:38Z] counted run P4: plant alone (gt-plant -i ena0 -s), stats_reset after 10 s, spawn load off, 300 s
+[2026-12-14T05:42:54Z] P3's load report was read 2 s before the 310 s load ended, so P3.txt has no loop count; read afterwards from the target (spawn-load.out, written at the load's end): see the next line. P4: the plant start ssh hung as in P3 and was freed (host pid 175) at this time; P4's window starts now
+[2026-12-14T05:43:00Z] P3 spawn load, from /data/gridtrip/log/spawn-load.out (mtime 05:42): spawn load: 34450 loops in 310 s
+[2026-12-14T05:48:08Z] exit 0: late 0 of 1302367 max 113.5 timing {"wake": {"p50": 1, "p99": 1, "max": 98.9}, "step": {"p50": 1, "p99": 1, "max": 5.2}, "sv_send": {"p50": 9, "p99": 9, "max": 45.8}}
+[2026-12-14T05:48:58Z] not counted: why P1 and P2 saw no stall. 8 s gt-cyclic pulse on CPU 2 at 60 with a priority 61 spinner on CPU 2 for 3 s from 2 s: this time the spinner held it off (one wake 3,000,291.5 us late at 2.003 s, pidin showed it READY at 60 while the spinner ran at 61, both runmask 0x4); after the stall the wakes were back at 6 to 11 us, so a 3 s stall did not move the pulse timer's phase. Why the counted P1 and P2 spinners (which ran 1 s, their output saved) did not overlap a wake is not known. Output: smoke-P1-check.txt. All GridTrip processes stopped at the end (pidin shows none)

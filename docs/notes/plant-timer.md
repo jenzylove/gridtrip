@@ -97,7 +97,7 @@ Attribution: if P1 shows a lasting offset and P2 none, the median wake offset in
 
 ## Results so far (13 December 2026 23:22 UTC to 14 December 00:32 UTC)
 
-Status: Q1 to Q3, L1 to L5, S1 and S2 ran. D1 and D2 failed on lost ssh access (logged), so P1 to P4 have not run. From 00:30 UTC this host's public address changed and the instance's security group no longer admits it. The rest runs when access returns, and this section will be completed then.
+Q1 to Q3, L1 to L5, S1 and S2 ran first. D1 and D2 failed on lost ssh access (from 00:30 UTC this host's public address changed and the security group no longer admitted it, logged). They were rerun with P1 to P4 after access returned, 05:06 to 05:48 UTC; see "Results, D and P runs" below.
 
 ### Timer wake up, gt-cyclic (300 s each, 1,200,000 wakes at 250 µs)
 
@@ -141,4 +141,48 @@ What this shows:
 1. **The timer is not what stalls.** No gt-cyclic run, quiet or under the spawn load, woke a thread more than 0.41 ms late, and the plant's timer method (L1, L3) never more than 46.4 µs. The stalls of 1.7 to 5.6 ms are not the QNX timer and not the hypervisor.
 2. **The milliseconds are in the send.** In both S runs the worst wake follows the worst send (S1: send 3,605.0 µs, wake 3,530.2 µs; S2: 1,701.9 and 1,454.9 µs). When `SVPublisher_publish` (a BPF write into io-sock, QNX's network stack) blocks for milliseconds, the next release has already passed when it returns, so the next wake is late by about as much. Spin pacing has no timer and still had 67 late samples, every one behind a long send. The scenario run's worst (send 5,401.6 µs, wake 5,533.9 µs) has the same shape.
 3. **A second, smaller effect is the timer pacing's own.** With timer pacing, the sample thread woke a median 162 µs after its release in S1, where the spike measured 8 µs. With spin pacing, the median was 1 µs. A thread that wakes 160 to 230 µs late needs only a small extra delay to cross 250 µs. The unsigned latency run's wake p99 of 223 µs is the same effect. P1 and P2 test whether the pulse timer's phase moves after a stall.
-4. **The rule.** In the S pair, the spin run still had samples over 250 µs late (67), so the S pair does not meet the rule. Whether spin pacing becomes the default now depends on D1 and D2, and whatever they show, spin pacing cannot remove the send stalls.
+4. **The rule, S pair.** The spin run still had samples over 250 µs late (67), so the S pair does not meet the rule.
+
+## Results, D and P runs (14 December 2026, 05:06 to 05:48 UTC)
+
+### The latency runner, 200 trips, GOOSE unsigned (D1 timer pacing, D2 spin pacing)
+
+| | D1, timer pacing (shipped default) | D2, spin pacing (`-s`) |
+|---|---|---|
+| trips timed, missed, operate time | 200, 0, 10.25 ms | 200, 0, 10.25 ms |
+| relay sample to GOOSE p50 / p99 / max | 42.8 / 59.7 / 68.7 µs | 40.7 / 62.2 / 67.9 µs |
+| end to end p50 / p99 / max | 57.6 / 77.8 / 80.0 µs | 59.5 / 76.0 / 86.7 µs |
+| plant samples over 250 µs late | 2,178 of 1,568,895 | 549 of 1,558,565 |
+| worst lateness | 3,478.6 µs | 3,132.2 µs |
+| lateness p50 / p99 / p99.9 | 179 / 222 / 666 µs | 13 / 25 / 43 µs |
+| wake p50 / p99 / max | 166 / 204 / 3,432.6 µs | 1 / 1 / 2,901.5 µs |
+| sv_send p50 / p99 / max | 13 / 24 / 3,231.5 µs | 13 / 25 / 3,131.7 µs |
+| plant skipped, relay lost, holds, BPF dropped | 0, 0, 0, 0 | 0, 0, 0, 0 |
+| relay's longest gap between frames | 3,512.9 µs | 3,174.6 µs |
+
+### The plant alone, spin pacing, no relay, breaker or panel (P3 with the spawn load, P4 without; 300 s after `stats_reset`)
+
+| | P3, spawn load (34,450 loops) | P4, quiet |
+|---|---|---|
+| samples over 250 µs late | 0 of 4,708,184 | 0 of 1,302,367 |
+| worst lateness | 143.1 µs | 113.5 µs |
+| sv_send p50 / p99 / max | 9 / 22 / 68.5 µs | 9 / 9 / 45.8 µs |
+| wake max | 130.9 µs | 98.9 µs |
+
+(P3's sample count includes the 15 minutes the plant ran before the hung start ssh was freed; its late, worst and timing counters cover the 300 s after `stats_reset`. Both are logged.)
+
+### P1 and P2: inconclusive
+
+In both counted runs the priority 61 spinner ran for its 1 s (its output is saved), but the measured thread never woke more than 20.7 µs late, so no stall was injected and the runs say nothing about the timer's phase. Why the two did not overlap is not known. A check afterwards, not counted (`smoke-P1-check.txt`), did hold the pulse timer thread off for 3 s, and after it the thread woke at 6 to 11 µs again. So a long stall alone does not move the pulse timer's phase.
+
+## Conclusions
+
+1. **The QNX timer is steady.** The worst wake over 300 s was 22.8 µs quiet (cyclictest's method) and 46.4 µs under process churn (the plant's method). Linux on the same instance type: 79 µs stock, 34 µs PREEMPT_RT. QNX's average wake (5.8 µs) is higher than Linux's (2 µs).
+2. **The hypervisor did not take milliseconds.** The worst gap with interrupts off was 48.2 µs in 300 s.
+3. **The millisecond stalls are the Sampled Values send, and only with the whole stack.** In every stack run (S1, S2, D1, D2) the worst lateness sits behind a send that blocked for 1.7 to 3.6 ms; the scenario run's 5.6 ms has the same shape. The plant alone sent 6 million samples with the send never over 68.5 µs, with or without the process churn. So the send into io-sock blocks for milliseconds only when the relay and breaker also use BPF on `ena0` through the same io-sock. Where inside io-sock it waits was not measured. The Linux plant sent through AF_PACKET with the same three processes and did not stall.
+4. **Most late samples in the latency run come from the timer pacing, not from the stalls.** With timer pacing, under the full stack, the plant's sample thread woke a median 162 to 166 µs after its release (S1, D1). With spin pacing it woke at 1 µs (S2, D2), and late samples fell from 2,178 to 549. The same timer method in gt-cyclic, and the plant in the 60 s spike, woke at 6 to 8 µs; a long stall alone did not move the timer's phase (the uncounted check). What moves the plant's median wake under the full stack is not known.
+5. **The relay is unaffected.** In every run the relay lost 0 samples, held 0 times and BPF dropped nothing; the trip times were the same 10.25 ms. The relay fills short gaps, and its longest gap between frames matched the plant's worst send.
+
+## What changed in the shipped defaults
+
+Nothing. The rule asked for a pair in which spin pacing left no sample over 250 µs late. It left 67 in S2 and 549 in D2, because spin pacing cannot remove the send stalls. The plant keeps timer pacing by default, and the published numbers stand. Spin pacing remains `-s`. Next steps, not shipped: find what io-sock waits on when the plant's BPF write blocks (a kernel trace with `tracelogger` during a D run), and why the timer paced plant's median wake moves under the full stack.
