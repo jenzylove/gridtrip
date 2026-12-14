@@ -23,3 +23,21 @@
 [2026-12-14T00:06:01Z] exit 0: n 7 avg 33.1 p99 48 max 48.2 over250 0 over100 0
 [2026-12-14T00:06:01Z] counted run L5: gt-cyclic -M spin -m -p 60 -c 2 -g 20 -D 300, spawn load on
 [2026-12-14T00:11:17Z] exit 0: n 6 avg 32.6 p99 47 max 47.3 over250 0 over100 0
+[2026-12-14T00:11:45Z] counted run S1: stack start, plant args [], GOOSE unsigned, 10 s, plant stats_reset, spawn load, 300 s at rest
+[2026-12-14T00:11:48Z] start exit 0
+[2026-12-14T00:17:15Z] exit 0
+[2026-12-14T00:17:15Z] counted run S2: stack start, plant args [-s], GOOSE unsigned, 10 s, plant stats_reset, spawn load, 300 s at rest
+[2026-12-14T00:17:19Z] start exit 0
+[2026-12-14T00:22:46Z] exit 0
+[2026-12-14T00:22:47Z] counted run D1: GT_KEY=0 stack start, plant args [], 10 s, plant stats_reset, live_latency.py 200 trips
+[2026-12-14T00:22:49Z] start exit 0
+[2026-12-14T00:30:20Z] exit 1: Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+FileNotFoundError: [Errno 2] No such file or directory: '/mnt/c/Users/LENOVO/gridtrip-timer/evidence/hw/2026-12-14-plant-timer/D1.json'
+[2026-12-14T00:30:21Z] counted run D2: GT_KEY=0 stack start, plant args [-s], 10 s, plant stats_reset, live_latency.py 200 trips
+[2026-12-14T00:30:30Z] start exit 255
+[2026-12-14T00:30:33Z] D1 FAILED: live_latency.py finished its loop but its final state read over ssh timed out (ssh: connect to host port 22: Connection timed out), so no D1.json; the plant end read after it was empty. Kept as failed-D1-*. D1 will be rerun after D2
+[2026-12-14T00:31:51Z] exit 1: Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+FileNotFoundError: [Errno 2] No such file or directory: '/mnt/c/Users/LENOVO/gridtrip-timer/evidence/hw/2026-12-14-plant-timer/D2.json'
+[2026-12-14T00:32:02Z] D2 FAILED before it started: the stack start's ssh timed out (exit 255), live_latency.py then failed on ssh; nothing ran on the target. Cause: from about 00:30 UTC the target's port 22 times out from this host; this host's public address is now 102.89.84.116 (the security group admitted 102.89.75.194 earlier), and the AWS credentials here cannot read or change EC2. Waiting for access

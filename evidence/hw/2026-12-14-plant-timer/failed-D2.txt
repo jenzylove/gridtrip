@@ -1,0 +1,14 @@
+Traceback (most recent call last):
+  File "/mnt/c/Users/LENOVO/gridtrip-timer/deploy/live_latency.py", line 178, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/mnt/c/Users/LENOVO/gridtrip-timer/deploy/live_latency.py", line 89, in main
+    if not healthy(t):
+           ^^^^^^^^^^
+  File "/mnt/c/Users/LENOVO/gridtrip-timer/deploy/live_scenarios.py", line 116, in healthy
+    r, b, p = t.state()
+              ^^^^^^^^^
+  File "/mnt/c/Users/LENOVO/gridtrip-timer/deploy/live_scenarios.py", line 52, in state
+    raise RuntimeError(f"state read failed: {err.strip()}")
+RuntimeError: state read failed: ssh: connect to host 32.200.162.70 port 22: Connection timed out
+ssh: connect to host 32.200.162.70 port 22: Connection timed out
