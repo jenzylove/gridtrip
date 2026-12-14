@@ -39,8 +39,9 @@ def main():
     for b in (default, full):
         for r in b["results"]:
             r.pop("failed_rules", None)
+    patches = sorted(p.name[:4] for p in (ROOT / "port" / "patches").glob("*.patch"))
     doc = {"date": date, "target": "QNX 8.0.0 x86_64 in QEMU (KVM), virtio-net vtnet0 on a Linux bridge",
-           "upstream": "mz-automation/libiec61850 v1.6.2.1 with port/patches/0001 to 0006",
+           "upstream": "mz-automation/libiec61850 v1.6.2.1 with port/patches/%s to %s" % (patches[0], patches[-1]),
            "runner": "deploy/port-matrix.sh (rules in the script, written before the first run)",
            "builds": {"default": default, "full": full}, "interop": interop}
     base = ROOT / "evidence" / "port" / ("%s-examples-x86_64" % date)

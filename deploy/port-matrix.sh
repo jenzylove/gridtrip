@@ -627,7 +627,9 @@ partner sntp_example "QNX ntpd (local clock, stratum 10) on alias 192.168.178.74
 rule sntp_example client has "SNTP: Clock synchronized"
 rule sntp_example client lacks "SNTP: Clock not synchronized"
 tq "ifconfig $IFC alias 192.168.178.74/32; mkdir -p $T/ntp; printf 'server 127.127.1.0 minpoll 4 maxpoll 4\nfudge 127.127.1.0 stratum 10\ndriftfile $T/ntp/drift\n' > $T/ntp/ntp.conf; ntpd -c $T/ntp/ntp.conf -g" > "$(log ntpd)" 2>&1
-for i in $(seq 1 30); do tq "ntpq -pn" 2>/dev/null | grep -q '^\*127.127.1.0' && break; sleep 5; done
+# ntpd answers "not synchronized" until it has selected its clock (the * in ntpq); on QNX
+# that took 309 s in a timed check on 2026-12-14, so the partner gets up to 450 s
+for i in $(seq 1 90); do tq "ntpq -pn" 2>/dev/null | grep -q '^\*127.127.1.0' && break; sleep 5; done
 tq "ntpq -pn" >> "$(log ntpd)" 2>&1
 run client 40 ./sntp_example
 tq "slay -f ntpd; ifconfig $IFC -alias 192.168.178.74" >/dev/null 2>&1
