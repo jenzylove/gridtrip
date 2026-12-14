@@ -228,17 +228,21 @@ def auth_phase2():
 def c_auth():
     body = auth_phase2()
     refused_lines = [l for l in body.splitlines() if re.match(r"A\d\s", l) and "REFUSED" in l]
-    frames = 0
+    frames = forged = replayed = 0
     for l in refused_lines:
         m = re.search(r"breaker counters moved: (\{.*\})", l)
         d = eval_dict(m.group(1))
         frames += sum(v for k, v in d.items() if k != "accepted")
+        replayed += d.get("replay", 0)
+        forged += sum(v for k, v in d.items() if k not in ("accepted", "replay"))
     stayed = sum(1 for l in refused_lines if "breaker stayed closed" in l)
     attacks = len([l for l in body.splitlines() if re.match(r"A\d\s", l)])
     worked = 1.0 if re.search(r"real fault.*WORKED", body) else 0.0
-    n = claimed(README, r"(\d+) of \d+ forged frames refused")
+    n = claimed(README, r"(\d+) of \d+ bad frames refused")
     return [("frames refused (sum of refusal counters)", n, frames),
-            ("frames sent", claimed(README, r"\d+ of (\d+) forged frames refused"), frames),
+            ("frames sent", claimed(README, r"\d+ of (\d+) bad frames refused"), frames),
+            ("forged frames refused", claimed(README, r"bad frames refused: (\d+) forged"), float(forged)),
+            ("replayed frames refused", claimed(README, r"(\d+) replayed\*\*"), float(replayed)),
             ("attack lines refused, breaker stayed closed", float(attacks), stayed),
             ("landing proof strip frames refused", claimed(LANDING, r"refused: (\d+) of \d+\."), frames),
             ("real trips still worked (1 yes)", 1.0, worked)]
