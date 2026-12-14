@@ -1,5 +1,7 @@
 # GridTrip: product requirements
 
+> Written on 8 December 2026, before the build. What changed since: `gt-grid` and `gt-mu` became one process, `gt-plant`; the SLM restart became a hot standby relay pair under `gt-keep`, with the QNX kernel reporting a dead relay; the Raspberry Pi run became QNX OS 8.0.5 on AWS Graviton3 (the Pi GPIO lamp code builds but has not run on a Pi). The [README](../README.md) describes what shipped.
+
 **What it is:** an open source grid protection relay that runs on QNX 8.0. It sees a fault on a power line, cuts the power in milliseconds, tries to restore it, and locks out if the fault is still there.
 
 **Hackathon:** QNX Global Hackathon (Devpost). Category: Open Source Contribution & Ports. Bonus target: Best use of QNX specific technologies.
@@ -89,4 +91,4 @@ Note on scheduling: QNX 8.0 discontinued adaptive partitioning. The trip path ru
 
 ## 9. Submission checklist
 
-Kept in `docs/SUBMISSION_CHECKLIST.md`, ticked only from the running system.
+Met in the repository: the port, its build files and patches in `port/`, build and run steps in the README, and the evidence for every number in `evidence/`, recomputed by `tools/check_claims.py`.

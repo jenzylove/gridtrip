@@ -1,6 +1,6 @@
 # GridTrip runtime spec (QNX processes)
 
-Everything here runs on QNX 8.0 (x86_64 in QEMU, aarch64le on a Raspberry Pi 4). C11 plus the QNX APIs named below. The core (`src/core`) is linked unchanged. IEC 61850 traffic uses the ported libiec61850 (`port/`), static library, raw Ethernet.
+Everything here runs on QNX 8.0 (x86_64 in QEMU, aarch64le on QNX OS 8.0.5 on AWS Graviton3; the Raspberry Pi 4 GPIO option below builds but has not run on a Pi). C11 plus the QNX APIs named below. The core (`src/core`) is linked unchanged. IEC 61850 traffic uses the ported libiec61850 (`port/`), static library, raw Ethernet.
 
 ```
  gt-plant ──SV 9-2LE 4000/s──▶ gt-relay ──GOOSE trip/close/BF──▶ gt-breaker
