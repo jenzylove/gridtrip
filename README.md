@@ -7,6 +7,7 @@
 <p align="center"><b>When a power line faults, GridTrip cuts it in milliseconds. Then it brings the lights back by itself.</b></p>
 
 <p align="center">
+  <a href="https://github.com/jenzylove/gridtrip/actions/workflows/check.yml"><img src="https://github.com/jenzylove/gridtrip/actions/workflows/check.yml/badge.svg" alt="check"></a>
   <img src="https://img.shields.io/badge/QNX-8.0-1f6feb" alt="QNX 8.0">
   <img src="https://img.shields.io/badge/IEC_61850-GOOSE_%26_Sampled_Values-2ea043" alt="IEC 61850">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-GPL--3.0-blue" alt="GPL-3.0"></a>
@@ -329,6 +330,7 @@ port/build.sh aarch64le && deploy/build-qnx.sh aarch64le
 ssh -i $GT_SSH_KEY root@<ip> 'for a in head tail tr sort cut wc; do [ -e /usr/bin/$a ] || ln -s /usr/bin/toybox /usr/bin/$a; done'
 deploy/install.sh <ip> aarch64le
 deploy/start.sh <ip> ena0                         # no plant arguments: timer pacing, one sample per frame, 4000 frames/s
+GT_STANDBY=1 GT_KEY=1 deploy/start.sh <ip> ena0   # or the hot standby pair, GOOSE signed (key first: deploy/goose-key.sh <ip>)
 GT_EMULATED=no GT_REPEAT51=20 deploy/live-scenarios.sh <ip> graviton
 python3 deploy/live_latency.py <ip> --label graviton-latency --trips 200
 GT_PLANT_ARGS= deploy/start-coord.sh <ip> ena0 && python3 deploy/live_coord.py <ip> --emulated no --ifname ena0
@@ -386,7 +388,7 @@ build/host/gt_scenarios                         # 207 scenarios: 194 pass, 0 fai
 
 The front panel is the part that talks to people over the network, so it is the part most likely to be taken over. We took it over and attacked the relay from it, with the panel's own user and security type. With the policy on, the panel could not send a forged trip onto the network, reach the breaker mechanism, change a setting or reset a lockout, raise its priority to outrun the relay, start programs, map physical memory, become root or take the relay's identity. It could pin itself to the relay's CPU, since QNX has no ability for a thread's own runmask, and that never made the relay stand still, because the relay runs above anything the panel can reach. The operator type, by design, may change settings and reset the lockout.
 
-Full model, every attack row and who enforced it (kernel or resource manager): [docs/SECURITY.md](docs/SECURITY.md). Raw output: [evidence/security/2026-12-12b-attack.txt](evidence/security/2026-12-12b-attack.txt) (earlier runs kept alongside).
+Full model, every attack row and who enforced it (kernel or resource manager): [docs/SECURITY.md](docs/SECURITY.md). Raw output: the full system run with 23 of 24 refused, [evidence/security/2026-12-12-attack-full.txt](evidence/security/2026-12-12-attack-full.txt), and the policy on and off spin comparison, [evidence/security/2026-12-12b-attack.txt](evidence/security/2026-12-12b-attack.txt) (earlier runs kept alongside).
 
 ## Repo map
 
@@ -397,12 +399,13 @@ Full model, every attack row and who enforced it (kernel or resource manager): [
 | [port](port) | The libiec61850 port: `build.sh`, six patches, CMake toolchain files for QNX |
 | [deploy](deploy) | Build, install, start, stop, secure image and live scenario scripts |
 | [security](security) | The QNX security policy and the mkqnximage priority cap option |
-| [evidence](evidence) | Live QNX runs, attack runs, host test run, aarch64le build |
+| [evidence](evidence) | Every run behind a number: `hw/` QNX OS 8.0.5 on AWS Graviton3, `linux/` the same relay on Ubuntu, `live/` QNX under QEMU, `security/` attack runs, `port/` the port matrix, `host/` and `build/` |
 | [web](web) | The relay console, plus nine sessions recorded on QNX for playback (eight on Graviton3, the attack under QEMU) |
 | [site/landing](site/landing) | The public landing page |
 | [tests](tests) | Unit tests and the 207 scenario suite definitions |
-| [tools](tools) | `gt_scenarios` closed loop runner and `gt-record`, which records a live QNX run for playback |
-| [docs](docs) | Requirements, specs, security model, build log, port spikes |
+| [linux](linux) | The same relay core and processes built for Linux, for the side by side comparison on the same Graviton3 |
+| [tools](tools) | `check_claims.py` (recomputes every published number from the evidence), `gt_scenarios` closed loop runner, `gt-record` (records a live QNX run for playback), `gt_cyclic.c` (cyclictest counterpart for QNX), `linux_compare.py` |
+| [docs](docs) | Requirements, specs, security model, build log, port spikes, run notes in `notes/`, the codelab source, and [CHECK.md](docs/CHECK.md) |
 
 ## Scope of this build
 
