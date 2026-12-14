@@ -99,6 +99,19 @@
           <text x="318" y="119" class="lbl" text-anchor="middle" id="relay1Name">Relay</text>
           <circle id="relayLamp" cx="352" cy="114" r="5" class="rlamp"/>
         </g>
+        <!-- hot standby pair (GT_STANDBY=1): relay B above relay A, drawn only when the panel reports relay B -->
+        <g class="paironly" id="pairGroup">
+          <path id="wireB" class="wire" d="M424 82 V114"/>
+          <path id="wireHb" class="wire hb" d="M324 96 V64 H384"/>
+          <g class="relaybox" id="relayBBox">
+            <rect x="384" y="46" width="80" height="36" rx="2"/>
+            <text x="418" y="69" class="lbl" text-anchor="middle">B</text>
+            <circle id="relayBLamp" cx="452" cy="64" r="5" class="rlamp"/>
+          </g>
+          <text x="476" y="62" class="sub pair-role" id="roleB">standby</text>
+          <text x="476" y="78" class="sub pair-note" id="noteB"></text>
+          <text x="324" y="88" class="sub pair-role" text-anchor="middle" id="roleA">active</text>
+        </g>
         <path id="wireTrip" class="wire trip" d="M364 114 H420 V162"/>
         <path id="wireBf" class="wire trip" d="M284 114 H168 V162"/>
 
