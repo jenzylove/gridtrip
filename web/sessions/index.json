@@ -629,7 +629,8 @@
           "req": "every forged frame",
           "rule": {
             "k": "refused",
-            "min": 6
+            "except": "replay",
+            "min": 9
           }
         },
         {

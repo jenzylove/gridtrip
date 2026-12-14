@@ -272,14 +272,14 @@
     const bs = [S && S.breaker, S && S.breaker2].filter((b) => b && b.auth && num(b.auth.enabled));
     $('authGrp').hidden = !bs.length;
     if (!bs.length) { authNote = ''; return; }
-    let n = 0, last = null;
+    let n = 0, forged = 0, replayed = 0, last = null;
     for (const b of bs) {
       const r = b.auth.refused || {};
-      for (const k of Object.keys(r)) n += num(r[k]) || 0;
+      for (const k of Object.keys(r)) { const v = num(r[k]) || 0; n += v; if (k === 'replay') replayed += v; else forged += v; }
       const lr = b.auth.last_refused;
       if (lr && (last == null || num(lr.age_ms) < num(last.age_ms))) last = lr;
     }
-    $('authTxt').textContent = 'Forged trips refused: ' + n;
+    $('authTxt').textContent = 'Refused: ' + forged + ' forged, ' + replayed + ' replayed';
     const g = $('authGrp');
     if (authCount >= 0 && n > authCount) { g.classList.remove('hit'); void g.offsetWidth; g.classList.add('hit'); setTimeout(() => g.classList.remove('hit'), 3000); }
     authCount = n;
@@ -1012,31 +1012,31 @@
       c.globalAlpha = 1;
       y0 += rowH;
     }
-    // markers: trigger, trip, breaker open
+    // markers: trigger, trip, breaker open. All lines first, then the labels on top, so no line crosses a label.
     let lastEdge = -1, lane = 0;
+    const marks = [];
+    c.font = '600 11.5px "Barlow Condensed", sans-serif';
     const mark = (ms, label, col) => {
       const x = Math.round(X(ms)) + 0.5;
       lane = x < lastEdge + 4 ? lane + 1 : 0;
-      c.strokeStyle = col; c.setLineDash([3, 3]); c.lineWidth = 1;
-      c.beginPath(); c.moveTo(x, T); c.lineTo(x, T + aH + dH - 4); c.stroke(); c.setLineDash([]);
-      c.font = '600 11.5px "Barlow Condensed", sans-serif';
       const tw = c.measureText(label).width + 10;
       const lx = Math.min(x + 4, w - Rr - tw);
-      const ly = T + 2 + lane * 18;
-      c.fillStyle = bg; c.fillRect(lx, ly, tw, 16);
-      c.fillStyle = col; c.textAlign = 'left'; c.fillText(label, lx + 5, ly + 8);
+      marks.push({ x, label, col, tw, lx, ly: T + 2 + lane * 18 });
       lastEdge = Math.max(lastEdge, lx + tw);
-      return lastEdge;
     };
-    let edge = -1;
+    const after = (what, ms) => what + (Math.abs(ms) < 0.05 ? ' AT THE TRIGGER' : ' ' + ms.toFixed(1) + ' MS AFTER TRIGGER');
     const find = (arr, from, val) => { if (!arr) return -1; for (let i = Math.max(1, from); i < n; i++) if (!!arr[i] === val && !!arr[i - 1] !== val) return i; return -1; };
     const iTrip = find(rec.trip, 1, true);
     const iOpen = find(rec.brk, 1, false);
-    edge = mark(0, 'TRIGGER', css('--ink-2'));
-    if (iTrip > 0) { const ms = (rec.t_us[iTrip] - trig) / 1000; mark(ms, 'TRIP +' + ms.toFixed(1) + ' MS', css('--led-red')); }
-    if (iOpen > 0) { const ms = (rec.t_us[iOpen] - trig) / 1000; mark(ms, 'OPEN +' + ms.toFixed(1) + ' MS', css('--ink')); }
+    mark(0, 'TRIGGER', css('--ink-2'));
+    if (iTrip > 0) { const ms = (rec.t_us[iTrip] - trig) / 1000; mark(ms, after('TRIP', ms), css('--led-red')); }
+    if (iOpen > 0) { const ms = (rec.t_us[iOpen] - trig) / 1000; mark(ms, after('OPEN', ms), css('--ink')); }
     const iBf = find(rec.bf, 1, true);
-    if (iBf > 0) { const ms = (rec.t_us[iBf] - trig) / 1000; mark(ms, '50BF +' + ms.toFixed(1) + ' MS', css('--led-amber')); }
+    if (iBf > 0) { const ms = (rec.t_us[iBf] - trig) / 1000; mark(ms, after('50BF', ms), css('--led-amber')); }
+    c.lineWidth = 1; c.setLineDash([3, 3]);
+    for (const m of marks) { c.strokeStyle = m.col; c.beginPath(); c.moveTo(m.x, T); c.lineTo(m.x, T + aH + dH - 4); c.stroke(); }
+    c.setLineDash([]); c.textAlign = 'left';
+    for (const m of marks) { c.fillStyle = bg; c.fillRect(m.lx, m.ly, m.tw, 16); c.fillStyle = m.col; c.fillText(m.label, m.lx + 5, m.ly + 8); }
     // legend: peak per phase, along the bottom of the analog area
     c.font = '600 12px "Barlow Condensed", sans-serif'; c.textAlign = 'right';
     let lx = w - Rr - 6;
@@ -2057,7 +2057,8 @@
   }
   const relOf = (ns) => T.faultT != null ? (ns - T.faultT) / 1e6 : null;
   const msTxt = (ms) => ms == null ? '' : Math.abs(ms) < 1000 ? (Math.abs(ms) < 100 ? +ms.toFixed(2) : Math.round(ms)) + ' ms' : (ms / 1000).toFixed(2) + ' s';
-  function refusedSum(d) { let n = 0; for (const b of [d.breaker, d.breaker2]) if (b && b.auth && b.auth.refused) for (const k of Object.keys(b.auth.refused)) n += num(b.auth.refused[k]) || 0; return n; }
+  // every refusal, or every refusal but one kind (forged frames are every refusal except replays)
+  function refusedSum(d, except) { let n = 0; for (const b of [d.breaker, d.breaker2]) if (b && b.auth && b.auth.refused) for (const k of Object.keys(b.auth.refused)) if (k !== except) n += num(b.auth.refused[k]) || 0; return n; }
 
   // judge one item at playback time pb; returns [state, measured]
   function judge(c, pb, final) {
@@ -2196,7 +2197,7 @@
         if (!SS.length) return ['pending', ''];
         const d0 = T.states[0].d, d1 = SS[SS.length - 1].d;
         const n = r.kind ? ((d1.breaker && d1.breaker.auth && num(d1.breaker.auth.refused[r.kind])) || 0) - ((d0.breaker && d0.breaker.auth && num(d0.breaker.auth.refused[r.kind])) || 0)
-          : refusedSum(d1) - refusedSum(d0);
+          : refusedSum(d1, r.except) - refusedSum(d0, r.except);
         if (n >= r.min) return ['pass', n + ' refused'];
         return final ? ['fail', n + ' refused'] : ['pending', n ? n + ' so far' : ''];
       }
