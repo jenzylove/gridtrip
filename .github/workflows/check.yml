@@ -20,3 +20,8 @@ jobs:
         run: build/host/gt_scenarios | tail -n 12
       - name: Recompute every published number from the evidence
         run: python3 tools/check_claims.py
+      - name: Build the relay core for the browser (WebAssembly) and check it trips like QNX
+        run: |
+          sudo apt-get install -y clang-18 lld-18 wasi-libc libclang-rt-18-dev-wasm32
+          LD=/usr/bin/wasm-ld-18 bash web/sim/build.sh
+          node web/sim/check.mjs
