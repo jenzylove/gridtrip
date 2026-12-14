@@ -22,10 +22,30 @@ for R in "$@"; do
     L3) A="-M pulse -m -p 60 -c 2 -i 250 -D 300"; L=1;;
     L4) A="-M spin -I -m -p 60 -c 2 -g 20 -D 300"; L=1;;
     L5) A="-M spin -m -p 60 -c 2 -g 20 -D 300"; L=1;;
-    S1|S2|D1|D2) ;;
+    S1|S2|D1|D2|P1|P2|P3|P4) ;;
     *) echo "unknown run $R"; exit 2;;
   esac
   case $R in
+    P1|P2)
+      M=pulse; [ $R = P2 ] && M=ns
+      log "counted run $R: gt-cyclic -M $M -m -p 60 -c 2 -i 250 -D 60 -e 100, a priority 61 spinner on CPU 2 for 1 s from 20 s, quiet"
+      qnx "(sleep 20; $B/gt-cyclic -M spin -p 61 -c 2 -g 1000000 -D 1 > $GT_DIR/log/stall-spinner.json 2>&1) < /dev/null > /dev/null 2>&1 &"
+      cyc "-M $M -m -p 60 -c 2 -i 250 -D 60 -e 100" > "$EV/$R.json" 2> "$EV/$R.txt"; rc=$?
+      echo "stall spinner:" >> "$EV/$R.txt"; qnx "cat $GT_DIR/log/stall-spinner.json" | cut -c1-300 >> "$EV/$R.txt"
+      log "exit $rc: $(python3 -c "import json,sys;d=json.load(open(sys.argv[1]));print('n',d['n'],'p50',d['p50_us'],'p99',d['p99_us'],'max',d['max_us'],'over100',d['over_100us'],'events after 22 s',sum(1 for e in d['events'] if e[0]>22000),'of',len(d['events']),'listed')" "$EV/$R.json" 2>&1)"
+      ;;
+    P3|P4)
+      log "counted run $R: plant alone (gt-plant -i ena0 -s), stats_reset after 10 s, spawn load $([ $R = P3 ] && echo on || echo off), 300 s"
+      bash "$ROOT/deploy/stop.sh" "$IP" > "$EV/$R.txt" 2>&1
+      qnx "cd $B && ./gt-plant -i ena0 -s < /dev/null > $GT_DIR/log/gt-plant.out 2>&1 &"
+      sleep 10
+      qnx "echo stats_reset > /dev/gridtrip/plant"
+      if [ $R = P3 ]; then load_on; sleep 295; else sleep 300; fi
+      qnx "cat /dev/gridtrip/plant" > "$EV/$R.json"; rc=$?
+      [ $R = P3 ] && load_report >> "$EV/$R.txt"
+      bash "$ROOT/deploy/stop.sh" "$IP" >> "$EV/$R.txt" 2>&1
+      log "exit $rc: $(python3 -c "import json,sys;p=json.load(open(sys.argv[1]));print('late',p['late_samples'],'of',p['samples'],'max',p['max_late_us'],'timing',json.dumps(p['timing_us']))" "$EV/$R.json" 2>&1)"
+      ;;
     D1|D2)
       PA=""; [ $R = D2 ] && PA="-s"
       log "counted run $R: GT_KEY=0 stack start, plant args [$PA], 10 s, plant stats_reset, live_latency.py 200 trips"
