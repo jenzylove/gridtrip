@@ -30,6 +30,7 @@ GridTrip is an open source protection relay for the power grid, running on QNX 8
 3. The security policy cages the front panel: 23 of 24 attacks refused (QEMU secure image).<br>
 4. Every part is a resource manager: one checked door per process, readable with `cat`.<br>
 5. The same microkernel has a certified variant (QNX OS for Safety 8.0); GridTrip itself is not certified.<br>
+**Try it:** [apply your own fault in the browser](https://gridtrip.vercel.app/app/?sim), the relay core compiled to WebAssembly.<br>
 **Links:** [demo video, 2 min](https://youtu.be/448Bn4PwYls) · [codelab](https://gridtrip.vercel.app/codelab/) · [port PR qnx-ports/build-files#380](https://github.com/qnx-ports/build-files/pull/380) · [upstream issue libiec61850#634](https://github.com/mz-automation/libiec61850/issues/634) · [evidence](evidence) · [checker](docs/CHECK.md) (`python3 tools/check_claims.py`)
 
 ## What it does
@@ -53,6 +54,7 @@ GridTrip is an open source protection relay for the power grid, running on QNX 8
 | Path | What you see | Sign in | Minutes |
 |---|---|---|---|
 | **A. Open the site** | [gridtrip.vercel.app](https://gridtrip.vercel.app) tells the story. [/app](https://gridtrip.vercel.app/app/) is the relay console playing back nine real runs, eight recorded on QNX OS 8.0.5 on AWS Graviton3 and the attack on QNX 8.0 under QEMU: a temporary fault, a lockout, a timed trip, a jammed breaker, a transformer inrush, the relay killed mid fault, two coordination runs and a forged trip attack. No setup. | None | 3 |
+| **A2. Apply your own fault** | [/app/?sim](https://gridtrip.vercel.app/app/?sim) runs the relay core and grid model live in your browser: the same C files GridTrip runs on QNX ([src/core](src/core)), compiled to WebAssembly by [web/sim/build.sh](web/sim/build.sh) and stepped 4,000 samples a second in the same console. Pick a fault type, location and resistance, jam the breaker, energise a transformer. It trips like QNX: CI rebuilds it and [web/sim/check.mjs](web/sim/check.mjs) checks 10.25 ms, 403.75 ms and 404 ms against the Graviton3 runs. The QNX processes around the core (message passing, GOOSE on the wire, the standby, the security policy) are not in the browser. | None | 2 |
 | **B. Run it live on QNX** | The full loop on QNX 8.0 x86_64 in QEMU, or on real hardware with the QNX OS 8.0.5 image on an AWS Graviton3 instance ([step 4b](#4b-or-real-hardware-qnx-on-aws-graviton)), the console at port 8080, and the attack tool against the security policy (QEMU secure image). Steps in [Build and run](#build-and-run). | QNX SDP 8.0 licence (free for non commercial use) | 45 |
 | **C. Read the evidence** | Every number below links to the run that produced it, in [evidence/](evidence). | None | 10 |
 
@@ -406,7 +408,7 @@ Full model, every attack row and who enforced it (kernel or resource manager): [
 | [deploy](deploy) | Build, install, start, stop, secure image and live scenario scripts |
 | [security](security) | The QNX security policy and the mkqnximage priority cap option |
 | [evidence](evidence) | Every run behind a number: `hw/` QNX OS 8.0.5 on AWS Graviton3, `linux/` the same relay on Ubuntu, `live/` QNX under QEMU, `security/` attack runs, `port/` the port matrix, `host/` and `build/` |
-| [web](web) | The relay console, plus nine sessions recorded on QNX for playback (eight on Graviton3, the attack under QEMU) |
+| [web](web) | The relay console, plus nine sessions recorded on QNX for playback (eight on Graviton3, the attack under QEMU), and `sim/`: the relay core built for the browser |
 | [site/landing](site/landing) | The public landing page |
 | [tests](tests) | Unit tests and the 207 scenario suite definitions |
 | [linux](linux) | The same relay core and processes built for Linux, for the side by side comparison on the same Graviton3 |
