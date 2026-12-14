@@ -53,7 +53,7 @@ GridTrip is an open source protection relay for the power grid, running on QNX 8
 | **C. Read the evidence** | Every number below links to the run that produced it, in [evidence/](evidence). | None | 10 |
 
 <p align="center">
-  <img src="docs/img/console-trip.png" width="49%" alt="Relay console: fault on the line, tripped by 50 in 10.3 ms">
+  <img src="docs/img/console-trip.png" width="49%" alt="Relay console: fault on the line, tripped by 50 in 10.25 ms">
   <img src="docs/img/console-lockout.png" width="49%" alt="Relay console: permanent fault, locked out after 2 tries">
 </p>
 
