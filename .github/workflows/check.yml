@@ -1,0 +1,22 @@
+name: check
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  host:
+    name: Relay core, scenarios and claims
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build tools
+        run: sudo apt-get update && sudo apt-get install -y ninja-build
+      - name: Build the relay core and tests on the host
+        run: cmake -S . -B build/host -G Ninja && cmake --build build/host
+      - name: Unit tests
+        run: ctest --test-dir build/host --output-on-failure
+      - name: 207 protection scenarios
+        run: build/host/gt_scenarios | tail -n 12
+      - name: Recompute every published number from the evidence
+        run: python3 tools/check_claims.py
