@@ -38,6 +38,7 @@
     <a href="#stakes">Before and after</a>
     <a href="#port">The port</a>
     <a href="#security">Try it</a>
+    <a href="#run">Run it</a>
     <a href="/codelab/">Codelab</a>
   </nav>
   <div class="nav-end">
@@ -320,6 +321,22 @@
   </div>
 </section>
 
+<!-- ============================================================ RUN IT -->
+<section class="check" id="run" aria-labelledby="runTitle">
+  <header class="sec-head reveal">
+    <p class="kicker">Run it yourself</p>
+    <h2 id="runTitle">Four commands to a live relay.</h2>
+    <p class="sec-lede">You need QNX SDP 8.0, free for non commercial use, on a Linux host, and a QNX 8.0 target: QEMU on your machine, or the QNX OS 8.0.5 image on an AWS Graviton instance.</p>
+  </header>
+  <div class="check-box reveal">
+    <p class="cmd-line"><code>git clone https://github.com/jenzylove/gridtrip &amp;&amp; cd gridtrip</code><button class="copy" type="button" data-copy="git clone https://github.com/jenzylove/gridtrip &amp;&amp; cd gridtrip">Copy</button></p>
+    <p class="cmd-line"><code>port/build.sh aarch64le &amp;&amp; deploy/build-qnx.sh aarch64le</code><button class="copy" type="button" data-copy="port/build.sh aarch64le &amp;&amp; deploy/build-qnx.sh aarch64le">Copy</button></p>
+    <p class="cmd-line"><code>deploy/install.sh &lt;ip&gt; aarch64le &amp;&amp; deploy/start.sh &lt;ip&gt; ena0</code><button class="copy" type="button" data-copy="deploy/install.sh &lt;ip&gt; aarch64le &amp;&amp; deploy/start.sh &lt;ip&gt; ena0">Copy</button></p>
+    <p class="cmd-line"><code>ssh -L 8080:127.0.0.1:8080 root@&lt;ip&gt;</code><button class="copy" type="button" data-copy="ssh -L 8080:127.0.0.1:8080 root@&lt;ip&gt;">Copy</button></p>
+    <p class="src-note">Then open localhost:8080 and press Apply fault. For QEMU use x86_64 and leave out ena0. No QNX at hand? The relay core and its 207 scenarios build and run on any Linux host with CMake. <a href="https://github.com/jenzylove/gridtrip#build-and-run">Every step, in the README</a> · <a href="/codelab/">Port a library yourself in the codelab</a></p>
+  </div>
+</section>
+
 <!-- ============================================================ WHY QNX -->
 <section class="qnx" id="qnx" aria-labelledby="qnxTitle">
   <header class="sec-head reveal">
@@ -357,7 +374,7 @@
     </details>
     <details class="drop">
       <summary>Are the trip times a QNX result?</summary>
-      <div class="drop-body"><p>No. Trip times come from the protection logic and the relay's sample clock. The timed trip lands at 403.75 ms under QEMU and on Graviton3 alike, and the same core on Linux trips within a quarter millisecond (one sample) of QNX.</p><p>What QNX adds is everything around the logic. On Graviton3 the whole signed path from sample to breaker took 77.5 µs median. The kernel told the standby a relay died in 0.05 ms, median, with no load. The policy stops a hacked panel from reaching the breakers, and the relay's settings only change through a checked write.</p><p>We also ran the same relay on Ubuntu on the same Graviton3. Linux ran the relay's own math faster, 29.4 µs against 45.5 µs, and its test plant's sample clock was steadier. QNX got the trip to the breaker faster, 60.4 µs against 105.5 µs. After a kill with no load, the QNX standby's first trip message left in 110.8 µs; with Linux's standard death notices and default 8 MB thread stacks it left about 19.5 ms after the kill. Both stayed far inside the 3 ms budget. The full table is in the README.</p></div>
+      <div class="drop-body"><p>No. Trip times come from the protection logic and the relay's sample clock. The timed trip lands at 403.75 ms under QEMU and on Graviton3 alike, and the same core on Linux trips within a quarter millisecond (one sample) of QNX.</p><p>What QNX adds is everything around the logic. On Graviton3 the whole signed path from sample to breaker took 77.5 µs median. The kernel told the standby a relay died in 0.05 ms, median, with no load. The policy stops a hacked panel from reaching the breakers, and the relay's settings only change through a checked write.</p><p>We also ran the same relay on Ubuntu on the same Graviton3. Linux ran the relay's own math faster, 29.4 µs against 45.5 µs, and its test plant sent fewer late samples; those came from the plant's network send, not the clock. QNX got the trip to the breaker faster, 60.4 µs against 105.5 µs. After a kill with no load, the QNX standby's first trip message left in 110.8 µs; with Linux's standard death notices and default 8 MB thread stacks it left about 19.5 ms after the kill. Both stayed far inside the 3 ms budget. The full table is in the README.</p></div>
     </details>
     <details class="drop">
       <summary>What does the security policy not stop?</summary>
