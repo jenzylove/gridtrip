@@ -94,3 +94,51 @@ S1 and S2 showed two effects (the results section gives the numbers). With timer
 - **P4:** P3 without the spawn load.
 
 Attribution: if P1 shows a lasting offset and P2 none, the median wake offset in S1 is the periodic pulse timer's phase moving after a stall. If P3 shows send stalls of 1 ms or more and P4 none, the process churn stalls the plant's sends into io-sock even with nothing else on the network stack. If both P3 and P4 show them, the send stalls are io-sock's own.
+
+## Results so far (14 December 2026, 23:22 to 00:32 UTC)
+
+Status: Q1 to Q3, L1 to L5, S1 and S2 ran. D1 and D2 failed on lost ssh access (logged), so P1 to P4 have not run. From 00:30 UTC this host's public address changed and the instance's security group no longer admits it. The rest runs when access returns, and this section will be completed then.
+
+### Timer wake up, gt-cyclic (300 s each, 1,200,000 wakes at 250 µs)
+
+| Run | Method, priority, CPU | Load | avg | p99 | p99.9 | max | over 100 µs |
+|---|---|---|---|---|---|---|---|
+| Q1 | clock_nanosleep, 63, CPU 3 | quiet | 5.8 | 6 | 7 | **22.8** | 0 |
+| Q2 | pulse timer, 63, CPU 3 | quiet | 6.6 | 6 | 8 | 23.8 | 0 |
+| Q3 | pulse timer, 60, CPU 2 | quiet | 6.3 | 6 | 7 | 23.2 | 0 |
+| L1 | pulse timer, 60, CPU 2 | spawn load | 8.3 | 12 | 14 | 43.8 | 0 |
+| L2 | clock_nanosleep, 63, CPU 3 | spawn load | 7.1 | 10 | 12 | 408.5 | 1 (at 259.9 s) |
+| L3 | pulse timer, 60, CPU 2, CPU kept busy | spawn load | 7.5 | 10 | 13 | 46.4 | 0 |
+
+All values in µs. The spawn load ran 35,677 to 36,962 loops in each loaded run (`.txt` files).
+
+**QNX against Linux, the same measurement on the same instance type:** cyclictest at priority 63 on CPU 3, 250 µs, 300 s, memory locked, stack stopped: QNX worst 22.8 µs (Q1), stock Ubuntu 79 µs, Ubuntu PREEMPT_RT 34 µs (`evidence/linux/2026-12-13-graviton-ubuntu/*/11-cyclictest.txt`). Linux's average was lower: 2 µs on both kernels against QNX's 5.8 µs. Linux's cyclictest also held `/dev/cpu_dma_latency` at 0, and QNX had nothing like it. So on the quiet box QNX's worst timer wake up was the best of the three, and its average the highest.
+
+### Is it the hypervisor? (spin loop on CPU 2, priority 60, under the spawn load, 300 s)
+
+| Run | Interrupts | gaps over 20 µs | worst gap |
+|---|---|---|---|
+| L4 | off, in 299,990 windows of 1 ms | 7 | 48.2 µs |
+| L5 | on | 6 | 47.3 µs |
+
+With interrupts off, nothing in the guest can take the CPU, so the worst the hypervisor took in 5 minutes was 48.2 µs. No millisecond steal showed. Rule 1 does not apply.
+
+### The stack, at rest under the spawn load (S1, S2; 300 s, about 1,226,000 samples each after `stats_reset`)
+
+| | S1, timer pacing (shipped default) | S2, spin pacing (`-s`) |
+|---|---|---|
+| samples over 250 µs late | 57 | 67 |
+| worst lateness | 3,779.0 µs | 1,702.5 µs |
+| lateness p50 / p99 / p99.9 | 176 / 218 / 227 µs | 13 / 29 / 47 µs |
+| wake p50 / p99 / max | 162 / 200 / 3,530.2 µs | 1 / 1 / 1,454.9 µs |
+| sv_send p50 / p99 / max | 13 / 28 / 3,605.0 µs | 13 / 28 / 1,701.9 µs |
+| step max | 17.8 µs | 22.9 µs |
+| plant skipped, relay lost, holds, BPF dropped | 0, 0, 0, 0 | 0, 0, 0, 0 |
+| relay's longest gap between frames | 3,844.4 µs | 1,941.2 µs |
+
+What this shows:
+
+1. **The timer is not what stalls.** No gt-cyclic run, quiet or under the spawn load, woke a thread more than 0.41 ms late, and the plant's timer method (L1, L3) never more than 46.4 µs. The stalls of 1.7 to 5.6 ms are not the QNX timer and not the hypervisor.
+2. **The milliseconds are in the send.** In both S runs the worst wake follows the worst send (S1: send 3,605.0 µs, wake 3,530.2 µs; S2: 1,701.9 and 1,454.9 µs). When `SVPublisher_publish` (a BPF write into io-sock, QNX's network stack) blocks for milliseconds, the next release has already passed when it returns, so the next wake is late by about as much. Spin pacing has no timer and still had 67 late samples, every one behind a long send. The scenario run's worst (send 5,401.6 µs, wake 5,533.9 µs) has the same shape.
+3. **A second, smaller effect is the timer pacing's own.** With timer pacing, the sample thread woke a median 162 µs after its release in S1, where the spike measured 8 µs. With spin pacing, the median was 1 µs. A thread that wakes 160 to 230 µs late needs only a small extra delay to cross 250 µs. The unsigned latency run's wake p99 of 223 µs is the same effect. P1 and P2 test whether the pulse timer's phase moves after a stall.
+4. **The rule.** In the S pair, the spin run still had samples over 250 µs late (67), so the S pair does not meet the rule. Whether spin pacing becomes the default now depends on D1 and D2, and whatever they show, spin pacing cannot remove the send stalls.
