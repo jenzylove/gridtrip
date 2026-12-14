@@ -20,7 +20,7 @@
       ],
       "test": "A branch hits the line",
       "expect": "The relay trips at once, the arc goes out with the line dead, and power comes back half a second later.",
-      "evidence": "evidence/live/2026-12-08-qemu-spin-run2.json",
+      "evidence": "evidence/hw/2026-12-14-graviton/02-scenarios.txt",
       "checks": [
         {
           "label": "Trip sent within one cycle of the fault",
@@ -56,7 +56,7 @@
           }
         }
       ],
-      "evidence_url": "https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-08-qemu-spin-run2.json",
+      "evidence_url": "https://github.com/jenzylove/gridtrip/blob/main/evidence/hw/2026-12-14-graviton/02-scenarios.txt",
       "stack": "single",
       "emulated": false
     },
@@ -98,7 +98,7 @@
       ],
       "test": "A fault that will not go away",
       "expect": "The relay trips, tries power twice, finds the fault still there and locks out. The operator clears it and restores the line.",
-      "evidence": "evidence/live/2026-12-08-qemu-spin-run2.json",
+      "evidence": "evidence/hw/2026-12-14-graviton/02-scenarios.txt",
       "checks": [
         {
           "label": "Every timed trip lands on the curve",
@@ -134,7 +134,7 @@
           }
         }
       ],
-      "evidence_url": "https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-08-qemu-spin-run2.json",
+      "evidence_url": "https://github.com/jenzylove/gridtrip/blob/main/evidence/hw/2026-12-14-graviton/02-scenarios.txt",
       "stack": "single",
       "emulated": false
     },
@@ -188,7 +188,7 @@
       ],
       "test": "The breaker is stuck",
       "expect": "The relay trips but the breaker will not open, so the backup trips the upstream breaker.",
-      "evidence": "evidence/live/2026-12-08-qemu-spin-run2.json",
+      "evidence": "evidence/hw/2026-12-14-graviton/02-scenarios.txt",
       "checks": [
         {
           "label": "Trip sent within one cycle of the fault",
@@ -224,7 +224,7 @@
           }
         }
       ],
-      "evidence_url": "https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-08-qemu-spin-run2.json",
+      "evidence_url": "https://github.com/jenzylove/gridtrip/blob/main/evidence/hw/2026-12-14-graviton/02-scenarios.txt",
       "stack": "single",
       "emulated": false
     },
@@ -248,7 +248,7 @@
       ],
       "test": "A transformer switches on",
       "expect": "A big, lopsided current that is not a fault. The relay must hold back and keep the power on.",
-      "evidence": "evidence/live/2026-12-08-qemu-spin-run2.json",
+      "evidence": "evidence/hw/2026-12-14-graviton/02-scenarios.txt",
       "checks": [
         {
           "label": "The relay recognises the inrush",
@@ -273,7 +273,7 @@
           }
         }
       ],
-      "evidence_url": "https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-08-qemu-spin-run2.json",
+      "evidence_url": "https://github.com/jenzylove/gridtrip/blob/main/evidence/hw/2026-12-14-graviton/02-scenarios.txt",
       "stack": "single",
       "emulated": false
     },
@@ -297,7 +297,7 @@
       ],
       "test": "A fault further down the line",
       "expect": "A smaller fault current. The relay times it on the standard curve and trips in about 0.4 s, then power comes back.",
-      "evidence": "evidence/live/2026-12-08-qemu-hold-run1.json",
+      "evidence": "evidence/hw/2026-12-14-graviton/02-scenarios.txt",
       "checks": [
         {
           "label": "The timed trip lands on the curve",
@@ -333,7 +333,7 @@
           }
         }
       ],
-      "evidence_url": "https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-08-qemu-hold-run1.json",
+      "evidence_url": "https://github.com/jenzylove/gridtrip/blob/main/evidence/hw/2026-12-14-graviton/02-scenarios.txt",
       "stack": "single",
       "emulated": false
     },
@@ -370,7 +370,7 @@
       ],
       "test": "Two breakers in a row: a fault far out",
       "expect": "Only the breaker nearest the fault opens, so most customers keep power.",
-      "evidence": "evidence/live/2026-12-12-coordination.json",
+      "evidence": "evidence/hw/2026-12-14-graviton/06-coordination.txt",
       "checks": [
         {
           "label": "R2 trips Q2 on its curve",
@@ -405,7 +405,7 @@
           }
         }
       ],
-      "evidence_url": "https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-12-coordination.json",
+      "evidence_url": "https://github.com/jenzylove/gridtrip/blob/main/evidence/hw/2026-12-14-graviton/06-coordination.txt",
       "emulated": false
     },
     {
@@ -459,7 +459,7 @@
       ],
       "test": "Two breakers in a row: the near one is stuck",
       "expect": "R2 trips but Q2 will not open, so R1 at the substation backs up after a safety margin.",
-      "evidence": "evidence/live/2026-12-12-coordination.json",
+      "evidence": "evidence/hw/2026-12-14-graviton/06-coordination.txt",
       "checks": [
         {
           "label": "R2 trips first, on its curve",
@@ -504,7 +504,7 @@
           }
         }
       ],
-      "evidence_url": "https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-12-coordination.json",
+      "evidence_url": "https://github.com/jenzylove/gridtrip/blob/main/evidence/hw/2026-12-14-graviton/06-coordination.txt",
       "emulated": false
     },
     {
@@ -523,12 +523,12 @@
           "t": 3000,
           "part": "target",
           "cmd": "P=$(sed -n 's/.*\"pid\":\\([0-9]*\\).*/\\1/p' /dev/gridtrip/relay | head -1); echo 'fault 3PH 0.50 0.01 0 temp' > /dev/gridtrip/plant && /data/gridtrip/bin/gt-failover -d 150 -w /dev/gridtrip/relay-b $P",
-          "say": "Applied a temporary three phase fault at 5.0 km and killed the active relay A 150 ms later. Relay B took over in 0.1 ms (kill to its first GOOSE, wall clock)."
+          "say": "Applied a temporary three phase fault at 5.0 km and killed the active relay A 150 ms later. Relay B took over in 124 µs (kill to its first GOOSE, wall clock)."
         }
       ],
       "test": "The relay is killed mid fault",
       "expect": "Two relays watch the line. The active one is killed during a fault; the standby takes over and still trips on time.",
-      "evidence": "evidence/live/2026-12-12-standby.json",
+      "evidence": "evidence/hw/2026-12-14-graviton/04-standby.txt",
       "checks": [
         {
           "label": "Relay A stops during the fault",
@@ -562,7 +562,7 @@
           }
         }
       ],
-      "evidence_url": "https://github.com/jenzylove/gridtrip/blob/main/evidence/live/2026-12-12-standby.json",
+      "evidence_url": "https://github.com/jenzylove/gridtrip/blob/main/evidence/hw/2026-12-14-graviton/04-standby.txt",
       "emulated": false
     },
     {

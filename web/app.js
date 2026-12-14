@@ -23,7 +23,7 @@
   const fmtA = (v) => (v == null || !isFinite(v)) ? 'n/a' : (Math.abs(v) < 10 ? v.toFixed(1) : Math.round(v).toLocaleString('en-US'));
   const fmtMs = (ns) => {
     const ms = ns / 1e6;
-    if (Math.abs(ms) < 1000) return (Math.abs(ms) < 100 ? +ms.toFixed(1) : Math.round(ms)) + ' ms';
+    if (Math.abs(ms) < 1000) return (Math.abs(ms) < 100 ? +ms.toFixed(2) : Math.round(ms)) + ' ms';
     return (ms / 1000).toFixed(2) + ' s';
   };
   const fmtS1 = (ns) => Math.max(0, ns / 1e9).toFixed(1) + ' s';
@@ -91,7 +91,27 @@
     const b = S && S.relay_b ? S.relay_b : null;
     const role = (n) => n && n.redundancy ? n.redundancy.role : null;
     if (b && role(b) === 'active' && role(a) !== 'active') return b;
+    // relay A back from a restart is the standby, even when relay B's own report of taking over is a poll behind
+    if (b && role(a) === 'standby') return b;
     return a;
+  }
+  // a standby relay's node can be a poll or more behind the plant; then the plant's own currents are the fresh ones
+  function curNow(R, P) {
+    const stale = R && P && S && R === S.relay_b && num(P.t_ns) != null && num(R.t_ns) != null && num(P.t_ns) - num(R.t_ns) > 3e8;
+    if (R && Array.isArray(R.i_rms) && !stale) return R.i_rms;
+    return P && Array.isArray(P.i_rms) ? P.i_rms : null;
+  }
+  // playback of a kill: from gt-failover's SIGKILL until relay B's own report catches up, the step's answer tells the story
+  function killWindow() {
+    if (!PB.on || !PB.s || !PB.started) return null;
+    const pb = pbNow();
+    for (const st of PB.s.steps || []) {
+      if (!/"signal":"KILL"/.test(st.answer || '')) continue;
+      const d = /-d (\d+)/.exec(st.cmd || ''), at = st.t + (d ? +d[1] : 0);
+      const b = S && S.relay_b && S.relay_b.redundancy;
+      if (pb >= at && !(b && b.role === 'active')) { const k = /"kill_to_goose_us":([\d.]+)/.exec(st.answer); return { us: k ? +k[1] : null }; }
+    }
+    return null;
   }
   const q2Of = () => (S && S.plant && S.plant.q2 && typeof S.plant.q2 === 'object') ? S.plant.q2 : null;
   const hasTrip = (s) => !!s && (s.tripsBy.length > 0 || s.bf != null || !!(s.r2 && s.r2.trip));
@@ -104,7 +124,8 @@
     if (hist.length && hist[hist.length - 1].t === t) return;
     const a = partUp('relay') && S.relay ? S.relay : null, b = S.relay_b || null;
     const ra = a && a.redundancy, rb = b && b.redundancy;
-    hist.push({ t, i2: !q2 ? null : r2 && Array.isArray(r2.i_rms) ? r2.i_rms.map(num) : (Array.isArray(q2.i_rms) ? q2.i_rms.map(num) : null),
+    const i1 = curNow(relayNode(), P0);
+    hist.push({ t, i1: i1 ? i1.map(num) : null, i2: !q2 ? null : r2 && Array.isArray(r2.i_rms) ? r2.i_rms.map(num) : (Array.isArray(q2.i_rms) ? q2.i_rms.map(num) : null),
       pair: ra || rb ? { a: !a ? 'stopped' : ra && ra.role === 'active' ? 'active' : 'standby', b: rb && rb.role === 'active' ? 'active' : (!a || (ra && ra.role === 'standby')) ? 'active' : 'standby' } : null });
     if (hist.length > 1200) hist.shift();
   }
@@ -154,7 +175,9 @@
       b.textContent = msgs.join(' ') + (msgs.length === 4 ? ' Start the GridTrip processes to bring the panel to life.' : ' The panel shows what is still reporting.');
       b.hidden = false;
     } else b.hidden = true;
-    const t = S && S.relay && num(S.relay.t_ns) != null ? S.relay.t_ns : (S && S.plant ? num(S.plant.t_ns) : null);
+    // the plant's clock is the line's time; a relay's own clock restarts with the relay
+    const rn = S ? relayNode() || S.relay : null;
+    const t = S && S.plant && num(S.plant.t_ns) != null ? num(S.plant.t_ns) : rn && num(rn.t_ns) != null ? rn.t_ns : null;
     $('clock').textContent = t == null ? 'stopped' : (t / 1e9).toFixed(3) + ' s';
   }
 
@@ -342,7 +365,7 @@
     fp.setAttribute('d', 'M88 180 H150 M186 180 H246 M254 180 H402 M438 180 H' + fx.toFixed(1));
     fp.classList.toggle('on', !!f && lineLive);
 
-    const i = R && Array.isArray(R.i_rms) ? R.i_rms : (P && Array.isArray(P.i_rms) ? P.i_rms : null);
+    const i = curNow(R, P);
     $('fA').textContent = i ? fmtA(num(i[0])) : 'n/a';
     $('fB').textContent = i ? fmtA(num(i[1])) : 'n/a';
     $('fC').textContent = i ? fmtA(num(i[2])) : 'n/a';
@@ -354,6 +377,50 @@
     $('wireBf').classList.toggle('on', !!(R && R.bf_trip));
     $('mimicHint').textContent = !P && serverUp ? 'The plant process is not running, so the feeder state is unknown.' : '';
     renderQ2(P, R, lineLive, f, fx);
+    drawPair();
+  }
+
+  // hot standby pair: relay A and relay B with their roles. A kill is seen two ways: in a recording,
+  // gt-failover's own answer (SIGKILL delivered, B's first GOOSE) at the moment it ran; live, relay A's
+  // clock starting again (gt-keep restarts it faster than the panel polls)
+  let pairPrevT = null, pairDeadUntil = 0, pairTakeUs = null;
+  function drawPair() {
+    const A = S && S.relay, B = S && S.relay_b;
+    const on = !!(B && B.redundancy && A && A.redundancy);
+    $('mimicSvg').classList.toggle('pair', on);
+    if (!on) return;
+    let roleA = A.redundancy.role || '', roleB = B.redundancy.role || '';
+    const ta = num(A.t_ns);
+    if (!PB.on && ta != null && pairPrevT != null && ta < pairPrevT) pairDeadUntil = Date.now() + 1800;
+    pairPrevT = ta;
+    let dead = !PB.on && (Date.now() < pairDeadUntil || !!(S.parts && S.parts.relay && !S.parts.relay.up));
+    if (PB.on && PB.s && PB.started) {
+      const pb = pbNow();
+      for (const st of PB.s.steps || []) {
+        if (!/"signal":"KILL"/.test(st.answer || '')) continue;
+        const d = /-d (\d+)/.exec(st.cmd || ''), at = st.t + (d ? +d[1] : 0);
+        if (pb < at) continue;
+        const k = /"kill_to_goose_us":([\d.]+)/.exec(st.answer);
+        if (k) pairTakeUs = +k[1];
+        roleB = 'active';
+        if (pb < at + 1800) dead = true; else if (roleA === 'active') roleA = 'standby';
+      }
+    }
+    if (dead) roleA = 'killed';
+    if (roleB === 'active' && roleA === 'active') roleA = 'standby';
+    $('relay1Name').textContent = 'A';
+    $('roleA').textContent = dead ? 'killed' : roleA;
+    $('roleA').setAttribute('class', 'sub pair-role' + (dead ? ' dead' : roleA === 'active' ? ' active' : ''));
+    $('roleB').textContent = roleB;
+    $('roleB').setAttribute('class', 'sub pair-role' + (roleB === 'active' ? ' active' : ''));
+    $('noteB').textContent = roleB === 'active' && pairTakeUs != null ? 'took over in ' + Math.round(pairTakeUs) + ' µs' : roleB === 'active' ? '' : 'watching A';
+    $('relayBox').classList.toggle('dead', dead);
+    $('relayBox').classList.toggle('act', !dead && roleA === 'active');
+    $('relayBBox').classList.toggle('act', roleB === 'active');
+    $('wireB').classList.toggle('on', roleB === 'active' && !!(B.trip));
+    $('wireHb').classList.toggle('off', dead);
+    const pickB = anyBits(B.picked50) || anyBits(B.picked51);
+    $('relayBLamp').setAttribute('class', 'rlamp' + (B.trip ? ' red' : pickB ? ' amber' : ''));
   }
 
   // second section: Q2 at its place on the line, R2 above it, the tap load before it
@@ -485,10 +552,12 @@
       main = 'In service. The transformer came on without a trip.';
       sub = 'Inrush blocking held 51 back on phase ' + words(seq.inrushPh.slice().sort().map((p) => PH[p])) + '.';
     } else {
-      const i = Array.isArray(R.i_rms) ? Math.max(...R.i_rms.map((v) => num(v) || 0)) : null;
-      main = 'In service. No fault on the line.';
-      sub = 'Load ' + (i != null ? fmtA(i) + ' A' : 'normal') + '. The relay trips above ' + fmtA(num(st.pickup51_a)) + ' A on a curve, and at once above ' + fmtA(num(st.pickup50_a)) + ' A.';
+      const ic = curNow(R, P), i = ic ? Math.max(...ic.map((v) => num(v) || 0)) : null;
+      main = P && num(P.fault_active) ? 'Fault on the line.' : 'In service. No fault on the line.';
+      sub = P && num(P.fault_active) ? 'The relay is measuring it.' : 'Load ' + (i != null ? fmtA(i) + ' A' : 'normal') + '. The relay trips above ' + fmtA(num(st.pickup51_a)) + ' A on a curve, and at once above ' + fmtA(num(st.pickup50_a)) + ' A.';
     }
+    const kw = killWindow();
+    if (kw) { main = 'Relay A was killed mid fault. Relay B took over.'; sub = kw.us != null ? 'gt-failover measured ' + Math.round(kw.us) + ' µs from the SIGKILL to relay B\'s first GOOSE as the active relay.' : ''; tone = 'amber'; alarm = false; }
     if (replay) return;   // while a replay runs, drawReplay owns the headline
     paintStatus(main, sub, tone, alarm, false);
   }
@@ -1338,7 +1407,7 @@
         if (gapEnd - r.t > 1.2e9) r.t = gapEnd - 200e6;
       }
       // never run ahead of the incident while it is still going on
-      const liveEnd = S && S.relay ? num(S.relay.t_ns) : null;
+      const ln = S ? relayNode() : null, liveEnd = S && S.plant && num(S.plant.t_ns) != null ? num(S.plant.t_ns) : ln ? num(ln.t_ns) : null;
       if (!r.s.ended && liveEnd != null && r.t > liveEnd) r.t = liveEnd;
       if (r.t >= t1) {
         r.t = t1;
@@ -1448,6 +1517,7 @@
       else if (!live) v = 0;
       else if (first && (t < first.anchor || !faultOn)) v = first.pre[p];
       else if (faultOn && evI[p] != null) v = evI[p];
+      if (v == null) { let h = null; for (let k = hist.length - 1; k >= 0; k--) if (hist[k].t <= t) { h = hist[k]; break; } if (h && h.i1) v = h.i1[p]; }
       setTxt(r, ['fA', 'fB', 'fC'][p], v == null ? 'n/a' : fmtA(v));
       if (q2) setCur('c1' + PH[p], v == null ? 'n/a' : fmtA(v));
     }
@@ -1616,6 +1686,8 @@
   // auto play once, right after an incident's fault current is gone (or it locks out), unless someone is using the panel
   function maybeAutoReplay(s) {
     if (!s || s.autoPlayed || !hasTrip(s)) return;
+    // a recorded run plays on as it happened, so the diagram and the checklist agree; its replay is a click away
+    if (PB.on) return;
     s.autoPlayed = true;
     const go = (tries) => {
       if (replay || drawerOpen) return;
@@ -1819,6 +1891,9 @@
     const t0 = PB.t0ns;
     T.lines = s.events.map((e) => { let o = null; try { o = JSON.parse(e.line); } catch (x) { o = null; } return o ? { t: e.t, o, dev: devOf(e.src || o.src || '') } : null; })
       .filter((x) => x && (t0 == null || Number(x.o.t_ns) >= t0));
+    // relay A and relay B of a standby pair report the same protection event, and a reconnect can send it twice: keep one
+    const seen = new Set();
+    T.lines = T.lines.filter((x) => { const k = [x.dev, x.o.type, x.o.t_ns, x.o.element, x.o.phase, x.o.text || ''].join('|'); if (seen.has(k)) return false; seen.add(k); return true; });
     T.states = s.states;
     // the fault start: what the relay reports with its first trip, else the plant's inception, else the first sign
     const tr = T.lines.find((x) => (x.o.type === 'TRIP' || x.o.type === 'BF_TRIP') && num(x.o.t_fault_ns) != null && num(x.o.t_fault_ns) >= 0);
@@ -1834,7 +1909,12 @@
     T.items = (run.checks || []).map((c) => ({ c, st: 'pending', val: '' }));
   }
   // playback time (ms) of a model time, and back, on the relay's clock (the events' clock) in the recorded states
-  const clkOf = (d) => { for (const n of [d.relay, d.relay_b, d.relay2]) if (n && num(n.t_ns) != null) return num(n.t_ns); return null; };
+  const clkOf = (d) => {
+    if (d.plant && num(d.plant.t_ns) != null) return num(d.plant.t_ns);   // the line's own time
+    const sb = d.relay && d.relay.redundancy && d.relay.redundancy.role === 'standby' && d.relay_b && num(d.relay_b.t_ns) != null;
+    for (const n of sb ? [d.relay_b] : [d.relay, d.relay_b, d.relay2]) if (n && num(n.t_ns) != null) return num(n.t_ns);
+    return null;
+  };
   function modelOfPb(pb) {
     if (T.faultT != null && T.faultPb != null) return T.faultT + (pb - T.faultPb) * 1e6;   // the plant runs in real time
     const a = T.states; if (!a.length) return null;
@@ -1851,7 +1931,7 @@
     return null;
   }
   const relOf = (ns) => T.faultT != null ? (ns - T.faultT) / 1e6 : null;
-  const msTxt = (ms) => ms == null ? '' : Math.abs(ms) < 1000 ? (Math.abs(ms) < 100 ? +ms.toFixed(1) : Math.round(ms)) + ' ms' : (ms / 1000).toFixed(2) + ' s';
+  const msTxt = (ms) => ms == null ? '' : Math.abs(ms) < 1000 ? (Math.abs(ms) < 100 ? +ms.toFixed(2) : Math.round(ms)) + ' ms' : (ms / 1000).toFixed(2) + ' s';
   function refusedSum(d) { let n = 0; for (const b of [d.breaker, d.breaker2]) if (b && b.auth && b.auth.refused) for (const k of Object.keys(b.auth.refused)) n += num(b.auth.refused[k]) || 0; return n; }
 
   // judge one item at playback time pb; returns [state, measured]
@@ -1887,6 +1967,7 @@
         const xs = L.filter((y) => y.o.type === 'TRIP' && String(y.o.element) === '51' && (!r.dev || y.dev === r.dev));
         if (!xs.length) return pend('no timed trip');
         const parts = [], bad = [];
+        let worst = 0;
         for (const x of xs) {
           const st = (T.states.filter((q) => q.t <= x.t).pop() || T.states[0]).d;
           const node = (r.dev === '2' ? st.relay2 : (st.relay || st.relay_b)) || {};
@@ -1895,9 +1976,10 @@
           if (!p || !tms || !i || op == null) { parts.push('no settings'); continue; }
           const timed = op - held, tc = iecTime(set.curve, tms, i / p) * 1000, dv = (timed - tc) / tc;
           parts.push(msTxt(timed) + (held ? ' (' + msTxt(op) + ' less ' + msTxt(held) + ' held)' : '') + ' vs ' + msTxt(tc));
+          worst = Math.max(worst, Math.abs(dv));
           if (Math.abs(dv) > r.tol) bad.push(Math.round(Math.abs(dv) * 100) + ' % ' + (dv > 0 ? 'slower' : 'faster') + ' than the curve');
         }
-        const txt = (xs.length > 1 ? xs.length + ' trips: ' : '') + parts.join('; ');
+        const txt = xs.length > 1 ? xs.length + ' trips, each within ' + Math.max(1, Math.ceil(worst * 100)) + ' % of the curve' : parts.join('; ');
         if (bad.length) return ['fail', txt + '. ' + bad.join(', ')];
         return ['pass', txt];
       }
@@ -1966,18 +2048,24 @@
         return [a >= (r.min_a || 1) ? 'pass' : 'fail', fmtA(a) + ' A'];
       }
       case 'relay_a_stopped': {
-        const x = SS.find((s) => s.d.parts && s.d.parts.relay && !s.d.parts.relay.up);
-        if (!x) return pend('relay A kept running');
-        const ms = T.faultPb != null ? x.t - T.faultPb : null;
-        if (ms != null && ms < -150) return ['fail', 'before the fault'];
-        return ['pass', ms != null ? 'about ' + Math.max(0, Math.round(ms / 50) * 50) + ' ms in' : 'yes'];
+        // gt-keep restarts relay A within milliseconds, faster than the panel polls, so the kill is judged on
+        // gt-failover's own answer (SIGKILL delivered) and on relay A's clock starting again as the standby
+        const step = (PB.s.steps || []).find((s) => s.t <= pb && /"signal":"KILL"/.test(s.answer || ''));
+        if (!step) return pend('relay A was not killed');
+        const k = /"kill_rc":(-?\d+)/.exec(step.answer);
+        if (!k || +k[1] !== 0) return ['fail', 'the kill failed'];
+        const d = /-d (\d+)/.exec(step.cmd || '');
+        const back = SS.some((s, i) => i > 0 && s.d.relay && SS[i - 1].d.relay && num(s.d.relay.t_ns) < num(SS[i - 1].d.relay.t_ns));
+        return ['pass', 'SIGKILL' + (d ? ' at ' + d[1] + ' ms' : '') + (back ? ', back as standby' : '')];
       }
       case 'b_active': {
-        const x = SS.find((s) => s.d.relay_b && s.d.relay_b.redundancy && s.d.relay_b.redundancy.role === 'active');
-        if (!x) return pend('no takeover');
+        // gt-failover watches relay B's node and reports B's first GOOSE as the active relay; the panel's own poll confirms it later
         const step = (PB.s.steps || []).find((s) => /kill_to_goose_us/.test(s.answer || ''));
+        const sd = step && /-d (\d+)/.exec(step.cmd || '');
+        const x = SS.find((s) => s.d.relay_b && s.d.relay_b.redundancy && s.d.relay_b.redundancy.role === 'active') || (step && pb >= step.t + (sd ? +sd[1] : 0) ? step : null);
+        if (!x) return pend('no takeover');
         const k = step && /"kill_to_goose_us":([\d.]+)/.exec(step.answer);
-        return ['pass', k ? 'in ' + msTxt(+k[1] / 1000) : 'yes'];
+        return ['pass', k ? 'in ' + (+k[1] < 1000 ? Math.round(+k[1]) + ' µs' : msTxt(+k[1] / 1000)) : 'yes'];
       }
       case 'refused': {
         if (!SS.length) return ['pending', ''];
@@ -2038,14 +2126,14 @@
     if (tripSeen) {
       const op = relOf(T.tripT);
       c.classList.add('frozen');
-      $('fclockV').textContent = Math.round(op);
+      $('fclockV').textContent = op < 100 ? +op.toFixed(2) : Math.round(op);
       $('fclockL').textContent = 'ms from the fault to the trip';
       return;
     }
     const m = modelOfPb(pb);
     const ms = m != null ? Math.max(0, (m - T.faultT) / 1e6) : 0;
-    if (T.tripT == null && ms > 1500) { c.classList.add('frozen'); $('fclockV').textContent = 'No trip'; $('fclockL').textContent = ''; return; }
-    c.classList.remove('frozen');
+    if (T.tripT == null && ms > 1500) { c.classList.add('frozen', 'held'); $('fclockV').textContent = 'No trip'; $('fclockL').textContent = T.lines.some((x) => x.o.type === 'INRUSH_BLOCK') ? 'held back on purpose: inrush, not a fault' : ''; return; }
+    c.classList.remove('frozen', 'held');
     $('fclockV').textContent = Math.round(ms);
     $('fclockL').textContent = T.lines.some((x) => x.o.type === 'INRUSH_BLOCK') && T.tripT == null ? 'ms since the transformer came on' : 'ms since the fault';
   }
@@ -2062,8 +2150,8 @@
   $('playAgain').addEventListener('click', () => { location.href = '?playback&s=' + encodeURIComponent(T.run.id) + '&play=1'; });
   $('introStart').addEventListener('click', () => {
     const rec = PB.index && PB.index.recommended;
-    if (rec && (!T.run || T.run.id !== rec)) { location.href = '?playback&s=' + encodeURIComponent(rec) + '&ready=1'; return; }
-    $('intro').hidden = true; $('playBtn').classList.add('call'); $('playBtn').focus();
+    if (rec && (!T.run || T.run.id !== rec)) { location.href = '?playback&s=' + encodeURIComponent(rec) + '&play=1'; return; }
+    startPlay();
   });
   $('introPick').addEventListener('click', () => { $('intro').hidden = true; openPicker(true); });
   $('otherTests').addEventListener('click', () => openPicker(true));
