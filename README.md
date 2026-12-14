@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/IEC_61850-GOOSE_%26_Sampled_Values-2ea043" alt="IEC 61850">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-GPL--3.0-blue" alt="GPL-3.0"></a>
   <a href="https://gridtrip.vercel.app"><img src="https://img.shields.io/badge/live-gridtrip.vercel.app-ff4b3e" alt="Live site"></a>
-  <a href="https://youtu.be/448Bn4PwYls"><img src="https://img.shields.io/badge/demo-2_min_video-ff0000?logo=youtube&logoColor=white" alt="Demo video"></a>
+  <a href="https://youtu.be/c7PPIGBO0R0"><img src="https://img.shields.io/badge/demo-2_min_video-ff0000?logo=youtube&logoColor=white" alt="Demo video"></a>
 </p>
 
 libiec61850 is the open IEC 61850 stack that substation devices speak. GridTrip ports it to QNX 8.0 with seven patches and runs its own examples on QNX: **44 of 47** pass, and the three that fail, fail on Linux too. On top of the port it builds a protection relay, the box in every substation that watches a power line and opens the breaker (the big switch) when the line shorts, and measures it on AWS Graviton3 against Linux on the same machine.
@@ -33,7 +33,7 @@ libiec61850 is the open IEC 61850 stack that substation devices speak. GridTrip 
 4. Every part is a resource manager: one checked door per process, readable with `cat`.<br>
 5. The same microkernel has a certified variant (QNX OS for Safety 8.0); GridTrip itself is not certified.<br>
 **Try it:** [apply your own fault in the browser](https://gridtrip.vercel.app/app/?sim), the relay core compiled to WebAssembly.<br>
-**Links:** [demo video, 2 min](https://youtu.be/448Bn4PwYls) · [codelab](https://gridtrip.vercel.app/codelab/) · [port PR qnx-ports/build-files#380](https://github.com/qnx-ports/build-files/pull/380) · [upstream issue libiec61850#634](https://github.com/mz-automation/libiec61850/issues/634) · [evidence](evidence) · [checker](docs/CHECK.md) (`python3 tools/check_claims.py`)
+**Links:** [demo video, 2 min](https://youtu.be/c7PPIGBO0R0) · [codelab](https://gridtrip.vercel.app/codelab/) · [port PR qnx-ports/build-files#380](https://github.com/qnx-ports/build-files/pull/380) · [upstream issue libiec61850#634](https://github.com/mz-automation/libiec61850/issues/634) · [evidence](evidence) · [checker](docs/CHECK.md) (`python3 tools/check_claims.py`)
 
 ## What it does
 
