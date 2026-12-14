@@ -1,0 +1,2 @@
+Failed to enable log (err=22)
+Read LCB failed!

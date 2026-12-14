@@ -480,7 +480,9 @@ def c_stakes_table():
 
 
 # ------------------------------------------------------------ port matrix
-F_PORT = "evidence/port/2026-12-13-examples-x86_64.json"
+F_PORT = "evidence/port/2026-12-14-examples-x86_64.json"
+# the x86_64 run the Graviton3 port run (patches 0001 to 0006) is compared with
+F_PORT_SIX = "evidence/port/2026-12-13-examples-x86_64.json"
 
 
 def c_port():
@@ -515,7 +517,7 @@ def c_port_landing():
     p = re.search(r"<b>(\d+) patches</b>", h)
     tag = re.search(r'TAG="([^"]+)"', text("port/build.sh")).group(1)
     shown_tag = re.search(r"libiec61850 (v[\d.]+) ran on Linux", h)
-    fails = re.search(r"(\w+) fail: the SNTP client", h)
+    fails = re.search(r"(\w+) fail, the routable GOOSE and SV examples", h)
     words = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5}
     if not (m and i and p and shown_tag and fails):
         raise Missing("port section numbers not found in %s" % LANDING)
@@ -529,7 +531,8 @@ def c_port_landing():
             ("landing: patches, files in port/patches", float(p.group(1)), float(len(list((ROOT / "port/patches").glob("*.patch"))))),
             ("landing: upstream tag is the one port/build.sh fetches (1 yes)", 1.0, 1.0 if shown_tag.group(1) == tag else 0.0),
             ("landing: examples failing", float(words.get(fails.group(1).lower(), -1)), float(len(failed))),
-            ("one of them is the SNTP client (1 yes)", 1.0, 1.0 if "sntp_example" in failed else 0.0),
+            ("the ones failing are the routable GOOSE and SV examples (1 yes)", 1.0, 1.0 if failed and all(x.startswith(("r_goose", "r_sv")) for x in failed) else 0.0),
+            ("the SNTP client passes, with patch 0007 (1 yes)", 1.0, 0.0 if "sntp_example" in failed else 1.0),
             ("landing Why QNX: attacks refused", claimed(LANDING, r"(\d+) of \d+ attacks refused\. \d+ by the kernel"),
              claimed(README, r"\*\*(\d+) of \d+\*\* \| Attacks from a taken over"))]
 
@@ -1097,13 +1100,13 @@ F_HW_PORT = HW + "07-port-matrix.json"
 def c_hw_port():
     row = hw_row(r"\d+ of \d+ libiec61850 examples on aarch64")
     a = jload(F_HW_PORT)
-    x = jload(F_PORT)["builds"]["full"]
+    x = jload(F_PORT_SIX)["builds"]["full"]
     fa = sorted(r["example"] for r in a["results"] if not r["pass"])
     fx = sorted(r["example"] for r in x["results"] if not r["pass"])
     extra = [e for e in fa if e not in fx]
     return [("examples passing on aarch64", rx(row, r"\*\*(\d+) of"), float(a["examples_pass"])),
             ("examples built", rx(row, r"\*\*\d+ of (\d+)"), float(a["examples_built"])),
-            ("x86_64 count for comparison", rx(row, r"\((\d+) of \d+ there\)"), float(x["examples_pass"])),
+            ("x86_64 count for comparison", rx(row, r"\((\d+) of \d+ there with the same six\)"), float(x["examples_pass"])),
             ("every x86_64 failure also fails here (1 yes)", 1.0, 1.0 if all(e in fa for e in fx) else 0.0),
             ("failures beyond x86_64 (the word in the row)",
              {"one": 1.0, "two": 2.0, "three": 3.0, "four": 4.0}[re.search(r"(\w+) more fail here", row).group(1)], float(len(extra))),
@@ -1324,7 +1327,7 @@ def main():
     claim("Graviton3: 50 ms heartbeat window, instant fault duration and I squared t", F_HW_STK20 + " and " + F_HW_STK50, c_hw_hb50)
     claim("Graviton3: unit tests and the scenario suite on the target", F_HW_UNIT, c_hw_unit)
     claim("Graviton3: MMS through an ssh tunnel", F_HW_MMS, c_hw_mms)
-    claim("Graviton3: port coverage on aarch64", F_HW_PORT + " and " + F_PORT, c_hw_port)
+    claim("Graviton3: port coverage on aarch64", F_HW_PORT + " and " + F_PORT_SIX, c_hw_port)
     claim("Graviton3: false takeovers under load, heartbeat windows and the kernel notice", F_HW_LOAD, c_hw_load)
     claim("Graviton3: killed and hung under load, load placement, and the shipped hang check default", F_HW_LKILL, c_hw_underload)
     claim("Same hardware, Linux: QNX against Ubuntu stock and PREEMPT_RT", LX, c_linux_same_hw)

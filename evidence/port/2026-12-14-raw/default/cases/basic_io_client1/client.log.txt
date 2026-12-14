@@ -1,0 +1,29 @@
+Connecting to localhost:102
+Connected
+read float value: 0.863209
+RptEna = 0
+received report for simpleIOGenericIO/LLN0.RP.EventsRCB01
+  GGIO1.SPCSO0.stVal: 0 (included for reason 16)
+  GGIO1.SPCSO1.stVal: 0 (included for reason 16)
+  GGIO1.SPCSO2.stVal: 0 (included for reason 16)
+  GGIO1.SPCSO3.stVal: 0 (included for reason 16)
+received report for simpleIOGenericIO/LLN0.RP.EventsRCB01
+  GGIO1.SPCSO0.stVal: 0 (included for reason 8)
+  GGIO1.SPCSO1.stVal: 0 (included for reason 8)
+  GGIO1.SPCSO2.stVal: 0 (included for reason 8)
+  GGIO1.SPCSO3.stVal: 0 (included for reason 8)
+received report for simpleIOGenericIO/LLN0.RP.EventsRCB01
+  GGIO1.SPCSO0.stVal: 0 (included for reason 8)
+  GGIO1.SPCSO1.stVal: 0 (included for reason 8)
+  GGIO1.SPCSO2.stVal: 0 (included for reason 8)
+  GGIO1.SPCSO3.stVal: 0 (included for reason 8)
+received report for simpleIOGenericIO/LLN0.RP.EventsRCB01
+  GGIO1.SPCSO0.stVal: 0 (included for reason 8)
+  GGIO1.SPCSO1.stVal: 0 (included for reason 8)
+  GGIO1.SPCSO2.stVal: 0 (included for reason 8)
+  GGIO1.SPCSO3.stVal: 0 (included for reason 8)
+received report for simpleIOGenericIO/LLN0.RP.EventsRCB01
+  GGIO1.SPCSO0.stVal: 0 (included for reason 8)
+  GGIO1.SPCSO1.stVal: 0 (included for reason 8)
+  GGIO1.SPCSO2.stVal: 0 (included for reason 8)
+  GGIO1.SPCSO3.stVal: 0 (included for reason 8)

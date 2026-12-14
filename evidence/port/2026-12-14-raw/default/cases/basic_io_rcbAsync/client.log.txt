@@ -1,0 +1,10 @@
+simpleIOGenericIO/GGIO1.AnIn2.mag.f: 0.909297
+Data set has 4 entries
+ [0]: false
+ [1]: false
+ [2]: false
+ [3]: false
+RptEna = 0
+RptID = Events1
+Success triggering a GI report
+Success triggering a GI report

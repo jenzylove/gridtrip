@@ -1,0 +1,4 @@
+Using libIEC61850 version 1.6.2
+Connection opened
+fileAccessHandler: service = 1, local-file: test other-file: -
+Connection closed

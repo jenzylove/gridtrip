@@ -1,0 +1,30 @@
+control handler called
+  ctlNum: 1
+Control from client 172.31.1.1:41762
+Control from client 172.31.1.1:41762
+check handler called by select command!
+  ctlNum: 0
+Control from client 172.31.1.1:41762
+check handler called by operate command!
+  ctlNum: 1
+control handler called
+  ctlNum: 1
+Control from client 172.31.1.1:41762
+control handler called
+  ctlNum: 1
+Control from client 172.31.1.1:41762
+Control from client 172.31.1.1:41762
+check handler called by select command!
+  ctlNum: 1
+Control from client 172.31.1.1:41762
+check handler called by operate command!
+  ctlNum: 1
+control handler called
+  ctlNum: 1
+Control from client 172.31.1.1:41762
+Control from client 172.31.1.1:41762
+check handler called by operate command!
+  ctlNum: 1
+control handler called
+  ctlNum: 1
+Control from client 172.31.1.1:41762

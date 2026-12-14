@@ -1,0 +1,47 @@
+server_example_basic_io	basic_io_client1	iec61850_client_example1 over loopback TCP 102
+iec61850_client_example1	basic_io_client1	server_example_basic_io over loopback TCP 102
+iec61850_client_example_reporting	basic_io_reporting	server_example_basic_io over loopback TCP 102
+iec61850_client_example4	basic_io_client4	server_example_basic_io over loopback TCP 102
+iec61850_client_async	basic_io_async	server_example_basic_io over loopback TCP 102
+iec61850_client_example_rcbAsync	basic_io_rcbAsync	server_example_basic_io over loopback TCP 102
+mms_utility	basic_io_mms_utility	server_example_basic_io over loopback TCP 102
+server_example_control	control	client_example_control over loopback TCP 102
+client_example_control	control	server_example_control over loopback TCP 102
+server_example_simple	simple_client2	iec61850_client_example2 browse over loopback TCP 102
+iec61850_client_example2	simple_client2	server_example_simple over loopback TCP 102
+server_example_ca	complex_array	iec61850_client_example_array over loopback TCP 102
+iec61850_client_example_array	complex_array	server_example_ca (complex_array) over loopback TCP 102
+server_example_goose	goose_server	goose_observer on vtnet0 (BPF) and both GoCB clients over loopback TCP 102
+goose_observer	goose_server	server_example_goose publishing on vtnet0
+iec61850_client_example_ClientGooseControl	goose_server	server_example_goose over loopback TCP 102
+iec61850_client_example_ClientGooseControlAsync	goose_server	server_example_goose over loopback TCP 102
+goose_publisher_example	goose_pubsub	goose_subscriber_example on vtnet0 (BPF)
+goose_subscriber_example	goose_pubsub	goose_publisher_example on vtnet0 (BPF)
+sv_publisher_example	sv_pubsub	sv_subscriber_example on vtnet0 (BPF)
+sv_subscriber_example	sv_pubsub	sv_publisher_example on vtnet0 (BPF)
+sv_9_2_LE_example	sv_9_2_LE	sv_subscriber_example on vtnet0 (BPF) and mms_utility over loopback TCP 102
+iec61850_sv_client_example	sv_9_2_LE	sv_9_2_LE_example over loopback TCP 102; no shipped server carries its SVCB simpleIOGenericIO/LLN0.Volt, so the rule is the server's answer to the lookup
+server_example_files	files	file-tool and iec61850_client_file_async over loopback TCP 102
+file-tool	files	server_example_files over loopback TCP 102: dir, get, set, dir, del, dir
+iec61850_client_file_async	files	server_example_files over loopback TCP 102
+server_example_password_auth	password_auth	iec61850_client_example5 (password user1) and mms_utility (no password, must be refused) over loopback TCP 102
+iec61850_client_example5	password_auth	server_example_password_auth over loopback TCP 102
+server_example_access_control	access_control	mms_utility over loopback TCP 102: identify, domain list, domain directory of simpleIOGenericIO, read of its first variable
+server_example_threadless	server_example_threadless	mms_utility over loopback TCP 102: identify, domain list, domain directory of simpleIOGenericIO, read of its first variable
+server_example_deadband	server_example_deadband	mms_utility over loopback TCP 102: identify, domain list, domain directory of IED1LD1, read of its first variable
+server_example_dynamic	server_example_dynamic	mms_utility over loopback TCP 102: identify, domain list, domain directory of testmodelSENSORS, read of its first variable
+server_example_61400_25	server_example_61400_25	mms_utility over loopback TCP 102: identify, domain list, domain directory of WINDWTG, read of its first variable
+server_example_sg	server_example_sg	mms_utility over loopback TCP 102: identify, domain list, domain directory of DEMOPROT, read of its first variable
+server_example_substitution	server_example_substitution	mms_utility over loopback TCP 102: identify, domain list, domain directory of IED1LD1, read of its first variable
+server_example_write_handler	server_example_write_handler	mms_utility over loopback TCP 102: identify, domain list, domain directory of ied1Inverter, read of its first variable
+server_example_service_tracking	server_example_service_tracking	mms_utility over loopback TCP 102: identify, domain list, domain directory of simpleIOGenericIO, read of its first variable
+server_example_config_file	server_example_config_file	mms_utility over loopback TCP 102: identify, domain list, domain directory of simpleIOGenericIO, read of its first variable
+server_example_logging	logging	mms_utility journal read and iec61850_client_example_log over loopback TCP 102
+iec61850_client_example_log	logging	server_example_logging over loopback TCP 102; its hardcoded LD TestIEDGenericIO is in no shipped server, so the rule is that its log services are answered
+tls_server_example	tls	tls_client_example over loopback TLS (port 3782) with the shipped certificates
+tls_client_example	tls	tls_server_example over loopback TLS (port 3782) with the shipped certificates
+r_goose_publisher_example	r_goose	r_goose_subscriber_example over UDP 102, unicast 127.0.0.1 and multicast 230.0.10.11
+r_goose_subscriber_example	r_goose	r_goose_publisher_example over UDP 102, unicast 127.0.0.1 and multicast 230.0.10.11
+r_sv_publisher_example	r_sv	r_sv_subscriber_example over UDP multicast 230.0.10.10 port 102
+r_sv_subscriber_example	r_sv	r_sv_publisher_example over UDP multicast 230.0.10.10 port 102
+sntp_example	sntp	QNX ntpd (local clock, stratum 10) on alias 192.168.178.74, UDP 123

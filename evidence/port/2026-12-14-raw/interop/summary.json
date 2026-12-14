@@ -1,0 +1,30 @@
+{
+ "pairs": 4,
+ "pairs_pass": 4,
+ "results": [
+  {
+   "pair": "Linux client_example1 to QNX server_example_basic_io",
+   "pass": true,
+   "rules": 5,
+   "rules_held": 5
+  },
+  {
+   "pair": "Linux client_example_control to QNX server_example_control",
+   "pass": true,
+   "rules": 7,
+   "rules_held": 7
+  },
+  {
+   "pair": "Linux file-tool to QNX server_example_files",
+   "pass": true,
+   "rules": 3,
+   "rules_held": 3
+  },
+  {
+   "pair": "Linux mms_utility to QNX server_example_simple",
+   "pass": true,
+   "rules": 2,
+   "rules_held": 2
+  }
+ ]
+}

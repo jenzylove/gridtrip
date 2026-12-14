@@ -548,7 +548,7 @@ self-&gt;bpfProgram.bf_insns[12].k = etherType;</code></pre></div>
 <div class="pre"><span class="pre-lang">c</span><pre><code class="language-c">self-&gt;bpfProgram.bf_insns[3].k = ((uint32_t) addr[2] &lt;&lt; 24) | ((uint32_t) addr[3] &lt;&lt; 16) |
                                  ((uint32_t) addr[4] &lt;&lt; 8) | (uint32_t) addr[5];
 self-&gt;bpfProgram.bf_insns[5].k = ((uint32_t) addr[0] &lt;&lt; 8) | (uint32_t) addr[1];</code></pre></div>
-<p class="lab-check"><span class="lab-tag">Check</span>apply patch 0004 (or run <code>port/build.sh x86_64</code>, which applies all six), rebuild, and copy the examples again. Steps 9 and 10 test both directions.</p></section>
+<p class="lab-check"><span class="lab-tag">Check</span>apply patch 0004 (or run <code>port/build.sh x86_64</code>, which applies all seven), rebuild, and copy the examples again. Steps 9 and 10 test both directions.</p></section>
 
 <section class="step" id="step-9" aria-labelledby="step-9-h"><header class="step-head"><span class="step-n">09</span><div><h2 id="step-9-h">Publish GOOSE from QNX and capture it on the host</h2><p class="lab-dur">5 minutes</p></div></header><p class="lab-goal"><span class="lab-tag">Goal</span>see GOOSE frames sent by QNX arrive on the Linux bridge.</p>
 <ol>

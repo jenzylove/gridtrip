@@ -1,0 +1,17 @@
+Linux client_example1 to QNX server_example_basic_io	i1.linux-client1	has	Connected	1
+Linux client_example1 to QNX server_example_basic_io	i1.linux-client1	has	read float value: 	1
+Linux client_example1 to QNX server_example_basic_io	i1.linux-client1	has	received report for simpleIOGenericIO/LLN0.RP.EventsRCB01	1
+Linux client_example1 to QNX server_example_basic_io	i1.linux-client1	lacks	Failed to connect	1
+Linux client_example1 to QNX server_example_basic_io	i1.qnx-server	hasre	Connection opened	1
+Linux client_example_control to QNX server_example_control	i2.linux-control	has	simpleIOGenericIO/GGIO1.SPCSO1 operated successfully	1
+Linux client_example_control to QNX server_example_control	i2.linux-control	has	simpleIOGenericIO/GGIO1.SPCSO2 operated successfully	1
+Linux client_example_control to QNX server_example_control	i2.linux-control	has	simpleIOGenericIO/GGIO1.SPCSO3 operated successfully	1
+Linux client_example_control to QNX server_example_control	i2.linux-control	has	simpleIOGenericIO/GGIO1.SPCSO4 operated successfully	1
+Linux client_example_control to QNX server_example_control	i2.linux-control	has	simpleIOGenericIO/GGIO1.SPCSO9 operated successfully	1
+Linux client_example_control to QNX server_example_control	i2.linux-control	has	Received CommandTermination+.	1
+Linux client_example_control to QNX server_example_control	i2.qnx-server	has	control handler called	1
+Linux file-tool to QNX server_example_files	i3.linux-dir	hasre	^test 5	1
+Linux file-tool to QNX server_example_files	i3.linux-get	has	received 5 bytes	1
+Linux file-tool to QNX server_example_files	i3.linux-get	lacks	Failed to get file	1
+Linux mms_utility to QNX server_example_simple	i4.linux-mms	has	MMS connected.	1
+Linux mms_utility to QNX server_example_simple	i4.linux-mms	has	MMS domain variables for domain SampleIEDDevice1	1

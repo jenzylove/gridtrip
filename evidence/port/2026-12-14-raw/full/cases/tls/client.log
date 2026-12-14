@@ -1,0 +1,15 @@
+[SECURITY EVENT] Warning: CRL not accessible (127.0.0.1:3782)(t: 1, c: 24)
+[SECURITY EVENT] Info: Session established with cipher suite TLS1-3-AES-128-GCM-SHA256 (127.0.0.1:3782)(t: 0, c: 16)
+read float value: 0.863209
+failed to write simpleIOGenericIO/GGIO1.NamPlt.vendor!
+RptEna = 0
+received report for simpleIOGenericIO/LLN0.RP.EventsRCB01
+  GGIO1.SPCSO0.stVal: 0 (included for reason 16)
+  GGIO1.SPCSO1.stVal: 0 (included for reason 16)
+  GGIO1.SPCSO2.stVal: 0 (included for reason 16)
+  GGIO1.SPCSO3.stVal: 0 (included for reason 16)
+received report for simpleIOGenericIO/LLN0.RP.EventsRCB01
+  GGIO1.SPCSO0.stVal: 0 (included for reason 8)
+  GGIO1.SPCSO1.stVal: 0 (included for reason 8)
+  GGIO1.SPCSO2.stVal: 0 (included for reason 8)
+  GGIO1.SPCSO3.stVal: 0 (included for reason 8)

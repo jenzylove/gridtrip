@@ -1,0 +1,11 @@
+Using libIEC61850 version 1.6.2
+[SECURITY EVENT - TLS 1.3] Warning: CRL not accessible (127.0.0.1:38086)(t: 1, c: 24)
+[SECURITY EVENT - TLS 1.3] Info: Session established with cipher suite TLS1-3-AES-128-GCM-SHA256 (127.0.0.1:38086)(t: 0, c: 16)
+Connection opened
+ACSE Authenticator:
+  client ap-title: 1.1.1.999
+  client ae-qualifier: 12
+  auth-mechanism: 3
+  Has certificate with size: 863
+[SECURITY EVENT - TLS 1.3] Alarm: handshake failed for unknown reason (127.0.0.1:38086)(t: 2, c: 8)
+Connection closed

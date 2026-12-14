@@ -1,0 +1,2 @@
+default (run 9) and full-run9: deploy/port-matrix.sh at 0c45dd8
+full (run 10) and interop: deploy/port-matrix.sh at 2ce1508 (the SNTP partner waits up to 450 s; rules unchanged)

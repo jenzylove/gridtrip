@@ -1,0 +1,3 @@
+local dir: up
+local file: upload.txt
+filestore basepath: up/

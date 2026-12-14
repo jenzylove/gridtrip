@@ -1,0 +1,22 @@
+Using libIEC61850 version 1.6.2
+Connection opened
+fileAccessHandler: service = 0, local-file:  other-file: -
+Connection closed
+Connection opened
+fileAccessHandler: service = 1, local-file: test other-file: -
+Connection closed
+Connection opened
+fileAccessHandler: service = 2, local-file: upload.txt other-file: upload.txt
+Connection closed
+Connection opened
+fileAccessHandler: service = 0, local-file:  other-file: -
+Connection closed
+Connection opened
+fileAccessHandler: service = 3, local-file: upload.txt other-file: -
+Connection closed
+Connection opened
+fileAccessHandler: service = 0, local-file:  other-file: -
+Connection closed
+Connection opened
+fileAccessHandler: service = 1, local-file: test other-file: -
+Connection closed

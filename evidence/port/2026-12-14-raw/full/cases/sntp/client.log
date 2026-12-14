@@ -1,0 +1,25 @@
+Start NTP thread
+SNTP: sent request to 192.168.178.74:123
+SNTP: received response from 192.168.178.74:123
+SNTP: response - version: 3 mode: 4 (4 = server, 3 = client) timeout(in s): 16
+SNTP: Clock synchronized
+SNTP:   reference time: 1797249033.643651
+SNTP:   original time: 1797249039.000067789
+SNTP:   receive time: 1797249039.068504
+SNTP:   transmit time: 1797249039.068623
+SNTP: sent request to 192.168.178.74:123
+SNTP: received response from 192.168.178.74:123
+SNTP: response - version: 3 mode: 4 (4 = server, 3 = client) timeout(in s): 16
+SNTP: Clock synchronized
+SNTP:   reference time: 1797249049.643542
+SNTP:   original time: 1797249055.000096623
+SNTP:   receive time: 1797249055.097733
+SNTP:   transmit time: 1797249055.098220
+SNTP: sent request to 192.168.178.74:123
+SNTP: received response from 192.168.178.74:123
+SNTP: response - version: 3 mode: 4 (4 = server, 3 = client) timeout(in s): 16
+SNTP: Clock synchronized
+SNTP:   reference time: 1797249065.643186
+SNTP:   original time: 1797249071.000122496
+SNTP:   receive time: 1797249071.124251
+SNTP:   transmit time: 1797249071.124756

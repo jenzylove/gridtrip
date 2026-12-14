@@ -630,7 +630,7 @@ self->bpfProgram.bf_insns[3].k = ((uint32_t) addr[2] << 24) | ((uint32_t) addr[3
 self->bpfProgram.bf_insns[5].k = ((uint32_t) addr[0] << 8) | (uint32_t) addr[1];
 ```
 
-**Check:** apply patch 0004 (or run `port/build.sh x86_64`, which applies all six), rebuild, and copy the examples again. Steps 9 and 10 test both directions.
+**Check:** apply patch 0004 (or run `port/build.sh x86_64`, which applies all seven), rebuild, and copy the examples again. Steps 9 and 10 test both directions.
 
 ---
 

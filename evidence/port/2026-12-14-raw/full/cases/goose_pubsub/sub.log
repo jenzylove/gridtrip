@@ -1,0 +1,25 @@
+Set interface id: vtnet0
+GOOSE event:
+  stNum: 1 sqNum: 0
+  timeToLive: 500
+  timestamp: 1797248571.588
+  message is valid
+  allData: {1234,19840101000000.000Z,5678}
+GOOSE event:
+  stNum: 1 sqNum: 1
+  timeToLive: 500
+  timestamp: 1797248571.588
+  message is valid
+  allData: {1234,19840101000000.000Z,5678}
+GOOSE event:
+  stNum: 1 sqNum: 2
+  timeToLive: 500
+  timestamp: 1797248571.588
+  message is valid
+  allData: {1234,19840101000000.000Z,5678}
+GOOSE event:
+  stNum: 1 sqNum: 3
+  timeToLive: 500
+  timestamp: 1797248571.588
+  message is INVALID
+  allData: {1234,19840101000000.000Z,5678}

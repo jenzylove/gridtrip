@@ -1,0 +1,58 @@
+Using libIEC61850 version 1.6.2
+RCB: EventsBRCB01 event: 9
+RCB: EventsBRCBPreConf01 event: 9
+RCB: EventsBRCB01 event: 9
+RCB: EventsBRCBPreConf01 event: 9
+RCB: EventsBRCB01 event: 9
+RCB: EventsBRCBPreConf01 event: 9
+Connection opened
+RCB: EventsRCB01 event: 0
+  param:  -
+  result: -1
+RCB: EventsRCB01 event: 3
+RCB: EventsRCB01 event: 1
+  param:  Resv
+  result: -1
+RCB: EventsRCB01 event: 1
+  param:  DatSet
+  result: -1
+RCB: EventsRCB01 event: 1
+  param:  TrgOps
+  result: -1
+RCB: EventsRCB01 event: 4
+   rptID:  Events1
+   datSet: simpleIOGenericIO/LLN0$Events
+RCB: EventsRCB01 event: 1
+  param:  RptEna
+  result: -1
+RCB: EventsRCB01 event: 6
+RCB: EventsRCB01 event: 1
+  param:  GI
+  result: -1
+RCB: EventsRCB01 event: 9
+RCB: EventsBRCB01 event: 9
+RCB: EventsBRCBPreConf01 event: 9
+RCB: EventsRCB01 event: 6
+RCB: EventsRCB01 event: 1
+  param:  GI
+  result: -1
+RCB: EventsRCB01 event: 9
+RCB: EventsBRCB01 event: 9
+RCB: EventsBRCBPreConf01 event: 9
+RCB: EventsBRCB01 event: 9
+RCB: EventsBRCBPreConf01 event: 9
+RCB: EventsBRCB01 event: 9
+RCB: EventsBRCBPreConf01 event: 9
+RCB: EventsBRCB01 event: 9
+RCB: EventsBRCBPreConf01 event: 9
+RCB: EventsRCB01 event: 7
+RCB: EventsRCB01 event: 5
+RCB: EventsRCB01 event: 1
+  param:  RptEna
+  result: -1
+Connection closed
+RCB: EventsRCB01 event: 2
+RCB: EventsBRCB01 event: 9
+RCB: EventsBRCBPreConf01 event: 9
+RCB: EventsBRCB01 event: 9
+RCB: EventsBRCBPreConf01 event: 9

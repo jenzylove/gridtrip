@@ -197,21 +197,22 @@
   <header class="sec-head reveal">
     <p class="kicker">The port</p>
     <h2 id="portTitle">The open IEC 61850 stack, on QNX.</h2>
-    <p class="sec-lede">libiec61850 v1.6.2.1 ran on Linux, Windows and BSD. GridTrip ports it to QNX 8.0 with six patches, applied at build time, never forked.</p>
+    <p class="sec-lede">libiec61850 v1.6.2.1 ran on Linux, Windows and BSD. GridTrip ports it to QNX 8.0 with seven patches, applied at build time, never forked, and runs it on AWS Graviton3 and x86_64 beside Linux.</p>
   </header>
   <ul class="proof-mini port-mini">
-    <li class="reveal"><a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/port/2026-12-13-examples-x86_64.txt"><b>43 of 47</b><span>Upstream examples pass on QNX 8.0. Default build: 38 of 39.</span></a></li>
+    <li class="reveal"><a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/port/2026-12-14-examples-x86_64.txt"><b>44 of 47</b><span>Upstream examples pass on QNX 8.0. Default build: 38 of 39.</span></a></li>
     <li class="reveal"><a href="https://github.com/jenzylove/gridtrip/blob/main/deploy/port-interop.sh"><b>4 of 4</b><span>Linux clients talk to the QNX servers across the network.</span></a></li>
-    <li class="reveal"><a href="https://github.com/jenzylove/gridtrip/tree/main/port/patches"><b>6 patches</b><span>Each one small and self contained, in <code>git apply</code> form.</span></a></li>
-    <li class="reveal"><a href="https://github.com/mz-automation/libiec61850/issues/634"><b>Upstream</b><span>An issue with the fixes filed at libiec61850 (#634), and a pull request open at QNX&#8217;s ports repo (#380). Both await review.</span></a></li>
+    <li class="reveal"><a href="https://github.com/jenzylove/gridtrip/tree/main/port/patches"><b>7 patches</b><span>Each one small and self contained, in <code>git apply</code> form.</span></a></li>
+    <li class="reveal"><a href="https://github.com/mz-automation/libiec61850/issues/634"><b>Upstream</b><span>An issue with the fixes filed at libiec61850 (#634, it also explains FreeBSD report #474), and a pull request open at QNX&#8217;s ports repo (#380). Both await review.</span></a></li>
   </ul>
   <ul class="port-fix reveal">
     <li><b>Packet filter.</b> Four bugs in the BSD layer, on every BSD style system: GOOSE behind a VLAN tag was dropped, the address filter copied a pointer, non blocking mode was never set, the cloning filter device was never tried.</li>
     <li><b>Crash on QNX.</b> Four example servers died on their first request. The core dumps showed a NULL string sent to printf: glibc prints it, the QNX C library does not.</li>
     <li><b>Everywhere.</b> A poll flag mix up that only worked because two values happen to match.</li>
     <li><b>QNX files.</b> QNX directory entries carry no type, so file listing now asks for one.</li>
+    <li><b>Time sync.</b> The SNTP client ignored every reply, on every platform: it compared <code>host:port</code> with a bare address.</li>
   </ul>
-  <p class="src-note reveal port-note">A pass means the example's own output met rules written before the first run, and no core file was left. Two clients pass by getting an answer for objects no shipped server has. Four fail: the SNTP client (an upstream bug, on every platform) and three routable GOOSE and SV examples. <a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/port/2026-12-13-examples-x86_64.txt">Every rule and verdict</a>. Offered to <a href="https://github.com/qnx-ports/build-files/pull/380">qnx-ports/build-files#380</a> and <a href="https://github.com/qnx/codelabs/pull/139">qnx/codelabs#139</a>. <a href="/codelab/">Port it yourself in the codelab</a>.</p>
+  <p class="src-note reveal port-note">A pass means the example's own output met rules written before the first run, and no core file was left. Two clients pass by getting an answer for objects no shipped server has. Three fail, the routable GOOSE and SV examples, and they fail on Linux too: every example that passes on Linux passes on QNX. The cause is upstream, <a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/port/2026-12-14-routable-goose-sv.txt">found and fixed in a proposed diff</a>. <a href="https://github.com/jenzylove/gridtrip/blob/main/evidence/port/2026-12-14-examples-x86_64.txt">Every rule and verdict</a>. Offered to <a href="https://github.com/qnx-ports/build-files/pull/380">qnx-ports/build-files#380</a> and <a href="https://github.com/qnx/codelabs/pull/139">qnx/codelabs#139</a>. <a href="/codelab/">Port it yourself in the codelab</a>.</p>
 </section>
 
 <!-- ============================================================ THE STORY -->
