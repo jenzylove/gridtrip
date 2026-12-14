@@ -12,6 +12,7 @@
   <img src="https://img.shields.io/badge/IEC_61850-GOOSE_%26_Sampled_Values-2ea043" alt="IEC 61850">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-GPL--3.0-blue" alt="GPL-3.0"></a>
   <a href="https://gridtrip.vercel.app"><img src="https://img.shields.io/badge/live-gridtrip.vercel.app-ff4b3e" alt="Live site"></a>
+  <a href="https://youtu.be/448Bn4PwYls"><img src="https://img.shields.io/badge/demo-2_min_video-ff0000?logo=youtube&logoColor=white" alt="Demo video"></a>
 </p>
 
 GridTrip is an open source protection relay for the power grid, running on QNX 8.0. A protection relay is the box in every substation that watches a power line and opens the breaker (the big switch) when the line shorts. GridTrip also ports the open IEC 61850 stack, libiec61850, to QNX 8.0, with six patches that include fixes for the library's BSD network layer, and runs the stack's own examples on QNX: **43 of 47** pass.
@@ -29,7 +30,7 @@ GridTrip is an open source protection relay for the power grid, running on QNX 8
 3. The security policy cages the front panel: 23 of 24 attacks refused (QEMU secure image).<br>
 4. Every part is a resource manager: one checked door per process, readable with `cat`.<br>
 5. The same microkernel has a certified variant (QNX OS for Safety 8.0); GridTrip itself is not certified.<br>
-**Links:** [codelab](https://gridtrip.vercel.app/codelab/) · [port PR qnx-ports/build-files#380](https://github.com/qnx-ports/build-files/pull/380) · [upstream issue libiec61850#634](https://github.com/mz-automation/libiec61850/issues/634) · [evidence](evidence) · [checker](docs/CHECK.md) (`python3 tools/check_claims.py`)
+**Links:** [demo video, 2 min](https://youtu.be/448Bn4PwYls) · [codelab](https://gridtrip.vercel.app/codelab/) · [port PR qnx-ports/build-files#380](https://github.com/qnx-ports/build-files/pull/380) · [upstream issue libiec61850#634](https://github.com/mz-automation/libiec61850/issues/634) · [evidence](evidence) · [checker](docs/CHECK.md) (`python3 tools/check_claims.py`)
 
 ## What it does
 
