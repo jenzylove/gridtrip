@@ -73,3 +73,13 @@ What may change in the shipped defaults (only this):
 - If it changes: `src/qnx/plant/gt_plant.c` is changed so spin is the default and `-t` asks for the timer, rebuilt for aarch64le, installed, and with the new default the scenario set (`GT_EMULATED=no GT_REPEAT51=20 deploy/live-scenarios.sh`) and the signed latency run (`live_latency.py`, 200 trips, `GT_KEY=1`) are run again; before and after are both published, the old files are not overwritten.
 - If it does not change, the measured numbers stay as published and this note explains them.
 - Nothing else is tuned: no priority, runmask or tick change (QNX 8.0 sets the tick at boot with `procnto -C`), whatever the runs show. Anything else that looks like a fix is reported as a next step, not shipped.
+
+## Addendum, written after L1 to L5 and before any stack run (S or D)
+
+1. **Correction.** The S runs clear the plant's timing statistics with `echo stats_reset > /dev/gridtrip/plant`; the plan said `reset`, which resets the model, not the statistics. The runner is fixed before S1.
+2. **Why more runs.** L1 to L5 did not reproduce a stall: under the spawn load the timer woke at worst 46.4 µs late, and with interrupts off the worst gap was 48.2 µs. At rest the plant stalls about twice in six hours, so S1 and S2 (300 s at rest) may not reproduce the problem either. The runs that did reproduce it were the runners driving trips. So two more runs, the latency run that gave 4,735 late samples, repeated as it was then:
+   - **D1:** `GT_KEY=0 deploy/start.sh IP ena0` with plant defaults, 10 s, `stats_reset`, then `python3 deploy/live_latency.py IP --label plant-timer-D1 --trips 200 --emulated no --out evidence/hw/2026-12-14-plant-timer/D1.json`. The plant's numbers are the runner's `plant_end`.
+   - **D2:** the same with `GT_PLANT_ARGS=-s`, label and file D2.
+   - Order: S1, S2, D1, D2.
+3. **The rule, widened to both pairs and fixed now.** Spin pacing becomes the plant's default if and only if, in at least one pair (S1 and S2, or D1 and D2), the default run has at least one sample over 250 µs late and the spin run has none, a lower worst lateness, 0 skipped samples and the relay 0 lost and 0 holds; and in the other pair the spin run is no worse than the default run on late samples and worst lateness. Otherwise nothing changes. Nothing else is tuned.
+4. **Attribution from the stack runs.** The plant's `wake` and `sv_send` maxima split each stall. A wake stall right after a long send is the send's (the next release has already passed when the send returns); a wake stall with no long send means the sample thread did not run.

@@ -1,0 +1,4 @@
+spawn load: 35784 loops in 310 s
+idle spinner:
+windows 304334
+{"tool":"gt-cyclic","mode":"spin","method":"spin on ClockCycles, interrupts enabled","prio":1,"cpu":2,"interval_us":250,"duration_s":305,"run_s":305.0,"mlockall":0,"clock_period_ns":1000000,"cycles_per_sec":1050000000,"gap_threshold_us":1000000.0,"irq_off_windows":0,"n":0,"min_us":0.0,"avg_us":0.0,"p50_us":0,"p99_us":0,"p999_us":0,"max_us":0.0,"max_at_ms":0.0,"over_interval":0,"over_100us":0,"even

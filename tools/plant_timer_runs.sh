@@ -22,16 +22,27 @@ for R in "$@"; do
     L3) A="-M pulse -m -p 60 -c 2 -i 250 -D 300"; L=1;;
     L4) A="-M spin -I -m -p 60 -c 2 -g 20 -D 300"; L=1;;
     L5) A="-M spin -m -p 60 -c 2 -g 20 -D 300"; L=1;;
-    S1|S2) ;;
+    S1|S2|D1|D2) ;;
     *) echo "unknown run $R"; exit 2;;
   esac
   case $R in
+    D1|D2)
+      PA=""; [ $R = D2 ] && PA="-s"
+      log "counted run $R: GT_KEY=0 stack start, plant args [$PA], 10 s, plant stats_reset, live_latency.py 200 trips"
+      GT_KEY=0 GT_PLANT_ARGS="$PA" bash "$ROOT/deploy/start.sh" "$IP" ena0 > "$EV/$R-start.txt" 2>&1; log "start exit $?"
+      sleep 10
+      qnx "echo stats_reset > /dev/gridtrip/plant"
+      python3 "$ROOT/deploy/live_latency.py" "$IP" --label "plant-timer-$R" --trips 200 --emulated no --out "$EV/$R.json" > "$EV/$R.txt" 2>&1; rc=$?
+      qnx "cat /dev/gridtrip/plant" > "$EV/$R-plant-end.json"
+      bash "$ROOT/deploy/stop.sh" "$IP" >> "$EV/$R.txt" 2>&1
+      log "exit $rc: $(python3 -c "import json,sys;p=json.load(open(sys.argv[1]))['summary']['plant_end'];print('late',p['late_samples'],'of',p['samples'],'max',p['max_late_us'],'timing',json.dumps(p['timing_us']),'skipped',p['skipped'])" "$EV/$R.json" 2>&1)"
+      ;;
     S1|S2)
       PA=""; [ $R = S2 ] && PA="-s"
-      log "counted run $R: stack start, plant args [$PA], GOOSE unsigned, 10 s, plant stats reset, spawn load, 300 s at rest"
+      log "counted run $R: stack start, plant args [$PA], GOOSE unsigned, 10 s, plant stats_reset, spawn load, 300 s at rest"
       GT_PLANT_ARGS="$PA" bash "$ROOT/deploy/start.sh" "$IP" ena0 > "$EV/$R-start.txt" 2>&1; log "start exit $?"
       sleep 10
-      qnx "echo reset > /dev/gridtrip/plant"
+      qnx "echo stats_reset > /dev/gridtrip/plant"
       qnx "cat /dev/gridtrip/plant" > "$EV/$R-plant-begin.json"
       load_on
       sleep 300
