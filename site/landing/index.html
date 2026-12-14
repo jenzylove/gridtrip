@@ -333,7 +333,7 @@
     <div class="pair reveal"><span>Every part is a resource manager.</span><span>One checked door per process. Every write passes a permission check, and anyone can read the relay with <code>cat</code>.</span></div>
     <div class="pair reveal"><span>The same microkernel has a certified path.</span><span>QNX states that QNX OS for Safety 8.0 is certified by TÜV Rheinland to ISO 26262 ASIL D, IEC 61508 SIL3, IEC 62304 Class C and ISO/SAE 21434 (<a href="https://qnx.software/en/software/products-and-solutions/qnx-os-and-os-for-safety">QNX</a>). GridTrip runs on standard QNX 8.0, not the safety variant, and is not a certified relay.</span></div>
   </div>
-  <p class="src-note reveal">What Linux did better: it ran the relay&rsquo;s own math faster (29.4 against 45.5 µs) and its test plant&rsquo;s sample clock was steadier. Every trip on both stayed far inside the 3&nbsp;ms budget. <a href="https://github.com/jenzylove/gridtrip#same-hardware-linux">The full comparison</a></p>
+  <p class="src-note reveal">What Linux did better: it ran the relay&rsquo;s own math faster (29.4 against 45.5 µs) and its test plant sent fewer late samples. Those came from the plant&rsquo;s network send, not the clock: QNX had the steadiest timer of the three, 22.8&nbsp;µs worst wake in five minutes, against 79&nbsp;µs on stock Ubuntu and 34&nbsp;µs on PREEMPT_RT. Every trip on both stayed far inside the 3&nbsp;ms budget. <a href="https://github.com/jenzylove/gridtrip#same-hardware-linux">The full comparison</a></p>
 </section>
 
 <!-- ============================================================ FAQ -->

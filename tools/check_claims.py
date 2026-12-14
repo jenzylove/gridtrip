@@ -964,7 +964,7 @@ def c_linux_same_hw():
 
     def cyc(col):
         if col == "qnx":
-            return []
+            return [float(json.load(open(ROOT / "evidence/hw/2026-12-14-plant-timer/Q1.json"))["max_us"])]
         m = re.search(r"Max:\s+(\d+)", text(LX + col + "/11-cyclictest.txt"))
         return [float(m.group(1))]
 
@@ -979,7 +979,7 @@ def c_linux_same_hw():
     out += lx_cols(r"Kill to the standby's first GOOSE, pidfd and socket, 256 KB thread stacks", stby("7-standby-256k", "stack"))
     out += lx_cols(r"Kill to the standby's first GOOSE, robust mutex", stby("8-standby-futex", "mutex"))
     out += lx_cols(r"False takeovers in 5 minutes under load, 20 ms and 1 s hang check", load(["H20", "K1000"]))
-    out += lx_cols(r"Timer wake up, worst over 5 minutes \(cyclictest\)", cyc)
+    out += lx_cols(r"Timer wake up, worst over 5 minutes \(cyclictest; QNX: gt-cyclic, same priority, CPU, interval and length\)", cyc)
     return out
 
 
