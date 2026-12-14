@@ -46,6 +46,7 @@
   const typeWords = { '3PH': 'Three phase fault', AG: 'Phase A to ground fault', BG: 'Phase B to ground fault', CG: 'Phase C to ground fault', AB: 'Phase A to B fault', BC: 'Phase B to C fault', CA: 'Phase C to A fault' };
 
   async function api(path, body) {
+    if (SIM.on) return simApi(path, body);
     if (PB.on) return pbApi(path, body);
     try {
       const r = await fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { cache: 'no-store' });
@@ -831,6 +832,7 @@
     };
     evOpenedAt = Date.now();
     if (PB.on) { PB.onLine = handle; return; }
+    if (SIM.on) { SIM.onLine = handle; return; }
     let es;
     try { es = new EventSource('/api/events'); } catch (e) { return; }
     es.onmessage = handle;
@@ -857,6 +859,7 @@
   function benchMsg(t, err) { const m = $('benchMsg'); m.textContent = t; m.classList.toggle('err', !!err); }
   async function send(part, cmd, okText) {
     if (PB.on) { pbBench(part, cmd); return false; }
+    if (SIM.on && part === 'plant' && cmd === 'reset') { location.href = '?sim'; return true; }
     const r = await api('/api/' + part, { cmd });
     if (r.ok) benchMsg(okText || 'Done.', false); else benchMsg(r.message, true);
     return r.ok;
@@ -1812,6 +1815,13 @@
   async function chooseSource() {
     const meta = document.querySelector('meta[name="gt-mode"]');
     const q = new URLSearchParams(location.search);
+    if (q.has('sim')) {
+      SIM.on = true;
+      document.documentElement.classList.add('sim');
+      $('simBar').hidden = false;
+      try { await simStart(); } catch (e) { SIM.on = false; $('banner').textContent = 'This browser could not start the relay. Pick a recorded run instead.'; $('banner').hidden = false; }
+      if (SIM.on) return false;
+    }
     let playback = (meta && meta.content === 'playback') || q.has('playback');
     if (!playback) {
       try { const r = await fetch('/api/state', { cache: 'no-store' }); const j = await r.json(); playback = !(r.ok && j && j.parts); } catch (e) { playback = true; }
@@ -1878,6 +1888,121 @@
   $('pbRuns').addEventListener('click', () => openPicker(true));
   $('pbClose').addEventListener('click', () => openPicker(false));
   $('pbAgain').addEventListener('click', () => location.reload());
+
+  /* ------------------------------------------------ in the browser (sim) */
+  // ?sim: the grid model and relay core (src/core, the C files QNX runs) compiled to WebAssembly
+  // (web/sim/gt_sim.c) and stepped here in real time, 4000 samples a second. The console is the
+  // same; only its source changes. Records are cut from the sample ring like the relay's own.
+  const SIM = { on: false, x: null, mem: null, seq: 0, last: 0, recs: [], data: {}, armed: true, pend: null, onLine: null, trips: 0, bfTrips: 0, lastTrip: null, held: false };
+  const EV_NAMES = ['PICKUP', 'DROPOUT', 'TRIP', 'INRUSH_BLOCK', 'BREAKER_OPEN', 'BREAKER_CLOSED', 'FAULT_CLEARED', 'BF_TRIP', 'RECLOSE', 'RECLAIM_OK', 'LOCKOUT', 'RESET', 'SV_INVALID', 'SV_VALID'];
+  const EL_NAMES = ['', '50', '51', '50BF', '79'];
+  const FT_NAMES = ['NONE', '3PH', 'AG', 'BG', 'CG', 'AB', 'BC', 'CA'];
+  const AR_NAMES = ['READY', 'DEAD', 'RECLAIM', 'LOCKOUT'];
+  const CURVES = ['SI', 'VI', 'EI', 'LTI'];
+  async function simStart() {
+    const bytes = await (await fetch('sim/gt_sim.wasm')).arrayBuffer();
+    const mod = await WebAssembly.compile(bytes);
+    const imp = {};
+    for (const i of WebAssembly.Module.imports(mod)) { (imp[i.module] = imp[i.module] || {})[i.name] = () => 52; }   // no files here: WASI calls answer "not supported"
+    const inst = await WebAssembly.instantiate(mod, imp);
+    const x = inst.exports;
+    if (x.sim_init(1) !== 0) throw new Error('init');
+    SIM.x = x;
+    x.sim_run(4000);                     // one second of load before the page shows anything
+    x.sim_ev_clear();
+    SIM.last = performance.now();
+    setInterval(simTick, 20);
+  }
+  const bits3 = (v) => [v & 1, (v >> 1) & 1, (v >> 2) & 1];
+  function simTick() {
+    const x = SIM.x, now = performance.now();
+    const n = Math.min(800, Math.round((now - SIM.last) * 4));
+    if (n <= 0) return;
+    SIM.last += n / 4;
+    x.sim_run(n);
+    const cnt = x.sim_ev_count();
+    if (cnt) {
+      const v = new DataView(x.memory.buffer, x.sim_ev_ptr(), cnt * 32);
+      for (let k = 0; k < cnt; k++) {
+        const o = k * 32, t = v.getFloat64(o, true), tf = v.getFloat64(o + 8, true);
+        const type = EV_NAMES[v.getInt32(o + 16, true)] || 'EVENT', el = EL_NAMES[v.getInt32(o + 20, true)] || '', ph = v.getInt32(o + 24, true), val = v.getFloat32(o + 28, true);
+        const e = { seq: ++SIM.seq, t_ns: t, type, element: el, phase: ph >= 0 && ph < 3 ? PH[ph] : null, i_a: Math.round(val * 10) / 10 };
+        if (type === 'TRIP' || type === 'BF_TRIP') {
+          const f = tf >= 0 && tf <= t ? tf : -1;
+          e.t_fault_ns = f;
+          if (f >= 0) { e.operate_ms = Math.round((t - f) / 1e4) / 100; e.held_ms = 0; }
+          if (type === 'TRIP') { SIM.trips++; SIM.lastTrip = { element: el, phase: e.phase, i_a: e.i_a, t_trip_ns: t, t_fault_ns: f, operate_ms: e.operate_ms != null ? e.operate_ms : null }; }
+          else SIM.bfTrips++;
+        }
+        // a record starts at the first pickup or trip, and again after each reclose, like the relay's
+        if (type === 'BREAKER_CLOSED') SIM.armed = true;
+        else if (SIM.armed && !SIM.pend && (type === 'PICKUP' || type === 'TRIP')) { SIM.armed = false; SIM.pend = { at: x.sim_nsamp() - Math.round((x.sim_t() - t) / 250000) }; }
+        simEmit(e);
+      }
+      x.sim_ev_clear();
+    }
+    if (SIM.pend && x.sim_nsamp() >= SIM.pend.at + 1600) simRecord();
+  }
+  function simEmit(e) { if (SIM.onLine) SIM.onLine({ data: JSON.stringify(e), src: '' }); }
+  function simRecord() {
+    const x = SIM.x, L = x.sim_ring_len(), end = x.sim_nsamp(), start = Math.max(0, SIM.pend.at - 320, end - L + 1);
+    const I = new Float32Array(x.memory.buffer, x.sim_ring_i(), L * 3), D = new Uint8Array(x.memory.buffer, x.sim_ring_d(), L);
+    const d = { t_us: [], ia: [], ib: [], ic: [], trip: [], close: [], brk: [], bf: [] };
+    for (let k = start; k <= Math.min(end - 1, SIM.pend.at + 1600); k++) {
+      const s = k % L;
+      d.t_us.push((k - start) * 250);
+      d.ia.push(Math.round(I[s * 3] * 10) / 10); d.ib.push(Math.round(I[s * 3 + 1] * 10) / 10); d.ic.push(Math.round(I[s * 3 + 2] * 10) / 10);
+      d.trip.push(D[s] & 1); d.close.push((D[s] >> 1) & 1); d.brk.push((D[s] >> 2) & 1); d.bf.push((D[s] >> 3) & 1);
+    }
+    const name = 'browser-run-' + (SIM.recs.length + 1);
+    SIM.data[name] = Object.assign({ name, station: 'GRIDTRIP', device: 'GTRELAY01 (browser)', f0: 50, fs: 4000, rows: d.t_us.length, trigger_us: (SIM.pend.at - start) * 250, analog: ['IA', 'IB', 'IC'], digital: ['TRIP', 'CLOSE', 'BRK_CLOSED', 'BF_TRIP'] }, d);
+    SIM.recs.unshift({ name, bytes: 0 });
+    SIM.pend = null;
+    simEmit({ seq: ++SIM.seq, t_ns: x.sim_t(), type: 'RECORD', name });
+  }
+  function simState() {
+    const x = SIM.x, t = x.sim_t(), b = x.sim_status();
+    const set = { en50: 1, pickup50_a: x.sim_set(0), delay50_ns: x.sim_set(11), en51: 1, pickup51_a: x.sim_set(1), curve: CURVES[x.sim_set(3)] || 'SI', tms: x.sim_set(2), en_inrush: 1, h2_ratio: x.sim_set(4), inrush_blocks_50: 0, en50bf: 1, bf_current_a: x.sim_set(5), bf_time_ns: x.sim_set(6), en79: 1, shots: x.sim_set(7), dead_ns: [x.sim_set(8), x.sim_set(9)], reclaim_ns: x.sim_set(10), reset51_ns: x.sim_set(12) };
+    const ar = AR_NAMES[(b >> 12) & 3];
+    const pr = new Float32Array(x.memory.buffer, x.sim_plant_rms(), 3);
+    const fa = x.sim_fault_active(), ft = FT_NAMES[x.sim_fault_type()] || 'NONE';
+    const rnd = (v) => Math.round(v * 10) / 10;
+    return {
+      relay: { t_ns: t, picked50: bits3(b), picked51: bits3(b >> 3), blocked: bits3(b >> 6), trip: (b >> 9) & 1, close: (b >> 10) & 1, bf_trip: (b >> 11) & 1, ar_state: ar, shot: (b >> 14) & 15, lockout: ar === 'LOCKOUT' ? 1 : 0, i_rms: [0, 1, 2].map((p) => rnd(x.sim_relay_rms(p))), settings: set, trips: SIM.trips, bf_trips: SIM.bfTrips, last_trip: SIM.lastTrip },
+      plant: { t_ns: t, own_closed: x.sim_own(), up_closed: x.sim_up(), jammed: x.sim_jammed(), fault_active: fa, fault_t_ns: fa ? x.sim_fault_t() : -1, fault: fa && ft !== 'NONE' ? { type: ft, location: x.sim_fault_loc(), permanent: x.sim_fault_perm() } : null, i_rms: [rnd(pr[0]), rnd(pr[1]), rnd(pr[2])], load_mva: x.sim_load_mva(), q2: null },
+      breaker: { own_closed: x.sim_own(), up_closed: x.sim_up(), jammed: x.sim_jammed(), state_known: 1 },
+      relay2: null, breaker2: null, relay_b: null,
+      parts: { relay: { up: true, message: '' }, plant: { up: true, message: '' }, breaker: { up: true, message: '' }, events: { up: true, message: '' } },
+    };
+  }
+  const SIM_NO = 'In the browser the relay runs with its default settings. Change settings on GridTrip running on QNX.';
+  function simApi(p, body) {
+    if (!SIM.x) return { ok: false, message: 'The relay is still loading.' };
+    if (!body) {
+      if (p === '/api/state') return { ok: true, data: simState() };
+      if (p === '/api/records') return { ok: true, data: { records: SIM.recs.slice(0, 30) } };
+      if (p.startsWith('/api/records/')) { const n = decodeURIComponent(p.slice(13)); return SIM.data[n] ? { ok: true, data: SIM.data[n] } : { ok: false, message: 'That record is not here.' }; }
+      return { ok: false, message: SIM_NO };
+    }
+    const x = SIM.x, c = String(body.cmd || '').trim().split(/\s+/);
+    if (p === '/api/plant') {
+      if (c[0] === 'fault' && c.length === 6) {
+        const ti = FT_NAMES.indexOf(c[1]), loc = +c[2], rf = +c[3], deg = +c[4];
+        if (ti < 1 || !(loc >= 0 && loc <= 1) || !(rf >= 0 && rf <= 1000) || !isFinite(deg)) return { ok: false, message: 'That fault is not one the plant model takes.' };
+        x.sim_fault(ti, loc, rf, deg, c[5] === 'perm' ? 1 : 0); return { ok: true, data: {} };
+      }
+      if (c[0] === 'clear') { x.sim_clear(); return { ok: true, data: {} }; }
+      if (c[0] === 'inrush' && c.length === 4) { x.sim_inrush(+c[1], +c[2], +c[3]); return { ok: true, data: {} }; }
+      if (c[0] === 'load' && c.length === 2 && +c[1] >= 0 && +c[1] <= 30) { x.sim_load(+c[1]); return { ok: true, data: {} }; }
+      if (c[0] === 'jam' && c.length === 2) { x.sim_jam(c[1] === '1' ? 1 : 0); return { ok: true, data: {} }; }
+    }
+    if (p === '/api/breaker') {
+      if (c[0] === 'close_own') { x.sim_close_own(); return { ok: true, data: {} }; }
+      if (c[0] === 'close_upstream') { x.sim_close_up(); return { ok: true, data: {} }; }
+    }
+    if (p === '/api/relay' && c[0] === 'reset_lockout') { x.sim_reset_lockout(); simEmit({ seq: ++SIM.seq, t_ns: x.sim_t(), type: 'OPERATOR', text: 'Lockout and breaker failure trip reset by the operator.' }); return { ok: true, data: {} }; }
+    return { ok: false, message: SIM_NO };
+  }
 
   /* -------------------------------------------------- tests (playback) */
   // Each recorded run is a test: a plain name, what should happen, and a checklist

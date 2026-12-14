@@ -46,6 +46,9 @@
       <button type="button" class="pb-btn" id="pbRuns">Recorded runs</button>
     </div>
   </div>
+  <div class="pbbar simbar" id="simBar" hidden>
+    <p class="pb-label"><b>Running in your browser, live.</b> The relay core and the grid model are the same C files GridTrip runs on QNX, compiled to WebAssembly and stepped 4,000 samples a second. Apply any fault on the bench. The QNX processes around them (message passing, GOOSE on the wire, the standby, the security policy) run on QNX only: <a href="?playback">see the runs recorded on QNX</a>.</p>
+  </div>
   <div class="banner" id="banner" hidden></div>
 
   <!-- ================================================= above the fold -->
@@ -266,7 +269,7 @@
         <ol class="runs" id="runList" hidden></ol>
       </div>
       <p class="run-step" id="runStep" role="status"></p>
-      <p class="run-note">These runs were recorded live on QNX OS 8.0.5 on AWS Graviton3 (the attack run on QNX 8.0 under QEMU). Run GridTrip on QNX to apply your own faults.</p>
+      <p class="run-note">These runs were recorded live on QNX OS 8.0.5 on AWS Graviton3 (the attack run on QNX 8.0 under QEMU). Run GridTrip on QNX to apply your own faults, or <a href="?sim">apply your own fault in the browser</a>: the same relay core, compiled to WebAssembly.</p>
     </section>
 
     <section class="bench" id="benchLive" aria-label="Fault bench">
@@ -383,6 +386,7 @@
     <p class="intro-l">Watch the checklist.</p>
     <button type="button" class="big-btn play-btn" id="introStart">Start with the recommended test</button>
     <button type="button" class="rp-btn intro-pick" id="introPick">Pick another test</button>
+    <a class="rp-btn intro-pick" href="?sim">Or apply your own fault, live in your browser</a>
   </div>
 </div>
 <div class="picker" id="pbPicker" hidden role="dialog" aria-label="Recorded runs">
