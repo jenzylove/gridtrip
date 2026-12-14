@@ -83,3 +83,14 @@ What may change in the shipped defaults (only this):
    - Order: S1, S2, D1, D2.
 3. **The rule, widened to both pairs and fixed now.** Spin pacing becomes the plant's default if and only if, in at least one pair (S1 and S2, or D1 and D2), the default run has at least one sample over 250 µs late and the spin run has none, a lower worst lateness, 0 skipped samples and the relay 0 lost and 0 holds; and in the other pair the spin run is no worse than the default run on late samples and worst lateness. Otherwise nothing changes. Nothing else is tuned.
 4. **Attribution from the stack runs.** The plant's `wake` and `sv_send` maxima split each stall. A wake stall right after a long send is the send's (the next release has already passed when the send returns); a wake stall with no long send means the sample thread did not run.
+
+## Addendum 2, written after S1 and S2, before D1 and D2 are rerun and before any P run
+
+S1 and S2 showed two effects (the results section gives the numbers). With timer pacing, the sample thread woke a median 162 µs after its release, where the spike and the scenario run measured 8 µs; with spin pacing, 1 µs. In both, the send occasionally blocked for milliseconds. Four runs for attribution only; they do not change the rule above. Order after access returns: D1, D2, P1, P2, P3, P4.
+
+- **P1, does the periodic timer's phase move after an overrun?** `gt-cyclic -M pulse -m -p 60 -c 2 -i 250 -D 60 -e 100`, and 20 s in, a priority 61 spinner on the same CPU for 1 s (`gt-cyclic -M spin -p 61 -c 2 -g 1000000 -D 1`), which holds the timer thread off for 1 s. Metric: the wakes over 100 µs late after the spinner ends (the events list and its count) and the median. If the wakes after the stall stay late by a fixed offset, the timer's phase moved, and every later sample in the plant is measured late by that offset.
+- **P2:** the same with `-M ns` (absolute deadlines), the control.
+- **P3, the send without the rest of the stack:** the plant alone (`gt-plant -i ena0 -s`, no relay, breaker or panel), the spawn load on, 300 s after `stats_reset`. Metric: the plant's sv_send maximum and late samples.
+- **P4:** P3 without the spawn load.
+
+Attribution: if P1 shows a lasting offset and P2 none, the median wake offset in S1 is the periodic pulse timer's phase moving after a stall. If P3 shows send stalls of 1 ms or more and P4 none, the process churn stalls the plant's sends into io-sock even with nothing else on the network stack. If both P3 and P4 show them, the send stalls are io-sock's own.
