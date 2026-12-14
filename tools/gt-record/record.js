@@ -104,6 +104,7 @@ function stream(cmd, onLine) {
   p.on('error', () => {});
   return () => { try { p.kill(); } catch (e) { /* gone */ } };
 }
+const { oneCopyPerEvent } = require('./onecopy');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function req(method, p, body) {
@@ -341,6 +342,7 @@ async function record(id) {
   // merge relay b's node into the state snapshots (latest reading at or before each snapshot)
   if (S.side.length) { let k = -1; for (const st of S.states) { while (k + 1 < S.side.length && S.side[k + 1].t <= st.t) k++; if (k >= 0) st.d.relay_b = S.side[k].relay_b; } }
   S.events.sort((a, b) => a.t - b.t);
+  S.events = oneCopyPerEvent(S.events);
   // recording quality: samples lost and measurement holds over the run, per relay
   const q = {};
   const f0 = S.states[0] && S.states[0].d, f1 = S.states[S.states.length - 1] && S.states[S.states.length - 1].d;
