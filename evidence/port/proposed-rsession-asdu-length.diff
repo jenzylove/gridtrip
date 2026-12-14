@@ -1,0 +1,42 @@
+diff --git a/src/r_session/r_session.c b/src/r_session/r_session.c
+index c44b4b5..71e244c 100644
+--- a/src/r_session/r_session.c
++++ b/src/r_session/r_session.c
+@@ -669,13 +669,16 @@ parseSessionMessage(RSession self, uint8_t* buffer, int msgSize, RSessionPayload
+ 
+             DEBUG_PRINTF("ASDU %02x sim: %i APPID: %04x length: %i", payloadElementType, simulation, appId, asduLength);
+ 
+-            /* verify ASDU length field - check for overflow and bounds */
+-            if (bufPos > payloadEnd || asduLength > payloadEnd - bufPos)
++            /* verify ASDU length field - check for overflow and bounds. RSession_sendMessage
++             * writes the APDU length plus 2, so the APDU itself is asduLength - 2 bytes */
++            if (asduLength < 2 || bufPos > payloadEnd || (uint32_t)(asduLength - 2) > payloadEnd - bufPos)
+             {
+                 DEBUG_PRINTF("ERROR - ASDU length too large: %i", asduLength);
+                 goto exit_error;
+             }
+ 
++            asduLength -= 2;
++
+             /* Final bounds check before handler */
+             if (bufPos + asduLength > (uint32_t)msgSize)
+             {
+@@ -962,13 +965,16 @@ parseSessionMessage(RSession self, uint8_t* buffer, int msgSize, RSessionPayload
+ 
+             DEBUG_PRINTF("ASDU %02x sim: %i APPID: %04x length: %i", payloadElementType, simulation, appId, asduLength);
+ 
+-            /* verify ASDU length field - check for overflow and bounds */
+-            if (bufPos > payloadEnd || asduLength > payloadEnd - bufPos)
++            /* verify ASDU length field - check for overflow and bounds. RSession_sendMessage
++             * writes the APDU length plus 2, so the APDU itself is asduLength - 2 bytes */
++            if (asduLength < 2 || bufPos > payloadEnd || (uint32_t)(asduLength - 2) > payloadEnd - bufPos)
+             {
+                 DEBUG_PRINTF("ERROR - ASDU length too large: %i", asduLength);
+                 goto exit_error;
+             }
+ 
++            asduLength -= 2;
++
+             /* Final bounds check before handler */
+             if (bufPos + asduLength > (uint32_t)msgSize)
+             {

@@ -1,0 +1,13 @@
+diff --git a/examples/r_goose_receiver_example/r_goose_subscriber_example.c b/examples/r_goose_receiver_example/r_goose_subscriber_example.c
+index 34f225e..eeee13d 100644
+--- a/examples/r_goose_receiver_example/r_goose_subscriber_example.c
++++ b/examples/r_goose_receiver_example/r_goose_subscriber_example.c
+@@ -66,7 +66,7 @@ main(int argc, char** argv)
+ 
+         uint8_t dstMac[6] = {0x01,0x0c,0xcd,0x01,0x00,0x01};
+         GooseSubscriber_setDstMac(subscriber, dstMac);
+-        GooseSubscriber_setAppId(subscriber, 1000);
++        GooseSubscriber_setAppId(subscriber, 0x4001);
+ 
+         GooseSubscriber_setListener(subscriber, gooseListener, NULL);
+ 

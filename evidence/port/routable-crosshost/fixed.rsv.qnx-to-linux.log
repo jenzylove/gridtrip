@@ -1,0 +1,938 @@
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 1
+  confRev: 1
+   DATA[0]: 1234.567749
+   DATA[1]: 0.123450
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 1
+  confRev: 1
+   DATA[0]: 2469.135498
+   DATA[1]: 0.246900
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 2
+  confRev: 1
+   DATA[0]: 1235.667725
+   DATA[1]: 0.223450
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 2
+  confRev: 1
+   DATA[0]: 2471.335449
+   DATA[1]: 0.446900
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 3
+  confRev: 1
+   DATA[0]: 1236.767700
+   DATA[1]: 0.323450
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 3
+  confRev: 1
+   DATA[0]: 2473.535400
+   DATA[1]: 0.646900
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 4
+  confRev: 1
+   DATA[0]: 1237.867676
+   DATA[1]: 0.423450
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 4
+  confRev: 1
+   DATA[0]: 2475.735352
+   DATA[1]: 0.846900
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 5
+  confRev: 1
+   DATA[0]: 1238.967651
+   DATA[1]: 0.523450
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 5
+  confRev: 1
+   DATA[0]: 2477.935303
+   DATA[1]: 1.046900
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 6
+  confRev: 1
+   DATA[0]: 1240.067627
+   DATA[1]: 0.623450
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 6
+  confRev: 1
+   DATA[0]: 2480.135254
+   DATA[1]: 1.246900
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 7
+  confRev: 1
+   DATA[0]: 1241.167603
+   DATA[1]: 0.723450
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 7
+  confRev: 1
+   DATA[0]: 2482.335205
+   DATA[1]: 1.446900
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 8
+  confRev: 1
+   DATA[0]: 1242.267578
+   DATA[1]: 0.823450
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 8
+  confRev: 1
+   DATA[0]: 2484.535156
+   DATA[1]: 1.646900
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 9
+  confRev: 1
+   DATA[0]: 1243.367554
+   DATA[1]: 0.923450
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 9
+  confRev: 1
+   DATA[0]: 2486.735107
+   DATA[1]: 1.846900
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 10
+  confRev: 1
+   DATA[0]: 1244.467529
+   DATA[1]: 1.023450
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 10
+  confRev: 1
+   DATA[0]: 2488.935059
+   DATA[1]: 2.046900
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 11
+  confRev: 1
+   DATA[0]: 1245.567505
+   DATA[1]: 1.123450
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 11
+  confRev: 1
+   DATA[0]: 2491.135010
+   DATA[1]: 2.246900
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 12
+  confRev: 1
+   DATA[0]: 1246.667480
+   DATA[1]: 1.223450
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 12
+  confRev: 1
+   DATA[0]: 2493.334961
+   DATA[1]: 2.446900
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 13
+  confRev: 1
+   DATA[0]: 1247.767456
+   DATA[1]: 1.323450
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 13
+  confRev: 1
+   DATA[0]: 2495.534912
+   DATA[1]: 2.646900
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 14
+  confRev: 1
+   DATA[0]: 1248.867432
+   DATA[1]: 1.423450
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 14
+  confRev: 1
+   DATA[0]: 2497.734863
+   DATA[1]: 2.846900
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 15
+  confRev: 1
+   DATA[0]: 1249.967407
+   DATA[1]: 1.523450
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 15
+  confRev: 1
+   DATA[0]: 2499.934814
+   DATA[1]: 3.046901
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 16
+  confRev: 1
+   DATA[0]: 1251.067383
+   DATA[1]: 1.623450
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 16
+  confRev: 1
+   DATA[0]: 2502.134766
+   DATA[1]: 3.246901
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 17
+  confRev: 1
+   DATA[0]: 1252.167358
+   DATA[1]: 1.723450
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 17
+  confRev: 1
+   DATA[0]: 2504.334717
+   DATA[1]: 3.446901
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 18
+  confRev: 1
+   DATA[0]: 1253.267334
+   DATA[1]: 1.823450
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 18
+  confRev: 1
+   DATA[0]: 2506.534668
+   DATA[1]: 3.646901
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 19
+  confRev: 1
+   DATA[0]: 1254.367310
+   DATA[1]: 1.923450
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 19
+  confRev: 1
+   DATA[0]: 2508.734619
+   DATA[1]: 3.846901
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 20
+  confRev: 1
+   DATA[0]: 1255.467285
+   DATA[1]: 2.023450
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 20
+  confRev: 1
+   DATA[0]: 2510.934570
+   DATA[1]: 4.046901
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 21
+  confRev: 1
+   DATA[0]: 1256.567261
+   DATA[1]: 2.123450
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 21
+  confRev: 1
+   DATA[0]: 2513.134521
+   DATA[1]: 4.246901
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 22
+  confRev: 1
+   DATA[0]: 1257.667236
+   DATA[1]: 2.223450
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 22
+  confRev: 1
+   DATA[0]: 2515.334473
+   DATA[1]: 4.446900
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 23
+  confRev: 1
+   DATA[0]: 1258.767212
+   DATA[1]: 2.323450
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 23
+  confRev: 1
+   DATA[0]: 2517.534424
+   DATA[1]: 4.646900
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 24
+  confRev: 1
+   DATA[0]: 1259.867188
+   DATA[1]: 2.423450
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 24
+  confRev: 1
+   DATA[0]: 2519.734375
+   DATA[1]: 4.846900
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 25
+  confRev: 1
+   DATA[0]: 1260.967163
+   DATA[1]: 2.523450
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 25
+  confRev: 1
+   DATA[0]: 2521.934326
+   DATA[1]: 5.046900
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 26
+  confRev: 1
+   DATA[0]: 1262.067139
+   DATA[1]: 2.623450
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 26
+  confRev: 1
+   DATA[0]: 2524.134277
+   DATA[1]: 5.246900
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 27
+  confRev: 1
+   DATA[0]: 1263.167114
+   DATA[1]: 2.723450
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 27
+  confRev: 1
+   DATA[0]: 2526.334229
+   DATA[1]: 5.446899
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 28
+  confRev: 1
+   DATA[0]: 1264.267090
+   DATA[1]: 2.823450
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 28
+  confRev: 1
+   DATA[0]: 2528.534180
+   DATA[1]: 5.646899
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 29
+  confRev: 1
+   DATA[0]: 1265.367065
+   DATA[1]: 2.923450
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 29
+  confRev: 1
+   DATA[0]: 2530.734131
+   DATA[1]: 5.846899
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 30
+  confRev: 1
+   DATA[0]: 1266.467041
+   DATA[1]: 3.023449
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 30
+  confRev: 1
+   DATA[0]: 2532.934082
+   DATA[1]: 6.046899
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 31
+  confRev: 1
+   DATA[0]: 1267.567017
+   DATA[1]: 3.123449
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 31
+  confRev: 1
+   DATA[0]: 2535.134033
+   DATA[1]: 6.246899
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 32
+  confRev: 1
+   DATA[0]: 1268.666992
+   DATA[1]: 3.223449
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 32
+  confRev: 1
+   DATA[0]: 2537.333984
+   DATA[1]: 6.446898
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 33
+  confRev: 1
+   DATA[0]: 1269.766968
+   DATA[1]: 3.323449
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 33
+  confRev: 1
+   DATA[0]: 2539.533936
+   DATA[1]: 6.646898
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 34
+  confRev: 1
+   DATA[0]: 1270.866943
+   DATA[1]: 3.423449
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 34
+  confRev: 1
+   DATA[0]: 2541.733887
+   DATA[1]: 6.846898
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 35
+  confRev: 1
+   DATA[0]: 1271.966919
+   DATA[1]: 3.523449
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 35
+  confRev: 1
+   DATA[0]: 2543.933838
+   DATA[1]: 7.046898
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 36
+  confRev: 1
+   DATA[0]: 1273.066895
+   DATA[1]: 3.623449
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 36
+  confRev: 1
+   DATA[0]: 2546.133789
+   DATA[1]: 7.246898
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 37
+  confRev: 1
+   DATA[0]: 1274.166870
+   DATA[1]: 3.723449
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 37
+  confRev: 1
+   DATA[0]: 2548.333740
+   DATA[1]: 7.446898
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 38
+  confRev: 1
+   DATA[0]: 1275.266846
+   DATA[1]: 3.823449
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 38
+  confRev: 1
+   DATA[0]: 2550.533691
+   DATA[1]: 7.646897
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 39
+  confRev: 1
+   DATA[0]: 1276.366821
+   DATA[1]: 3.923449
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 39
+  confRev: 1
+   DATA[0]: 2552.733643
+   DATA[1]: 7.846897
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 40
+  confRev: 1
+   DATA[0]: 1277.466797
+   DATA[1]: 4.023448
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 40
+  confRev: 1
+   DATA[0]: 2554.933594
+   DATA[1]: 8.046897
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 41
+  confRev: 1
+   DATA[0]: 1278.566772
+   DATA[1]: 4.123448
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 41
+  confRev: 1
+   DATA[0]: 2557.133545
+   DATA[1]: 8.246897
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 42
+  confRev: 1
+   DATA[0]: 1279.666748
+   DATA[1]: 4.223448
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 42
+  confRev: 1
+   DATA[0]: 2559.333496
+   DATA[1]: 8.446897
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 43
+  confRev: 1
+   DATA[0]: 1280.766724
+   DATA[1]: 4.323448
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 43
+  confRev: 1
+   DATA[0]: 2561.533447
+   DATA[1]: 8.646896
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 44
+  confRev: 1
+   DATA[0]: 1281.866699
+   DATA[1]: 4.423448
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 44
+  confRev: 1
+   DATA[0]: 2563.733398
+   DATA[1]: 8.846896
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 45
+  confRev: 1
+   DATA[0]: 1282.966675
+   DATA[1]: 4.523448
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 45
+  confRev: 1
+   DATA[0]: 2565.933350
+   DATA[1]: 9.046896
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 46
+  confRev: 1
+   DATA[0]: 1284.066650
+   DATA[1]: 4.623448
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 46
+  confRev: 1
+   DATA[0]: 2568.133301
+   DATA[1]: 9.246896
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 47
+  confRev: 1
+   DATA[0]: 1285.166626
+   DATA[1]: 4.723448
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 47
+  confRev: 1
+   DATA[0]: 2570.333252
+   DATA[1]: 9.446896
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 48
+  confRev: 1
+   DATA[0]: 1286.266602
+   DATA[1]: 4.823448
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 48
+  confRev: 1
+   DATA[0]: 2572.533203
+   DATA[1]: 9.646895
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 49
+  confRev: 1
+   DATA[0]: 1287.366577
+   DATA[1]: 4.923448
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 49
+  confRev: 1
+   DATA[0]: 2574.733154
+   DATA[1]: 9.846895
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 50
+  confRev: 1
+   DATA[0]: 1288.466553
+   DATA[1]: 5.023448
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 50
+  confRev: 1
+   DATA[0]: 2576.933105
+   DATA[1]: 10.046895
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 51
+  confRev: 1
+   DATA[0]: 1289.566528
+   DATA[1]: 5.123447
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 51
+  confRev: 1
+   DATA[0]: 2579.133057
+   DATA[1]: 10.246895
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 52
+  confRev: 1
+   DATA[0]: 1290.666504
+   DATA[1]: 5.223447
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 52
+  confRev: 1
+   DATA[0]: 2581.333008
+   DATA[1]: 10.446895
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 53
+  confRev: 1
+   DATA[0]: 1291.766479
+   DATA[1]: 5.323447
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 53
+  confRev: 1
+   DATA[0]: 2583.532959
+   DATA[1]: 10.646894
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 54
+  confRev: 1
+   DATA[0]: 1292.866455
+   DATA[1]: 5.423447
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 54
+  confRev: 1
+   DATA[0]: 2585.732910
+   DATA[1]: 10.846894
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 55
+  confRev: 1
+   DATA[0]: 1293.966431
+   DATA[1]: 5.523447
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 55
+  confRev: 1
+   DATA[0]: 2587.932861
+   DATA[1]: 11.046894
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 56
+  confRev: 1
+   DATA[0]: 1295.066406
+   DATA[1]: 5.623447
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 56
+  confRev: 1
+   DATA[0]: 2590.132812
+   DATA[1]: 11.246894
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 57
+  confRev: 1
+   DATA[0]: 1296.166382
+   DATA[1]: 5.723447
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 57
+  confRev: 1
+   DATA[0]: 2592.332764
+   DATA[1]: 11.446894
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 58
+  confRev: 1
+   DATA[0]: 1297.266357
+   DATA[1]: 5.823447
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 58
+  confRev: 1
+   DATA[0]: 2594.532715
+   DATA[1]: 11.646894
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 59
+  confRev: 1
+   DATA[0]: 1298.366333
+   DATA[1]: 5.923447
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 59
+  confRev: 1
+   DATA[0]: 2596.732666
+   DATA[1]: 11.846893
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 60
+  confRev: 1
+   DATA[0]: 1299.466309
+   DATA[1]: 6.023447
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 60
+  confRev: 1
+   DATA[0]: 2598.932617
+   DATA[1]: 12.046893
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 61
+  confRev: 1
+   DATA[0]: 1300.566284
+   DATA[1]: 6.123446
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 61
+  confRev: 1
+   DATA[0]: 2601.132568
+   DATA[1]: 12.246893
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 62
+  confRev: 1
+   DATA[0]: 1301.666260
+   DATA[1]: 6.223446
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 62
+  confRev: 1
+   DATA[0]: 2603.332520
+   DATA[1]: 12.446893
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 63
+  confRev: 1
+   DATA[0]: 1302.766235
+   DATA[1]: 6.323446
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 63
+  confRev: 1
+   DATA[0]: 2605.532471
+   DATA[1]: 12.646893
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 64
+  confRev: 1
+   DATA[0]: 1303.866211
+   DATA[1]: 6.423446
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 64
+  confRev: 1
+   DATA[0]: 2607.732422
+   DATA[1]: 12.846892
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 65
+  confRev: 1
+   DATA[0]: 1304.966187
+   DATA[1]: 6.523446
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 65
+  confRev: 1
+   DATA[0]: 2609.932373
+   DATA[1]: 13.046892
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 66
+  confRev: 1
+   DATA[0]: 1306.066162
+   DATA[1]: 6.623446
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 66
+  confRev: 1
+   DATA[0]: 2612.132324
+   DATA[1]: 13.246892
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 67
+  confRev: 1
+   DATA[0]: 1307.166138
+   DATA[1]: 6.723446
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 67
+  confRev: 1
+   DATA[0]: 2614.332275
+   DATA[1]: 13.446892
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 68
+  confRev: 1
+   DATA[0]: 1308.266113
+   DATA[1]: 6.823446
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 68
+  confRev: 1
+   DATA[0]: 2616.532227
+   DATA[1]: 13.646892
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 69
+  confRev: 1
+   DATA[0]: 1309.366089
+   DATA[1]: 6.923446
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 69
+  confRev: 1
+   DATA[0]: 2618.732178
+   DATA[1]: 13.846891
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 70
+  confRev: 1
+   DATA[0]: 1310.466064
+   DATA[1]: 7.023446
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 70
+  confRev: 1
+   DATA[0]: 2620.932129
+   DATA[1]: 14.046891
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 71
+  confRev: 1
+   DATA[0]: 1311.566040
+   DATA[1]: 7.123446
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 71
+  confRev: 1
+   DATA[0]: 2623.132080
+   DATA[1]: 14.246891
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 72
+  confRev: 1
+   DATA[0]: 1312.666016
+   DATA[1]: 7.223445
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 72
+  confRev: 1
+   DATA[0]: 2625.332031
+   DATA[1]: 14.446891
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 73
+  confRev: 1
+   DATA[0]: 1313.765991
+   DATA[1]: 7.323445
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 73
+  confRev: 1
+   DATA[0]: 2627.531982
+   DATA[1]: 14.646891
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 74
+  confRev: 1
+   DATA[0]: 1314.865967
+   DATA[1]: 7.423445
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 74
+  confRev: 1
+   DATA[0]: 2629.731934
+   DATA[1]: 14.846890
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 75
+  confRev: 1
+   DATA[0]: 1315.965942
+   DATA[1]: 7.523445
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 75
+  confRev: 1
+   DATA[0]: 2631.931885
+   DATA[1]: 15.046890
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 76
+  confRev: 1
+   DATA[0]: 1317.065918
+   DATA[1]: 7.623445
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 76
+  confRev: 1
+   DATA[0]: 2634.131836
+   DATA[1]: 15.246890
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 77
+  confRev: 1
+   DATA[0]: 1318.165894
+   DATA[1]: 7.723445
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 77
+  confRev: 1
+   DATA[0]: 2636.331787
+   DATA[1]: 15.446890
+Received SV message:
+  svID=(svpub1)
+  smpCnt: 78
+  confRev: 1
+   DATA[0]: 1319.265869
+   DATA[1]: 7.823445
+Received SV message:
+  svID=(svpub2)
+  smpCnt: 78
+  confRev: 1
+   DATA[0]: 2638.531738
+   DATA[1]: 15.646890
+
+Session terminated, killing shell... ...killed.

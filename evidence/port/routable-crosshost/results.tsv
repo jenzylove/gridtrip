@@ -1,0 +1,8 @@
+control R-SV QNX publisher to Linux subscriber	FAIL	0	 [Received SV message:] [svID=\(] [smpCnt: [0-9]+] [DATA\[0\]: [0-9]]
+control R-SV Linux publisher to QNX subscriber	FAIL	0	 [Received SV message:] [svID=\(] [smpCnt: [0-9]+] [DATA\[0\]: [0-9]]
+control R-GOOSE QNX publisher to Linux subscriber	FAIL	0	 [GOOSE event:] [message is valid] [allData: \{1234,]
+control R-GOOSE Linux publisher to QNX subscriber	FAIL	0	 [GOOSE event:] [message is valid] [allData: \{1234,]
+fixed R-SV QNX publisher to Linux subscriber	PASS	156	
+fixed R-SV Linux publisher to QNX subscriber	PASS	160	
+fixed R-GOOSE QNX publisher to Linux subscriber	PASS	20	
+fixed R-GOOSE Linux publisher to QNX subscriber	PASS	20	

@@ -1,0 +1,83 @@
+{
+ "r_goose_publisher_example": {
+  "pass": true,
+  "rules": 4,
+  "rules_held": 4,
+  "failed_rules": []
+ },
+ "r_goose_subscriber_example": {
+  "pass": false,
+  "rules": 6,
+  "rules_held": 1,
+  "failed_rules": [
+   {
+    "case": "r_goose",
+    "log": "recv_uc",
+    "rule": "has",
+    "pattern": "GOOSE event:"
+   },
+   {
+    "case": "r_goose",
+    "log": "recv_uc",
+    "rule": "has",
+    "pattern": "message is valid"
+   },
+   {
+    "case": "r_goose",
+    "log": "recv_uc",
+    "rule": "has",
+    "pattern": "allData: {1234,"
+   },
+   {
+    "case": "r_goose",
+    "log": "recv_mc",
+    "rule": "has",
+    "pattern": "GOOSE event:"
+   },
+   {
+    "case": "r_goose",
+    "log": "recv_mc",
+    "rule": "has",
+    "pattern": "message is valid"
+   }
+  ]
+ },
+ "r_sv_publisher_example": {
+  "pass": false,
+  "rules": 2,
+  "rules_held": 1,
+  "failed_rules": [
+   {
+    "case": "r_sv",
+    "log": "sub",
+    "rule": "has",
+    "pattern": "svID=("
+   }
+  ]
+ },
+ "r_sv_subscriber_example": {
+  "pass": false,
+  "rules": 4,
+  "rules_held": 1,
+  "failed_rules": [
+   {
+    "case": "r_sv",
+    "log": "sub",
+    "rule": "has",
+    "pattern": "Received SV message:"
+   },
+   {
+    "case": "r_sv",
+    "log": "sub",
+    "rule": "hasre",
+    "pattern": "smpCnt: [0-9]+"
+   },
+   {
+    "case": "r_sv",
+    "log": "sub",
+    "rule": "hasre",
+    "pattern": "DATA\\[0\\]: [0-9]"
+   }
+  ]
+ }
+}

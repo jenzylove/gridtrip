@@ -1,0 +1,122 @@
+GOOSE event:
+  stNum: 1 sqNum: 0
+  timeToLive: 500
+  timestamp: 1797247237.485
+  message is valid
+  allData: {1234,20261214112037.485Z,5678}
+GOOSE event:
+  stNum: 1 sqNum: 1
+  timeToLive: 500
+  timestamp: 1797247237.485
+  message is valid
+  allData: {1234,20261214112037.485Z,5678}
+GOOSE event:
+  stNum: 1 sqNum: 2
+  timeToLive: 500
+  timestamp: 1797247237.485
+  message is valid
+  allData: {1234,20261214112037.485Z,5678}
+GOOSE event:
+  stNum: 1 sqNum: 3
+  timeToLive: 500
+  timestamp: 1797247237.485
+  message is valid
+  allData: {1234,20261214112037.485Z,5678}
+GOOSE event:
+  stNum: 1 sqNum: 4
+  timeToLive: 500
+  timestamp: 1797247237.485
+  message is valid
+  allData: {1234,20261214112037.485Z,5678}
+GOOSE event:
+  stNum: 2 sqNum: 0
+  timeToLive: 500
+  timestamp: 1797247238.698
+  message is valid
+  allData: {1235,20261214112038.698Z,5678}
+GOOSE event:
+  stNum: 2 sqNum: 1
+  timeToLive: 500
+  timestamp: 1797247238.698
+  message is valid
+  allData: {1235,20261214112038.698Z,5678}
+GOOSE event:
+  stNum: 2 sqNum: 2
+  timeToLive: 500
+  timestamp: 1797247238.698
+  message is valid
+  allData: {1235,20261214112038.698Z,5678}
+GOOSE event:
+  stNum: 2 sqNum: 3
+  timeToLive: 500
+  timestamp: 1797247238.698
+  message is valid
+  allData: {1235,20261214112038.698Z,5678}
+GOOSE event:
+  stNum: 2 sqNum: 4
+  timeToLive: 500
+  timestamp: 1797247238.698
+  message is valid
+  allData: {1235,20261214112038.698Z,5678}
+GOOSE event:
+  stNum: 2 sqNum: 5
+  timeToLive: 500
+  timestamp: 1797247238.698
+  message is valid
+  allData: {1235,20261214112038.698Z,5678}
+GOOSE event:
+  stNum: 3 sqNum: 0
+  timeToLive: 500
+  timestamp: 1797247239.910
+  message is valid
+  allData: {1236,20261214112039.910Z,5678}
+GOOSE event:
+  stNum: 3 sqNum: 1
+  timeToLive: 500
+  timestamp: 1797247239.910
+  message is valid
+  allData: {1236,20261214112039.910Z,5678}
+GOOSE event:
+  stNum: 3 sqNum: 2
+  timeToLive: 500
+  timestamp: 1797247239.910
+  message is valid
+  allData: {1236,20261214112039.910Z,5678}
+GOOSE event:
+  stNum: 3 sqNum: 3
+  timeToLive: 500
+  timestamp: 1797247239.910
+  message is valid
+  allData: {1236,20261214112039.910Z,5678}
+GOOSE event:
+  stNum: 3 sqNum: 4
+  timeToLive: 500
+  timestamp: 1797247239.910
+  message is valid
+  allData: {1236,20261214112039.910Z,5678}
+GOOSE event:
+  stNum: 3 sqNum: 5
+  timeToLive: 500
+  timestamp: 1797247239.910
+  message is valid
+  allData: {1236,20261214112039.910Z,5678}
+GOOSE event:
+  stNum: 4 sqNum: 0
+  timeToLive: 500
+  timestamp: 1797247241.122
+  message is valid
+  allData: {1237,20261214112041.122Z,5678}
+GOOSE event:
+  stNum: 4 sqNum: 1
+  timeToLive: 500
+  timestamp: 1797247241.122
+  message is valid
+  allData: {1237,20261214112041.122Z,5678}
+GOOSE event:
+  stNum: 4 sqNum: 2
+  timeToLive: 500
+  timestamp: 1797247241.122
+  message is valid
+  allData: {1237,20261214112041.122Z,5678}
+
+Session terminated, killing shell... ...killed.

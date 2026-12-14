@@ -1,0 +1,16 @@
+r_goose_publisher_example	r_goose	pub_uc	has	Using destination address 127.0.0.1	1
+r_goose_publisher_example	r_goose	pub_uc	lacks	Error sending message	1
+r_goose_publisher_example	r_goose	pub_mc	has	Using destination address 230.0.10.11	1
+r_goose_publisher_example	r_goose	pub_mc	lacks	Error sending message	1
+r_goose_subscriber_example	r_goose	recv_uc	has	GOOSE event:	0
+r_goose_subscriber_example	r_goose	recv_uc	has	message is valid	0
+r_goose_subscriber_example	r_goose	recv_uc	has	allData: {1234,	0
+r_goose_subscriber_example	r_goose	recv_mc	has	GOOSE event:	0
+r_goose_subscriber_example	r_goose	recv_mc	has	message is valid	0
+r_goose_subscriber_example	r_goose	recv_uc	lacks	Failed to start GOOSE subscriber	1
+r_sv_publisher_example	r_sv	pub	lacks	Failed to create SV publisher	1
+r_sv_publisher_example	r_sv	sub	has	svID=(	0
+r_sv_subscriber_example	r_sv	sub	has	Received SV message:	0
+r_sv_subscriber_example	r_sv	sub	hasre	smpCnt: [0-9]+	0
+r_sv_subscriber_example	r_sv	sub	hasre	DATA\[0\]: [0-9]	0
+r_sv_subscriber_example	r_sv	sub	lacks	Failed to start SV subscriber	1

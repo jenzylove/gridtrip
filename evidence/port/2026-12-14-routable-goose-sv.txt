@@ -1,0 +1,71 @@
+R-GOOSE and R-SV: Linux baseline, cause, and a cross machine check, 2026-12-14
+
+The port matrix (deploy/port-matrix.sh, C29 and C30) fails three routable examples on
+QNX 8.0: the R-GOOSE subscriber and both R-SV examples. The R-GOOSE publisher passes its
+own rules. This file records whether they fail on Linux too, and why.
+
+1. Linux baseline (deploy/port-linux-baseline.sh)
+
+Same upstream tree (libiec61850 v1.6.2.1 with the port patches), built for Linux, same
+commands and same rules as the matrix, on one Linux host (Ubuntu in WSL2):
+
+  r_goose_publisher_example        PASS  4/4 rules
+  r_goose_subscriber_example       FAIL  1/6 rules   (no GOOSE event received)
+  r_sv_publisher_example           FAIL  1/2 rules   (subscriber saw nothing)
+  r_sv_subscriber_example          FAIL  1/4 rules   (no SV message received)
+
+The same three fail on Linux, on the same rules. Every example that passes on Linux
+passes on QNX. Logs: linux-baseline/. (On QNX each example also has a no core file rule,
+so the QNX rule counts are one higher.)
+
+2. Why they fail on every OS
+
+Three separate causes, each in upstream code, all present at tag v1.6.2.1:
+
+ a. Every R-GOOSE and R-SV message is rejected by the receiver. RSession_sendMessage
+    writes each payload length as the APDU length plus 2:
+      src/r_session/r_session.c:1131  encodeUInt16FixedSize(element->payloadSize + 2, ...)
+    The receiver used to allow for that (asduLength + bufPos - 2 > payloadEnd). Upstream
+    commit 8ee3f5a (2026-06-26, LIB61850-573, more length checks) replaced it with
+      src/r_session/r_session.c:673 and :966  asduLength > payloadEnd - bufPos
+    which drops the "- 2", so every message from the library's own sender fails it. With
+    DEBUG_RSESSION on, a Linux subscriber receiving from QNX prints, for every message:
+      RSESSION:ASDU 82 sim: 0 APPID: 4000 length: 91
+      RSESSION:ERROR - ASDU length too large: 91
+    and for R-GOOSE "length: 178" then the same error. Upstream master still has both lines.
+
+ b. The R-GOOSE example pair can never match: the publisher sends APPID 0x4001
+      examples/r_goose_publisher_example/r_goose_publisher_example.c:59
+        GoosePublisher_createRemote(rSession, 0x4001)
+    and the subscriber listens for APPID 1000
+      examples/r_goose_receiver_example/r_goose_subscriber_example.c:69
+        GooseSubscriber_setAppId(subscriber, 1000)
+
+ c. On one machine both programs of a pair bind UDP port 102 (RSession_create sets local
+    port 102 for the publisher too, and neither sets SO_REUSEADDR). While the subscriber
+    holds the port, the R-SV publisher sent no datagram at all on Linux (the kernel's
+    UDP OutDatagrams counter did not move).
+
+3. Across two machines, QNX and Linux, both directions (deploy/port-routable-crosshost.sh)
+
+QNX 8.0 x86_64 in QEMU on a bridge, Linux host on the same bridge. R-SV over multicast
+230.0.10.10, R-GOOSE unicast, UDP 102, AES-128-GCM as in the examples. The subscriber
+rules are the matrix's own.
+
+  control: unchanged upstream examples
+    R-SV     QNX publisher to Linux subscriber      FAIL  0 messages
+    R-SV     Linux publisher to QNX subscriber      FAIL  0
+    R-GOOSE  QNX publisher to Linux subscriber      FAIL  0
+    R-GOOSE  Linux publisher to QNX subscriber      FAIL  0
+
+  fixed: proposed-rsession-asdu-length.diff (cause a), and for R-GOOSE the subscriber set
+  to APPID 0x4001 (check-r-goose-matching-appid.diff, cause b)
+    R-SV     QNX publisher to Linux subscriber      PASS  156 messages
+    R-SV     Linux publisher to QNX subscriber      PASS  160
+    R-GOOSE  QNX publisher to Linux subscriber      PASS  20
+    R-GOOSE  Linux publisher to QNX subscriber      PASS  20
+
+So routable GOOSE and SV work on QNX 8.0, to and from Linux, once the upstream length
+regression is fixed. These runs are not counted in the 47 example matrix, and the two
+diffs are not port patches: the matrix runs the examples as upstream ships them.
+Logs: routable-crosshost/.
