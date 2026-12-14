@@ -1,0 +1,26 @@
+qchecksec v1.0.0 from the QNX SDP 8.0 host tools, run on the binaries copied back from /data/gridtrip/bin on the Graviton3 instance (2026-12-14T10:41Z).
+target: QNX localhost 8.0.0 2026/06/05-16:21:14EDT AWS_Graviton3_c7g.xlarge aarch64le
+
+RELRO           STACK CANARY       PIE             NX            RPATH           RUNPATH           FORTIFY             FILE
+Full RELRO      Canary found       PIE enabled     NX enabled    RPATH disabled  RUNPATH disabled  FORTIFY unknown     /tmp/gtsec/gt-panel []
+Full RELRO      Canary found       PIE enabled     NX enabled    RPATH disabled  RUNPATH disabled  FORTIFY unknown     /tmp/gtsec/gt-load []
+Full RELRO      Canary found       PIE enabled     NX enabled    RPATH disabled  RUNPATH disabled  FORTIFY unknown     /tmp/gtsec/gt-relay []
+Full RELRO      Canary found       PIE enabled     NX enabled    RPATH disabled  RUNPATH disabled  FORTIFY unknown     /tmp/gtsec/gt-cyclic []
+Full RELRO      Canary found       PIE enabled     NX enabled    RPATH disabled  RUNPATH disabled  FORTIFY unknown     /tmp/gtsec/gt-failover []
+Full RELRO      Canary found       PIE enabled     NX enabled    RPATH disabled  RUNPATH disabled  FORTIFY unknown     /tmp/gtsec/gt-plant []
+Full RELRO      Canary found       PIE enabled     NX enabled    RPATH disabled  RUNPATH disabled  FORTIFY unknown     /tmp/gtsec/gt-breaker []
+Full RELRO      Canary found       PIE enabled     NX enabled    RPATH disabled  RUNPATH disabled  FORTIFY unknown     /tmp/gtsec/gt-ied []
+Full RELRO      Canary found       PIE enabled     NX enabled    RPATH disabled  RUNPATH disabled  FORTIFY unknown     /tmp/gtsec/gt-attack []
+Full RELRO      Canary found       PIE enabled     NX enabled    RPATH disabled  RUNPATH disabled  FORTIFY unknown     /tmp/gtsec/gt-keep []
+
+sha256 of the files checked:
+d6c206eb8f4540a883660785472a85c405d782341a687537bd2aefcdc610f687  gt-attack
+e429f9b924f0024e69d9877aac6e8648cddfbf382666d3bb56be73724e290da9  gt-breaker
+c3f809b3c2b722c1b23e9e8350d83d0c76cee0196c3be978b243b5d185e110bf  gt-cyclic
+756282a7f4b9714f7640a807ab0d274102c5e586c9c523dd6f7e82b355b7f6c0  gt-failover
+e2f2a0253115c9c437180f7f7ebcbd59ab8f7dfbad390dfad79e64d054633107  gt-ied
+45b0e4f9e9069adb657ee2d8c338e3fad6e9bcc78b25991213ca2fef82d33cd3  gt-keep
+2d991a59f3efd39fc3ad61826843a8b3346e498f3055ef9e4f9e640fa26061d5  gt-load
+e1903812176f3a815e6e4630a5433ac50373d364e428a5874d2fbeea6eca83cd  gt-panel
+ba756b2c066f6a2ec2be6dc2d7b86b89907dce75b735774cba9d9aef2a807b88  gt-plant
+ec768df84b4f49bfda036b580bf938426348dcaeb2ef643d5874618b71a8f167  gt-relay
